@@ -21,18 +21,23 @@ async function chromiumCount(): Promise<number> {
 // Chromium headless de verdade (sem janela), porta fixa 39300+1920.
 describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
   const states: string[] = [];
-  const registry = new BrowserPreviewRegistry({
-    processes: testProcessTrees,
-    findBinary: async () => binary,
-    profileRoot: root,
-    resolvePortOffset: async () => 1920,
-    emitState: (state) => states.push(state.status),
-    emitFrame: () => undefined,
-    idle: { idleMs: 1500, checkEveryMs: 200 }
-  });
+  const createRegistry = (idle?: { idleMs: number; checkEveryMs: number }) =>
+    new BrowserPreviewRegistry({
+      processes: testProcessTrees,
+      findBinary: async () => binary,
+      profileRoot: root,
+      resolvePortOffset: async () => 1920,
+      emitState: (state) => states.push(state.status),
+      emitFrame: () => undefined,
+      ...(idle ? { idle } : {})
+    });
+  const registry = createRegistry({ idleMs: 1500, checkEveryMs: 200 });
+  // Contar processos no Windows leva mais de 1 s: com a ociosidade curta, o navegador pararia no meio do teste.
+  const awake = createRegistry();
 
   afterAll(async () => {
     registry.killAllNow();
+    awake.killAllNow();
     await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
@@ -68,14 +73,14 @@ describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
   }, 30_000);
 
   it('conexões e ▶ ao mesmo tempo sobem um Chromium só', async () => {
-    await registry.reserve('tab2');
-    const [viaProxy, viaButton] = await Promise.all([fetch(`http://127.0.0.1:${PORT}/json/version`), registry.ensure('tab2'), registry.ensure('tab2')]);
+    await awake.reserve('tab2');
+    const [viaProxy, viaButton] = await Promise.all([fetch(`http://127.0.0.1:${PORT}/json/version`), awake.ensure('tab2'), awake.ensure('tab2')]);
     expect(viaProxy.ok && viaButton.startsWith('http://127.0.0.1:')).toBe(true);
     expect(await chromiumCount()).toBe(1);
     await sleep(500);
-    expect(registry.state('tab2').status).toBe('running');
+    expect(awake.state('tab2').status).toBe('running');
     expect((await fetch(`${viaButton}/json/version`)).ok).toBe(true);
-    await registry.remove('tab2');
+    await awake.remove('tab2');
     expect(await chromiumCount()).toBe(0);
   }, 30_000);
 });

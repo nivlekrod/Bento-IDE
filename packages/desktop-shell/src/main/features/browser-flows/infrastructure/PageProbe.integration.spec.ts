@@ -15,12 +15,13 @@ import { PageProbe } from './PageProbe';
 const binary = await findTestChromium();
 
 // Os três casos do relatório de QA: botão que só responde depois da animação, botão coberto por uma
-// camada transparente, botão normal; e um com animação sem fim.
+// camada transparente, botão normal; e um com animação sem fim. A animação de 6 s precisa durar mais que abrir
+// o Node (mais de 1 s no CI do Windows) e os 2 s do clique normal: acabando antes, o caso testado é outro.
 const PAGE = `<!doctype html><title>t</title>
 <style>
 @keyframes slide { from { transform: translateX(0) } to { transform: translateX(200px) } }
 @keyframes wobble { from { transform: translateX(0) } to { transform: translateX(6px) } }
-#anim { animation: slide 3s linear forwards }
+#anim { animation: slide 6s linear forwards }
 #spin { animation: wobble .3s linear infinite alternate }
 #wrap { position: relative; width: 220px; height: 40px }
 #overlay { position: absolute; inset: 0 }
