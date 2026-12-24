@@ -7,6 +7,7 @@ import {
   type WorktreeGateway
 } from '@bento/core-domain';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { type WorktreeRemover } from '../../../shared/worktreeRemover';
 import { findEnvironmentRoot, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
 import { removeExcludeEntries } from './GitInfoExclude';
 import { unlinkProjectSharedPaths } from './SharedPathsLinker';
@@ -33,7 +34,8 @@ async function pathExists(targetPath: string): Promise<boolean> {
 export class GitCliWorktreeAdapter implements WorktreeGateway {
   public constructor(
     private readonly worktreesRoot: string,
-    private readonly git: GitRunner
+    private readonly git: GitRunner,
+    private readonly remover: WorktreeRemover
   ) {}
 
   public async provision(
@@ -87,9 +89,9 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
   /** Worktree criada nesta mesma chamada e que não ficou pronta: nada do usuário está nela. */
   private async discardFreshWorktree(repoDir: string, targetDir: string, branchName: string): Promise<void> {
     try {
-      await this.git(repoDir, ['worktree', 'remove', '--force', targetDir]);
+      await this.remover.removeWorktree(repoDir, targetDir, { force: true });
     } catch {
-      await fs.rm(targetDir, { recursive: true, force: true });
+      await this.remover.removeFolder(targetDir);
       await this.git(repoDir, ['worktree', 'prune']).catch(() => '');
     }
     await this.deleteBranchQuietly(repoDir, branchName);
@@ -154,14 +156,14 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     const commonGitDir = await resolveCommonGitDir(this.git, workspaceDirectory);
     if (commonGitDir) {
       const mainRepoDir = path.dirname(commonGitDir);
-      await this.git(mainRepoDir, ['worktree', 'remove', '--force', workspaceDirectory]);
+      await this.remover.removeWorktree(mainRepoDir, workspaceDirectory, { force: true });
       if (branchName) {
         await this.deleteBranchQuietly(mainRepoDir, branchName);
       }
       return;
     }
     if (allowPlainDelete) {
-      await fs.rm(workspaceDirectory, { recursive: true, force: true });
+      await this.remover.removeFolder(workspaceDirectory);
     }
   }
 

@@ -66,7 +66,7 @@ async function tool(name: string, args: unknown): Promise<{ text: string; isErro
 }
 
 beforeAll(() => {
-  base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-tools-')));
+  base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-tools-')));
   root = path.join(base, 'proj');
   fs.mkdirSync(root);
   file = path.join(root, 'a.ts');

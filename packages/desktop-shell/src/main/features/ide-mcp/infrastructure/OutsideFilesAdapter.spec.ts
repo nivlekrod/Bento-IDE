@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { testGit } from '@bento/test-support';
 import { isSensitivePath, OutsideFilesAdapter, parseWorktreeList } from './OutsideFilesAdapter';
 
-const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-outside-')));
+const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-outside-')));
 afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('arquivos fora da aba', () => {

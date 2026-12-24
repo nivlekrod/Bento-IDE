@@ -202,9 +202,12 @@ describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
   });
 
   it('worktree só sai por `git worktree remove`, no adaptador de remoção', () => {
-    const withRemove = resourceFiles.filter((file) => /'remove'/.test(read(file))).map(toRelativeRepoPath);
-    expect(withRemove).toEqual([toRelativeRepoPath(REMOVAL)]);
-    expect(read(REMOVAL)).toMatch(/\['worktree', 'remove', \.\.\.\(force \? \['--force'\] : \[\]\)/);
+    const using = (pattern: RegExp) => resourceFiles.filter((file) => pattern.test(read(file))).map(toRelativeRepoPath);
+    expect(using(/removeWorktree\(/)).toEqual([toRelativeRepoPath(REMOVAL)]);
+    // `removeFolder` é `rm`: a tela Recursos nunca usa. O comando em si mora no `WorktreeRemover` (FF-79).
+    expect(using(/removeFolder|'remove'/)).toEqual([]);
+    expect(read(REMOVAL)).toMatch(/removeWorktree\(mainRepo, repo, \{ force, /);
+    expect(read(path.join(MAIN_DIR, 'platform/worktreeRemover.ts'))).toMatch(/\['worktree', 'remove', \.\.\.\(force \? \['--force'\] : \[\]\)/);
   });
 
   it('ferramenta da IA continua só a leitura `list_environment_resources`', () => {

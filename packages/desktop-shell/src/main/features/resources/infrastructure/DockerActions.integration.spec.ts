@@ -3,10 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DockerCliResourcesAdapter } from './DockerCliResourcesAdapter';
 
 const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8', timeout: 120_000 }).trim();
+/** O Docker do Windows também roda no modo de containers Windows, que não tem a imagem do teste. */
 const hasDocker = (() => {
   try {
-    docker('version', '--format', '{{.Server.Version}}');
-    return true;
+    return docker('version', '--format', '{{.Server.Os}}') === 'linux';
   } catch {
     return false;
   }

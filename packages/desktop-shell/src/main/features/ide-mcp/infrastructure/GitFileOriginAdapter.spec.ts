@@ -56,7 +56,7 @@ describe('GitFileOriginAdapter', () => {
   });
 
   it('com git de verdade: branch da worktree', async () => {
-    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-origin-')));
+    const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-origin-')));
     try {
       const repo = path.join(dir, 'repo');
       fs.mkdirSync(repo);

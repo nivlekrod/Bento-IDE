@@ -39,7 +39,7 @@ import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from 
 import { LateTabsGateway } from './buildTabHandoff';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
-import { systemGit } from './systemGit';
+import { systemGit, systemWorktreeRemover } from './systemGit';
 import { createTerminalGateway } from './terminalGateway';
 import { startMemorySnapshots } from './memorySnapshots';
 import { startTheiaEarly, theiaBackendOf } from './buildTheiaWarmup';
@@ -108,7 +108,7 @@ export class MainContainer {
 
     const taskTabs = buildTaskTabs({
       taskTabRepo,
-      worktreeGateway: new GitCliWorktreeAdapter(resolveWorktreesRoot(), systemGit),
+      worktreeGateway: new GitCliWorktreeAdapter(resolveWorktreesRoot(), systemGit, systemWorktreeRemover),
       terminalGateway: this.terminalGateway,
       lruPolicy: memoryAwareLruPolicy(),
       idGenerator,

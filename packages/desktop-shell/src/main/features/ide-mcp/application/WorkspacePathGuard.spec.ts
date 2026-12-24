@@ -40,6 +40,17 @@ describe('guarda da pasta da aba', () => {
     await expect(resolveInsideWorkspace(root, `${root}-copia/a.ts`)).rejects.toThrow('fora');
   });
 
+  it('aba aberta por um link (junction, subst, nome curto): o caminho volta escrito como a aba, não como o destino', async () => {
+    const linked = path.join(base, 'aberta-por-link');
+    fs.symlinkSync(root, linked, 'junction');
+    const file = await resolveInsideWorkspace(linked, 'src/ação nova.ts');
+    expect(file).toBe(path.join(linked, 'src', 'ação nova.ts'));
+    expect(toWorkspaceRelative(linked, file)).toBe('src/ação nova.ts');
+    expect(await resolveInsideWorkspace(linked, path.join(root, 'src', 'ação nova.ts'))).toBe(file);
+    expect(await resolveForViewing(linked, base, '../fora/segredo.txt')).toBe(path.join(outside, 'segredo.txt'));
+    await expect(resolveInsideWorkspace(linked, 'atalho/segredo.txt')).rejects.toThrow('fora');
+  });
+
   it('o caminho mostrado usa / em qualquer sistema', () => {
     expect(toWorkspaceRelative(root, path.join(root, 'src', 'a.ts'))).toBe('src/a.ts');
     expect(toWorkspaceRelative(root, root)).toBe('.');

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit } from '@bento/test-support';
+import { GIT_BINARY, testGit, testWorktreeRemover } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
 import { GitCliEnvironmentAdapter } from './GitCliEnvironmentAdapter';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
@@ -44,7 +44,7 @@ async function buildParent() {
   await newRepo(path.join(parent, 'backend'), 'develop');
   await newRepo(path.join(parent, 'projetos', 'frontend'));
   await git(path.join(parent, 'backend'), 'worktree', 'add', '-b', 'manual', path.join(parent, 'wt-manual'));
-  const worktrees = new GitCliWorktreeAdapter(path.join(temp, 'gerenciadas'), testGit);
+  const worktrees = new GitCliWorktreeAdapter(path.join(temp, 'gerenciadas'), testGit, testWorktreeRemover);
   return { parent, worktrees, environment: new GitCliEnvironmentAdapter(worktrees, testGit) };
 }
 

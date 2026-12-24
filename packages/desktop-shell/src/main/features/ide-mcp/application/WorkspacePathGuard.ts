@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { isWindowsPathHazard } from '@bento/core-domain';
+import { isWindowsPathHazard, sameDirectory } from '@bento/core-domain';
 
 export class PathOutsideWorkspaceError extends Error {
   public constructor() {
@@ -42,17 +42,26 @@ async function insideAny(roots: ReadonlyArray<string>, resolved: string): Promis
   return realRoots.some((root) => root !== null && isInside(root, resolved));
 }
 
+/**
+ * Aba aberta por um link (junction, `subst`, nome curto): o arquivo dela sai escrito como a aba, que é
+ * como o editor e a árvore o conhecem. Fora da aba fica o caminho real.
+ */
+function asWrittenInTab(tabRoot: string, realTabRoot: string, resolved: string): string {
+  return sameDirectory(tabRoot, realTabRoot) || !isInside(realTabRoot, resolved) ? resolved : path.join(tabRoot, path.relative(realTabRoot, resolved));
+}
+
 /** `moreRoots` só é consultado quando o caminho não cai nas primeiras (evita `git` a cada chamada). */
 async function resolveInside(
   roots: ReadonlyArray<string>,
-  base: string,
+  tabRoot: string,
   input: string,
   moreRoots?: () => Promise<ReadonlyArray<string>>
 ): Promise<string> {
-  assertUsable(base, input);
-  const resolved = await realpathOfExistingPart(path.resolve(await fs.realpath(base), input));
+  assertUsable(tabRoot, input);
+  const realTabRoot = await fs.realpath(tabRoot);
+  const resolved = await realpathOfExistingPart(path.resolve(realTabRoot, input));
   if ((await insideAny(roots, resolved)) || (moreRoots && (await insideAny(await moreRoots(), resolved)))) {
-    return resolved;
+    return asWrittenInTab(tabRoot, realTabRoot, resolved);
   }
   throw new PathOutsideWorkspaceError();
 }

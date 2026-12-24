@@ -22,7 +22,7 @@ describe('parseWorktreePorcelain', () => {
 });
 
 describe('GitWorktreeInventoryAdapter com git real', () => {
-  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-inv-')));
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-inv-')));
   afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('lista raiz e worktree git com branch e pendência', async () => {
@@ -42,6 +42,24 @@ describe('GitWorktreeInventoryAdapter com git real', () => {
     expect(inventory.environments).toEqual([
       { directory: root, branchName: 'main', dirty: false, isRoot: true },
       { directory: tree, branchName: 'bento/fl-1', dirty: true, isRoot: false }
+    ]);
+  });
+
+  it('projeto aberto por um link: a raiz continua raiz, cada pasta aparece uma vez e fica escrita como a aba', async () => {
+    const root = path.join(base, 'real');
+    fs.mkdirSync(root);
+    git(root, 'init', '-q', '-b', 'main');
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'init');
+    git(root, 'worktree', 'add', '-q', '-b', 'fl-3', path.join(root, 'worktrees', 'fl-3'));
+    const linked = path.join(base, 'por-link');
+    fs.symlinkSync(root, linked, 'junction');
+    const tab = path.join(linked, 'worktrees', 'fl-3');
+
+    const inventory = await new GitWorktreeInventoryAdapter(testGit).inventory(linked, [linked, tab]);
+
+    expect(inventory.environments.map(({ directory, branchName, isRoot }) => ({ directory, branchName, isRoot }))).toEqual([
+      { directory: linked, branchName: 'main', isRoot: true },
+      { directory: tab, branchName: 'fl-3', isRoot: false }
     ]);
   });
 

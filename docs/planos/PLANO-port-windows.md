@@ -51,7 +51,7 @@ A porta `TerminalSessionGateway` recebe hoje `command` como script de `sh`. Vira
 Pronto: `yarn check:all` e `yarn build` verdes no Windows, com cada teste pulado listado com motivo.
 
 ### M2. Git, worktrees, junctions e revisão
-Remoção segura, hardlink para arquivo compartilhado, CRLF, acentos, origem de arquivo.
+Remoção segura (`WorktreeRemover`, já entregue com o M1 porque o CI precisou dela), hardlink para arquivo compartilhado, CRLF, acentos, origem de arquivo.
 Pronto: teste com junction real prova o alvo intacto em todos os caminhos de remoção.
 
 ### M3. Claude, cofre, MCP e processos

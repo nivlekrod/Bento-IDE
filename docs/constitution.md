@@ -12,7 +12,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R5 camadas no main: regra em `core-domain` (domain/application), adaptador em `infrastructure/`, IPC em `ipc/`, montagem em `bootstrap/`. IPC chama use case, não repositório (lista legada só diminui). → FF-13
 - R6 helpers comuns do main (`respond`, `isFileNotFound`) vivem só em `main/shared/`. → FF-12
 - R7 os dois preloads (janela e view do Theia) não compartilham módulos: preload com sandbox não carrega chunk. → FF-14
-- R75 Windows e Linux nativos, sem WSL: `process.platform` só em `main/bootstrap` e `main/platform`, que escolhem o adaptador; o resto recebe pronto. Caminho é guardado na forma nativa e comparado por `pathKey`/`sameDirectory` (core), nunca por texto; o que vai para git, MCP e tela usa `/`. Pasta ligada é sempre junction. → FF-76 + `paths.spec`, `windowsPathHazards.spec`, `WorkspacePathGuard.spec`
+- R75 Windows e Linux nativos, sem WSL: `process.platform` só em `main/bootstrap` e `main/platform`, que escolhem o adaptador; o resto recebe pronto. Caminho é guardado na forma nativa e comparado por `pathKey`/`sameDirectory` (core), nunca por texto; o que vai para git, MCP e tela usa `/`. Pasta ligada é sempre junction, e worktree só é apagada pelo `WorktreeRemover`: no Windows ele desfaz todo link da árvore antes de chamar o git, que atravessaria a junction e apagaria o alvo. Pasta aberta por link, `subst` ou nome curto é comparada por `realDirectory`. → FF-76, FF-79 + `paths.spec`, `windowsPathHazards.spec`, `WorkspacePathGuard.spec`, `worktreeRemover.spec`
 
 ## Qualidade
 - R8 até 250 linhas úteis por arquivo e complexidade ≤ 10 por função. → ESLint `max-lines`/`complexity` + FF-03

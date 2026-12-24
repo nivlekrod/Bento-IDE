@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit } from '@bento/test-support';
+import { GIT_BINARY, testGit, testWorktreeRemover } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
 import { GitWorktreeRemovalAdapter } from './GitWorktreeRemovalAdapter';
 
@@ -23,7 +23,7 @@ const branches = () => git(repo, 'branch', '--format=%(refname:short)').trim().s
 
 describe('GitWorktreeRemovalAdapter (git de verdade)', () => {
   afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
-  const adapter = new GitWorktreeRemovalAdapter(testGit);
+  const adapter = new GitWorktreeRemovalAdapter(testGit, testWorktreeRemover);
 
   it('apaga worktree limpa e mantém a branch', async () => {
     const wt = path.join(base, 'limpa');
@@ -49,6 +49,13 @@ describe('GitWorktreeRemovalAdapter (git de verdade)', () => {
     fs.mkdirSync(plain);
     await expect(adapter.remove(plain, { force: true })).rejects.toThrow('Não é uma worktree');
     expect(fs.existsSync(repo) && fs.existsSync(plain)).toBe(true);
+  });
+
+  it('repositório principal visto por um link também é recusado, com tudo no lugar', async () => {
+    const linked = path.join(base, 'repo-por-link');
+    fs.symlinkSync(repo, linked, 'junction');
+    await expect(adapter.remove(linked, { force: true })).rejects.toThrow('repositório principal');
+    expect(fs.existsSync(path.join(repo, '.git', 'HEAD'))).toBe(true);
   });
 
   it('pasta de ambiente: tira cada worktree e apaga a pasta que só tinha a marca', async () => {

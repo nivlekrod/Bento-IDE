@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { locateGit } from '../../packages/desktop-shell/src/main/platform/gitBinary';
+import { createWorktreeRemover } from '../../packages/desktop-shell/src/main/platform/worktreeRemover';
 import { createGitRunner } from '../../packages/desktop-shell/src/main/shared/gitRunner';
 
 const onWindows = process.platform === 'win32';
@@ -23,6 +24,7 @@ export function windowsPending(_milestone: 'M2' | 'M3' | 'M4' | 'M5', _what: str
 
 export const GIT_BINARY = locateGit(process.platform, process.env);
 export const testGit = createGitRunner(GIT_BINARY);
+export const testWorktreeRemover = createWorktreeRemover(process.platform, testGit);
 
 /** Permissão do arquivo. O Windows só guarda o bit de escrita: lá, quem protege é a pasta do usuário (R15). */
 export function expectMode(target: string, mode: number): void {

@@ -41,7 +41,7 @@ async function tool(name: string, args: unknown): Promise<{ text: string; isErro
 }
 
 beforeAll(() => {
-  base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-open-')));
+  base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-open-')));
   linked = path.join(base, 'FLAKE-IA');
   tab = path.join(linked, 'worktrees', 'aba-4');
   neighbor = path.join(linked, 'worktrees', 'FL-1', 'chat', 'tasks.py');

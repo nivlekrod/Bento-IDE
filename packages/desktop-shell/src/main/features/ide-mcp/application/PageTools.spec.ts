@@ -52,7 +52,7 @@ async function run(name: string, args: unknown, ctx: ToolContext): Promise<Recor
 }
 
 beforeAll(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-page-tools-')));
+  root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-page-tools-')));
   fs.mkdirSync(path.join(root, '.bento', 'gravacoes'), { recursive: true });
   fs.writeFileSync(path.join(root, '.bento', 'gravacoes', 'video-1.webm'), 'x');
 });

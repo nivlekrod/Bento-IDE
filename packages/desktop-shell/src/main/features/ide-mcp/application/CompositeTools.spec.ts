@@ -43,7 +43,7 @@ async function tool(name: string, args: unknown, ctx = context()): Promise<{ jso
 }
 
 beforeAll(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-composite-')));
+  root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-composite-')));
   fs.writeFileSync(path.join(root, 'a.ts'), 'const a = 1;\n');
 });
 afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));

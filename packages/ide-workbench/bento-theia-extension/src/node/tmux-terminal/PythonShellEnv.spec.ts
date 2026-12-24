@@ -30,7 +30,7 @@ function checkoutWithWorktree(): void {
 }
 
 beforeEach(() => {
-  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-theia-pyenv-')));
+  tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-theia-pyenv-')));
 });
 
 afterEach(async () => {

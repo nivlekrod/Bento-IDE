@@ -19,6 +19,15 @@ describe('FF-76: o sistema só é consultado em um lugar', () => {
   });
 });
 
+describe('FF-79: worktree só é apagada por quem cuida dos links dentro dela', () => {
+  it('`git worktree remove` só em main/platform/worktreeRemover.ts', () => {
+    const callers = productionSources()
+      .filter((file) => /['"`]worktree['"`],\s*['"`]remove['"`]/.test(file.content))
+      .map((file) => file.rel);
+    expect(callers).toEqual(['packages/desktop-shell/src/main/platform/worktreeRemover.ts']);
+  });
+});
+
 describe('FF-77: o repositório abre e roda no Windows e no Linux', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf-8' }).split('\0').filter(Boolean);
 

@@ -1,7 +1,7 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type ExistingWorktree, type ExistingWorktreeFinder, sameDirectory } from '@bento/core-domain';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { realDirectory } from '../../../shared/realDirectory';
 
 /** Pastas e branches do `git worktree list --porcelain` (a primeira é a raiz). */
 export function parseWorktreeList(output: string): ExistingWorktree[] {
@@ -20,18 +20,14 @@ export class GitExistingWorktreeFinder implements ExistingWorktreeFinder {
   public constructor(private readonly git: GitRunner) {}
 
   public async find(projectRootPath: string, directory: string): Promise<ExistingWorktree | null> {
-    const [root, wanted] = await Promise.all([realpath(projectRootPath), realpath(directory)]);
+    const [root, wanted] = await Promise.all([realDirectory(projectRootPath), realDirectory(directory)]);
     const listing = await this.git(projectRootPath, ['worktree', 'list', '--porcelain']).catch(() => '');
     const worktrees = parseWorktreeList(listing);
     for (const worktree of worktrees.slice(1)) {
-      if (sameDirectory(await realpath(worktree.directory), wanted) && !sameDirectory(wanted, root)) {
+      if (sameDirectory(await realDirectory(worktree.directory), wanted) && !sameDirectory(wanted, root)) {
         return { ...worktree, directory: path.resolve(worktree.directory) };
       }
     }
     return null;
   }
-}
-
-function realpath(directory: string): Promise<string> {
-  return fs.realpath(directory).catch(() => path.resolve(directory));
 }
