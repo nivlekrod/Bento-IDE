@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { expectMode, windowsPending } from '@bento/test-support';
 import { FileTouchLogAdapter, parseTouchLog, relativeInside } from './FileTouchLogAdapter';
 
 const tempDirs: string[] = [];
@@ -26,7 +27,7 @@ afterEach(async () => {
 });
 
 describe('registro de arquivos tocados pelo Claude (hook PostToolUse)', () => {
-  it('o hook grava só o caminho, na ordem; conteúdo do Write nunca vai para o registro', async () => {
+  windowsPending('M3', 'hook sem sh').it('o hook grava só o caminho, na ordem; conteúdo do Write nunca vai para o registro', async () => {
     const [baseDir, worktree] = [await tempDir(), await tempDir()];
     const log = new FileTouchLogAdapter(baseDir);
     const settings = (await log.hookSettings(worktree)) as {
@@ -51,7 +52,7 @@ describe('registro de arquivos tocados pelo Claude (hook PostToolUse)', () => {
 
     const raw = await fs.readFile(log.logPath(worktree), 'utf-8');
     expect(raw).not.toContain('segredo');
-    expect((await fs.stat(log.logPath(worktree))).mode & 0o777).toBe(0o600);
+    expectMode(log.logPath(worktree), 0o600);
     const touches = await log.read(worktree);
     expect([...touches.keys()]).toEqual(['b.ts', 'relatório mensal.ts', 'n.ipynb']);
     expect(touches.get('b.ts')?.count).toBe(2);

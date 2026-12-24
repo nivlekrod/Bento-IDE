@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { RenameTaskUseCase, TaskTab, type TaskTabRepository, TaskTabTitle } from '@bento/core-domain';
 import { GitCliBranchRenameAdapter } from './GitCliBranchRenameAdapter';
 
@@ -14,7 +15,7 @@ afterEach(async () => {
 });
 
 const sh = async (cwd: string, ...args: string[]) =>
-  (await exec('/usr/bin/git', ['-C', cwd, '-c', 'user.email=r@r.r', '-c', 'user.name=r', ...args])).stdout.trim();
+  (await exec(GIT_BINARY, ['-C', cwd, '-c', 'user.email=r@r.r', '-c', 'user.name=r', ...args])).stdout.trim();
 
 /** Repositório com um commit e uma worktree em `worktrees/<branch>`, na branch nova. */
 async function repoWithWorktree(base: string, name: string, branch: string): Promise<{ readonly repo: string; readonly worktree: string }> {
@@ -35,7 +36,7 @@ describe('GitCliBranchRenameAdapter (git real)', () => {
     const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'bento-rename-')));
     cleanup.push(base);
     const { repo, worktree } = await repoWithWorktree(base, 'loja', 'login');
-    const adapter = new GitCliBranchRenameAdapter();
+    const adapter = new GitCliBranchRenameAdapter(testGit);
 
     await adapter.rename(worktree, 'login', 'feat/ajuste-login');
 
@@ -69,7 +70,7 @@ describe('GitCliBranchRenameAdapter (git real)', () => {
       delete: async () => undefined
     };
 
-    await expect(new RenameTaskUseCase(repo, new GitCliBranchRenameAdapter()).execute({ tabId: 't', title: 'feat-pix' })).rejects.toThrow(/web: Já existe/);
+    await expect(new RenameTaskUseCase(repo, new GitCliBranchRenameAdapter(testGit)).execute({ tabId: 't', title: 'feat-pix' })).rejects.toThrow(/web: Já existe/);
 
     expect(await sh(api.worktree, 'branch', '--show-current')).toBe('pix');
     expect(await sh(web.worktree, 'branch', '--show-current')).toBe('pix');

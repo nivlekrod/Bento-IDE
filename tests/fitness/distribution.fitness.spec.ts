@@ -168,11 +168,11 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     expect(pipeline).toContain('--target "$GITHUB_SHA"');
   });
 
-  it('CI já verde pula só as etapas 1 a 3; publica apenas com o pacote verde e nada falho ou cancelado', () => {
+  it('CI já verde pula só as etapas 1 a 3b; publica apenas com o pacote verde e nada falho ou cancelado', () => {
     expect(release).toContain('actions: read');
     expect(release).toContain('scripts/release/ci-approved.mjs');
     expect(release).toContain("tested: ${{ needs.tag.outputs.tested == 'true' }}");
-    expect(pipeline.match(/if: \$\{\{ !inputs\.tested \}\}/g)).toHaveLength(3);
+    expect(pipeline.match(/if: \$\{\{ !inputs\.tested \}\}/g)).toHaveLength(4);
     const packageJob = pipeline.slice(pipeline.indexOf('\n  package:'), pipeline.indexOf('\n  publish:'));
     expect(packageJob).not.toMatch(/^ {4}(if|needs):/m);
     const publishJob = pipeline.slice(pipeline.indexOf('\n  publish:'));
@@ -204,10 +204,12 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
 
   it('publicar depende de todas as etapas e sobe só o pacote conferido', () => {
     expect(pipeline).toContain('!cancelled() && inputs.publish');
-    expect(pipeline).toContain('needs: [workflows, quality, tests, package]');
+    expect(pipeline).toContain('needs: [workflows, quality, tests, windows, package]');
     expect(pipeline).toContain('actions/download-artifact');
     expect(pipeline.indexOf('yarn ci:verify-package')).toBeLessThan(pipeline.indexOf('actions/upload-artifact'));
     expect(pipeline).not.toContain('--publish always');
-    expect(pipeline).not.toMatch(/runs-on: (?!ubuntu-22\.04)/);
+    // Só a etapa 3b sai do Ubuntu 22.04 (o AppImage precisa da glibc antiga).
+    expect([...pipeline.matchAll(/runs-on: (?!ubuntu-22\.04)(\S+)/g)].map(([, runner]) => runner)).toEqual(['windows-latest']);
+    expect(pipeline).toMatch(/\n {2}windows:\n(?: {4}.*\n)*? {4}runs-on: windows-latest\n/);
   });
 });

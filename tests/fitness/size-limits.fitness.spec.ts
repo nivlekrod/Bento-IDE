@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, it } from 'vitest';
-import { REPO_ROOT } from './fitness-helpers';
+import { REPO_ROOT, toRelativeRepoPath } from './fitness-helpers';
 import { PRODUCTION_ROOTS, productionSources } from './fitness-sources';
 import { expectWithinBaseline } from './ratchet';
 
@@ -34,7 +34,7 @@ describe('FF-16: tamanho de função, parâmetros e aninhamento', () => {
       .flatMap((result) =>
         result.messages
           .filter((message) => LIMIT_RULES.includes(message.ruleId ?? ''))
-          .map((message) => `${result.filePath.slice(REPO_ROOT.length + 1)} ${message.ruleId} ${subject(message.message)}`)
+          .map((message) => `${toRelativeRepoPath(result.filePath)} ${message.ruleId} ${subject(message.message)}`)
       );
     expectWithinBaseline('size-limits', violations);
   }, 60_000);

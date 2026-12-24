@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { GitCliBranchAdapter } from './GitCliBranchAdapter';
 
 const run = promisify(execFile);
@@ -14,7 +15,7 @@ afterEach(async () => {
 });
 
 async function git(cwd: string, ...args: string[]): Promise<void> {
-  await run('/usr/bin/git', ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
+  await run(GIT_BINARY, ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
 }
 
 describe('GitCliBranchAdapter', () => {
@@ -29,10 +30,10 @@ describe('GitCliBranchAdapter', () => {
     await git(origin, 'add', '.');
     await git(origin, 'commit', '-m', 'init');
     await git(origin, 'branch', 'homologacao');
-    await run('/usr/bin/git', ['clone', origin, clone]);
+    await run(GIT_BINARY, ['clone', origin, clone]);
     await git(clone, 'branch', 'dev');
 
-    const branches = await new GitCliBranchAdapter().listBranches(clone);
+    const branches = await new GitCliBranchAdapter(testGit).listBranches(clone);
     const byName = new Map(branches.map((b) => [b.name, b]));
 
     expect(byName.get('main')?.isCurrent).toBe(true);
@@ -45,7 +46,7 @@ describe('GitCliBranchAdapter', () => {
   it('pasta sem git ou sem commits devolve lista vazia', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-br-'));
     tempDirs.push(root);
-    const adapter = new GitCliBranchAdapter();
+    const adapter = new GitCliBranchAdapter(testGit);
     expect(await adapter.listBranches(root)).toEqual([]);
     await git(root, 'init', '-b', 'main');
     expect(await adapter.listBranches(root)).toEqual([]);

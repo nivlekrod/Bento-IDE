@@ -17,4 +17,12 @@ describe('baseContentFor', () => {
     expect(await baseContentFor(deps, 1, 42)).toEqual({ ok: true, data: null });
     expect(readBase).toHaveBeenCalledTimes(1);
   });
+
+  it('aceita o caminho do Windows; relativo não chega na lista', async () => {
+    const sentFile = vi.fn().mockReturnValue(null);
+    const deps = { tabIdForWebContents: () => 't1', sentFile, readBase: vi.fn() };
+    await baseContentFor(deps, 1, 'C:\\w\\a.ts');
+    await baseContentFor(deps, 1, 'w/a.ts');
+    expect(sentFile.mock.calls).toEqual([['t1', 'C:\\w\\a.ts'], ['t1', '']]);
+  });
 });

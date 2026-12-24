@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { baseSessionName } from '@bento/core-domain';
+import { baseSessionName, sameDirectory } from '@bento/core-domain';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { type JsonFileTaskTabRepository, type TmuxCliSessionAdapter } from '../features/task-tabs';
 import { type WorktreeComposeEnvAdapter } from '../features/worktree-compose';
@@ -23,7 +23,7 @@ export function linkWorktreeCompose(
     }
     const base = baseSessionName(request.sessionName);
     const tab = (await tabs.findAll()).find((candidate) => candidate.tmuxSessionName === base);
-    if (!tab || tab.workspaceDirectory !== request.workingDirectory) {
+    if (!tab || !sameDirectory(tab.workspaceDirectory, request.workingDirectory)) {
       return {};
     }
     const result = await compose.envFor({ tabId: tab.id, directory: request.workingDirectory, tabIndex: tab.index, portOffset: tab.portOffset });

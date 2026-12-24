@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { isWindowsPathHazard } from '@bento/core-domain';
 
 export class PathOutsideWorkspaceError extends Error {
   public constructor() {
@@ -30,6 +31,12 @@ function isInside(root: string, target: string): boolean {
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
+function assertUsable(root: string, input: string): void {
+  if (input.length === 0 || input.includes('\0') || isWindowsPathHazard(root, input)) {
+    throw new PathOutsideWorkspaceError();
+  }
+}
+
 async function insideAny(roots: ReadonlyArray<string>, resolved: string): Promise<boolean> {
   const realRoots = await Promise.all(roots.map((root) => fs.realpath(root).catch(() => null)));
   return realRoots.some((root) => root !== null && isInside(root, resolved));
@@ -42,9 +49,7 @@ async function resolveInside(
   input: string,
   moreRoots?: () => Promise<ReadonlyArray<string>>
 ): Promise<string> {
-  if (input.length === 0 || input.includes('\0')) {
-    throw new PathOutsideWorkspaceError();
-  }
+  assertUsable(base, input);
   const resolved = await realpathOfExistingPart(path.resolve(await fs.realpath(base), input));
   if ((await insideAny(roots, resolved)) || (moreRoots && (await insideAny(await moreRoots(), resolved)))) {
     return resolved;
@@ -54,9 +59,7 @@ async function resolveInside(
 
 /** Caminho absoluto real de `input` (relativo parte da aba), sem checar a pasta: para a cópia só leitura. */
 export async function resolveAnywhere(tabRoot: string, input: string): Promise<string> {
-  if (input.length === 0 || input.includes('\0')) {
-    throw new PathOutsideWorkspaceError();
-  }
+  assertUsable(tabRoot, input);
   return realpathOfExistingPart(path.resolve(await fs.realpath(tabRoot), input));
 }
 
@@ -82,7 +85,7 @@ export async function resolveForViewing(
   return resolveInside([tabRoot, projectRoot], tabRoot, input, projectWorktrees);
 }
 
-/** Caminho relativo à pasta da aba, ou null se o arquivo está fora dela. */
+/** Caminho relativo à pasta da aba (com `/` em qualquer sistema), ou null se o arquivo está fora dela. */
 export function toWorkspaceRelative(root: string, absolutePath: string): string | null {
-  return isInside(root, absolutePath) ? path.relative(root, absolutePath) || '.' : null;
+  return isInside(root, absolutePath) ? path.relative(root, absolutePath).split(path.sep).join('/') || '.' : null;
 }

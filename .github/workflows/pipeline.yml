@@ -1,10 +1,11 @@
 # Pipeline único do CI (cada push e PR) e da Release (tag vX.Y.Z). Cada etapa é um script do
 # package.json que roda igual na máquina (`yarn ci:local` roda todas, na mesma ordem). Só a Release
-# publica, sem nenhuma etapa vermelha; 1 a 3 só são puladas com o CI do mesmo commit já verde. Ver docs/distribuicao.md.
+# publica, sem nenhuma etapa vermelha; 1 a 3 e a do Windows só são puladas com o CI do mesmo commit já verde. Ver docs/distribuicao.md.
 #
 #   workflows ─┐
 #   qualidade ─┼─────────────► publicar (só Release)
 #   testes ────┤
+#   windows ───┤
 #   pacote ────┘  (build, AppImage e conferência do pacote)
 name: Pipeline
 
@@ -79,6 +80,26 @@ jobs:
         # github-actions: cada teste que falha vira anotação no commit, com arquivo e linha.
         run: yarn test:unit --reporter=default --reporter=github-actions
 
+  # Etapa 3b: as mesmas checagens e o build no Windows, sem WSL. O que ainda falta lá está escrito em cada teste (FF-78).
+  windows:
+    name: 3b. Windows (checagens e build)
+    if: ${{ !inputs.tested }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Tipos (typecheck)
+        run: yarn typecheck
+      - name: Lint
+        run: yarn lint
+      - name: Regras de arquitetura (fitness)
+        run: yarn test:fitness --reporter=default --reporter=github-actions
+      - name: Testes
+        run: yarn test:unit --reporter=default --reporter=github-actions
+      - name: Build do app
+        run: yarn build
+
   # Etapa 4: gera o executável igual ao da Release e confere se ele está completo e abre.
   package:
     name: 4. Pacote (build, AppImage, conferência)
@@ -114,13 +135,13 @@ jobs:
           if-no-files-found: error
 
   # Etapa 5: só na Release, com a etapa 4 verde e nenhuma etapa com falha ou cancelada. O !cancelled()
-  # é o que deixa publicar com as etapas 1 a 3 puladas.
+  # é o que deixa publicar com as etapas 1 a 3b puladas.
   publish:
     name: 5. Publicar a Release
     if: >-
       ${{ !cancelled() && inputs.publish && needs.package.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    needs: [workflows, quality, tests, package]
+    needs: [workflows, quality, tests, windows, package]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:

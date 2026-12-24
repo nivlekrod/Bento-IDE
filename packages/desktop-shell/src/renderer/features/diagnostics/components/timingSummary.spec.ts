@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type DiagnosticLogEntry } from '../../../../shared/contracts/diagnostics-ipc';
-import { formatMs, summarizeTimings } from './sessionTimings';
+import { formatMs, summarizeTimings } from './timingSummary';
 
 let n = 0;
 function timing(event: string, ms: number): DiagnosticLogEntry {

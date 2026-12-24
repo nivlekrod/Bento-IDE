@@ -1,13 +1,12 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
+import { pathKey } from '@bento/core-domain';
 import { type ChangedFileDto } from '../../../../shared/contracts/changed-files-ipc';
 import { listEnvironmentCheckouts } from '../../../shared/environmentDirectory';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { changeTypeOf, parsePorcelainZ } from './gitPorcelain';
 import { OutsideTabChanges } from './OutsideTabChanges';
 
-const execFileAsync = promisify(execFile);
 
 /** Limites da lista: a pasta da aba pode ter milhares de arquivos fora do git (relatórios, evidências). */
 const MAX_OWN_FILES = 200;
@@ -55,9 +54,9 @@ function newestFirst(dated: ReadonlyArray<Dated>, limit: number): ChangedFileDto
 
 /** Worktree da aba que a pasta dela ainda não cobre; o rótulo leva o caminho a partir da aba (`worktrees/x/...`). */
 function withTabCheckouts(checkouts: ReadonlyArray<Checkout>, scope: SessionScope): Checkout[] {
-  const known = new Set(checkouts.map((checkout) => checkout.directory));
+  const known = new Set(checkouts.map((checkout) => pathKey(checkout.directory)));
   const extra = (scope.tabCheckouts ?? [])
-    .filter((directory) => !known.has(directory))
+    .filter((directory) => !known.has(pathKey(directory)))
     .map((directory) => {
       const relative = path.relative(scope.workspaceDirectory, directory);
       const label = relative.length > 0 && !relative.startsWith('..') ? relative : path.basename(directory);
@@ -78,7 +77,7 @@ export class SessionChangedFilesScanner {
   private readonly outside: OutsideTabChanges;
 
   public constructor(
-    private readonly gitBinary: string = '/usr/bin/git',
+    private readonly runGit: GitRunner,
     private readonly now: () => number = () => Date.now()
   ) {
     this.outside = new OutsideTabChanges((directory, args) => this.git(directory, args), now);
@@ -130,8 +129,7 @@ export class SessionChangedFilesScanner {
 
   private async git(directory: string, args: ReadonlyArray<string>): Promise<string> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', directory, ...args], { maxBuffer: 8 * 1024 * 1024 });
-      return stdout;
+      return await this.runGit(directory, args, { maxBuffer: 8 * 1024 * 1024 });
     } catch {
       return '';
     }

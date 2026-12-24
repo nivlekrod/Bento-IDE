@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { MtimeCachedJsonFile } from './cachedJsonFile';
 
 let dir = '';
@@ -53,7 +54,7 @@ describe('MtimeCachedJsonFile', () => {
     const parsesAfterWrite = parses;
     expect(await cached.read()).toEqual({ count: 7 });
     expect(parses).toBe(parsesAfterWrite);
-    expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
     expect((await fs.readdir(dir)).filter((name) => name.endsWith('.tmp'))).toEqual([]);
   });
 

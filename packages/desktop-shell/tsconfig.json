@@ -5,7 +5,8 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
-      "@bento/core-domain": ["../core-domain/src/index.ts"]
+      "@bento/core-domain": ["../core-domain/src/index.ts"],
+      "@bento/test-support": ["../../tests/support/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

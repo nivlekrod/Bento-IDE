@@ -13,6 +13,7 @@ import { TASK_TAB_IPC_CHANNELS, type TabsChangedEvent } from '../../shared/contr
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { type OpenedTab, type TabsGateway } from '../features/ide-mcp';
 import { AUTOMATIC_CLAUDE_PATHS, type ClaudeTerminalLauncher, GitTabWorktreeAdapter } from '../features/task-tabs';
+import { systemGit } from './systemGit';
 
 export interface TabHandoffDeps {
   readonly taskTabRepo: TaskTabRepository;
@@ -43,7 +44,7 @@ export function workspaceProjectLocator(workspaceRepo: WorkspaceRepository): Tab
  * tmux e o Claude dela já com o pedido (sem view); quando a pessoa entrar, a view só se conecta.
  */
 export function buildTabHandoff(deps: TabHandoffDeps): TabsGateway {
-  const worktrees = new GitTabWorktreeAdapter(deps.worktreeGateway, deps.environment);
+  const worktrees = new GitTabWorktreeAdapter(deps.worktreeGateway, deps.environment, systemGit);
   const projects = workspaceProjectLocator(deps.workspaceRepo);
   const createWorktree = new CreateTabWorktreeUseCase(deps.taskTabRepo, worktrees, projects);
   const openTab = new OpenTabFromSessionUseCase({

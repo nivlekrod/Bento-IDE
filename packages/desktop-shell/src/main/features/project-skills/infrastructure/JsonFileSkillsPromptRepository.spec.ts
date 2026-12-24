@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { JsonFileSkillsPromptRepository } from './JsonFileSkillsPromptRepository';
 
 describe('"Nunca neste projeto" das skills', () => {
@@ -15,7 +16,7 @@ describe('"Nunca neste projeto" das skills', () => {
     expect(await repo.isDeclined('p1')).toBe(true);
     expect(await repo.isDeclined('p2')).toBe(false);
     expect(JSON.parse(await fs.readFile(file, 'utf-8'))).toEqual({ version: 1, declinedProjects: ['p1'] });
-    expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
     await fs.writeFile(file, 'estragado');
     expect(await repo.isDeclined('p1')).toBe(false);
     await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

@@ -1,6 +1,6 @@
 import { type TaskTab, type TaskTabRepository } from '../../task-tabs';
 import { buildDockerResources, type LinkContext } from '../domain/ContainerLinking';
-import { isInsideDirectory, relativeLabel, sameDirectory } from '../domain/directoryPaths';
+import { isInsideDirectory, relativeLabel, sameDirectory } from '../../../shared';
 import { buildReclaimItems } from '../domain/ReclaimableSpace';
 import {
   type DirectoryExists,
@@ -124,10 +124,6 @@ function sumParts(memories: ReadonlyArray<TabMemory | undefined>): TabMemoryPart
   return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal') };
 }
 
-function ownsCheckout(checkoutDirectory: string, environmentDirectory: string): boolean {
-  return sameDirectory(checkoutDirectory, environmentDirectory) || checkoutDirectory.startsWith(`${environmentDirectory.replace(/\/+$/, '')}/`);
-}
-
 function toWorktree(
   env: EnvironmentInfo,
   projectRoot: string,
@@ -136,7 +132,7 @@ function toWorktree(
 ): WorktreeResourceDto {
   const tabs = projectTabs.filter((item) => sameDirectory(item.workspaceDirectory, env.directory));
   // Worktree gravada numa aba (`create_worktree`): tem dona, então a tela não a oferece para apagar.
-  const owners = projectTabs.filter((item) => tabs.includes(item) || (!env.isRoot && item.checkouts.some((checkout) => ownsCheckout(checkout.directory, env.directory))));
+  const owners = projectTabs.filter((item) => tabs.includes(item) || (!env.isRoot && item.checkouts.some((checkout) => isInsideDirectory(checkout.directory, env.directory))));
   return {
     directory: env.directory,
     label: relativeLabel(env.directory, projectRoot),

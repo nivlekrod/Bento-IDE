@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { type CatalogSkill, type InstalledSkillState, isBentoSkillName, type ProjectSkillsGateway } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { addExcludeEntries, linkProjectSkills, removeExcludeEntries } from '../../task-tabs';
 import { readSkillMarker, SKILL_MARKER_FILE, skillFolderHash, skillMarkerContent } from './skillFolder';
-
-const execFileAsync = promisify(execFile);
 
 export interface SkillSource {
   folderOf(name: string): string;
@@ -46,7 +43,7 @@ interface SkillPaths {
 export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
   public constructor(
     private readonly source: SkillSource,
-    private readonly gitBinary = 'git'
+    private readonly git: GitRunner
   ) {}
 
   public async inspect(projectDirectory: string, name: string): Promise<InstalledSkillState> {
@@ -99,7 +96,7 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
       const real = await fs.realpath(directory).catch(() => null);
       if (real !== null && real !== root) {
         // Melhor esforço: a worktree que não ganha o link continua funcionando, só sem a skill.
-        await linkProjectSkills(this.gitBinary, root, real).catch(() => undefined);
+        await linkProjectSkills(this.git, root, real).catch(() => undefined);
       }
     }
   }
@@ -126,7 +123,7 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
 
   private async repositoryOf(root: string): Promise<{ readonly topLevel: string; readonly commonGitDir: string } | null> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', root, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'], { encoding: 'utf-8' });
+      const stdout = await this.git(root, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']);
       const [topLevel, commonGitDir] = stdout.split('\n').map((line) => line.trim());
       if (!topLevel || !commonGitDir) {
         return null;

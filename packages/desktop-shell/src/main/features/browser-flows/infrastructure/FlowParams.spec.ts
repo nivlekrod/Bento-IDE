@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { decodeLiteral, leakedSecret, referencedNames, replaceLiterals, substitutionTable } from './flowLiterals';
 import { parseDotenv, readSecrets, scrubSecrets } from './flowSecrets';
 
@@ -49,7 +50,7 @@ describe('segredos locais (.bento/segredos.env)', () => {
     fs.mkdirSync(path.join(root, '.bento'));
     fs.writeFileSync(path.join(root, '.bento', 'segredos.env'), 'SENHA=abc123\n', { mode: 0o644 });
     expect(await readSecrets(root)).toEqual({ SENHA: 'abc123' });
-    expect(fs.statSync(path.join(root, '.bento', 'segredos.env')).mode & 0o777).toBe(0o600);
+    expectMode(path.join(root, '.bento', 'segredos.env'), 0o600);
   });
 
   it('mensagem para a IA: valor vira <segredo:CHAVE>, o mais longo primeiro', () => {

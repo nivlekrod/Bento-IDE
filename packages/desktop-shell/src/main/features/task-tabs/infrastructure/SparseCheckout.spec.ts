@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { GitCliEnvironmentAdapter } from './GitCliEnvironmentAdapter';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
 import { GitTabWorktreeAdapter } from './GitTabWorktreeAdapter';
@@ -15,7 +16,7 @@ afterEach(async () => {
 });
 
 async function gitIn(cwd: string, args: ReadonlyArray<string>): Promise<string> {
-  const { stdout } = await execGit('/usr/bin/git', ['-C', cwd, '-c', 'user.email=s@s.s', '-c', 'user.name=s', ...args]);
+  const { stdout } = await execGit(GIT_BINARY, ['-C', cwd, '-c', 'user.email=s@s.s', '-c', 'user.name=s', ...args]);
   return stdout;
 }
 
@@ -37,8 +38,8 @@ async function heavyRepository(dir: string): Promise<void> {
 async function setup(): Promise<{ readonly base: string; readonly adapter: GitTabWorktreeAdapter }> {
   const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'bento-sparse-')));
   made.push(base);
-  const worktrees = new GitCliWorktreeAdapter(path.join(base, 'gerenciadas'));
-  return { base, adapter: new GitTabWorktreeAdapter(worktrees, new GitCliEnvironmentAdapter(worktrees)) };
+  const worktrees = new GitCliWorktreeAdapter(path.join(base, 'gerenciadas'), testGit);
+  return { base, adapter: new GitTabWorktreeAdapter(worktrees, new GitCliEnvironmentAdapter(worktrees, testGit), testGit) };
 }
 
 const exists = (target: string) => fs.lstat(target).then(() => true, () => false);

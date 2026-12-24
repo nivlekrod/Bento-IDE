@@ -4,6 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { GIT_BINARY } from '@bento/test-support';
 import { DockerComposeCliAdapter } from './DockerComposeCliAdapter';
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
@@ -83,7 +84,7 @@ describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integraçã
     fs.mkdirSync(path.join(original, 'backend'), { recursive: true });
     fs.writeFileSync(path.join(original, 'docker-compose.yml'), compose(port));
     fs.writeFileSync(path.join(original, 'backend/index.html'), 'ORIGINAL');
-    const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-C', cwd, ...args], { stdio: 'ignore' });
+    const git = (cwd: string, ...args: string[]) => execFileSync(GIT_BINARY, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-C', cwd, ...args], { stdio: 'ignore' });
     git(original, 'init', '-q');
     git(original, 'add', '-A');
     git(original, 'commit', '-qm', 'init');

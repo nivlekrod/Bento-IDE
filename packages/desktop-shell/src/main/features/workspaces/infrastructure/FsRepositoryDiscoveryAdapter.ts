@@ -1,14 +1,13 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
   type DiscoveredRepository,
   type RepositoryDiscovery,
-  type RepositoryDiscoveryGateway
+  type RepositoryDiscoveryGateway,
+  sameDirectory
 } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
 
-const execFileAsync = promisify(execFile);
 
 /** Dependências e saídas de build: nunca guardam repositório do usuário e costumam ser enormes. */
 const SKIPPED_DIRS = new Set([
@@ -47,7 +46,7 @@ function isInside(root: string, candidate: string): boolean {
  * já responde ao Git, é o modo de sempre e nada é varrido.
  */
 export class FsRepositoryDiscoveryAdapter implements RepositoryDiscoveryGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(private readonly runGit: GitRunner) {}
 
   public async discover(linkedFolderPath: string): Promise<RepositoryDiscovery> {
     const root = await fs.realpath(linkedFolderPath).catch(() => null);
@@ -97,12 +96,13 @@ export class FsRepositoryDiscoveryAdapter implements RepositoryDiscoveryGateway 
    * um repositório que já está na pasta (ex.: `wt-*` do frontend), não conta como repositório novo.
    */
   private async isIndependentRepository(root: string, dir: string): Promise<boolean> {
-    if ((await this.git(dir, ['rev-parse', '--show-toplevel'])) !== dir) {
+    const topLevel = await this.git(dir, ['rev-parse', '--show-toplevel']);
+    if (!topLevel || !sameDirectory(topLevel, dir)) {
       return false;
     }
     const commonDir = await this.git(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
     const mainCheckout = commonDir && path.basename(commonDir) === '.git' ? path.dirname(commonDir) : dir;
-    return mainCheckout === dir || !isInside(root, mainCheckout);
+    return sameDirectory(mainCheckout, dir) || !isInside(root, mainCheckout);
   }
 
   private async describe(root: string, dir: string): Promise<DiscoveredRepository> {
@@ -118,8 +118,7 @@ export class FsRepositoryDiscoveryAdapter implements RepositoryDiscoveryGateway 
   /** Saída sem espaços nas pontas; null quando o Git falha. */
   private async git(cwd: string, args: ReadonlyArray<string>): Promise<string | null> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', cwd, ...args], { encoding: 'utf-8' });
-      return stdout.trim();
+      return (await this.runGit(cwd, args)).trim();
     } catch {
       return null;
     }

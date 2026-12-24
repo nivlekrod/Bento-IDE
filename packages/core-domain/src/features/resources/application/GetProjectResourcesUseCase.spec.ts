@@ -113,6 +113,26 @@ describe('GetProjectResourcesUseCase', () => {
     ]);
   });
 
+  it('no Windows a worktree tem dona mesmo com a pasta escrita de outro jeito', async () => {
+    const root = tab('t1', 1, 'C:\\p');
+    root.addCheckouts([{ repositoryPath: 'api', directory: 'c:/P/worktrees/fl-2/api', branchName: 'feat/fl-2', baseBranch: 'main' }]);
+    const environments = [
+      { directory: 'C:\\p', branchName: 'main', dirty: false, isRoot: true },
+      { directory: 'C:\\p\\worktrees\\FL-2', branchName: 'bento/fl-2', dirty: false, isRoot: false }
+    ];
+    const reader = new GetProjectResourcesUseCase({
+      tabs: { ...repo, findByProject: async () => [root], findById: async () => root },
+      inventory: { inventory: async () => ({ projectRoot: 'C:\\p', environments }) },
+      disk: { sizesOf: async () => new Map() },
+      memory: { memoryOfTabs: async () => new Map() },
+      docker: { snapshot: async () => ({ available: false }) },
+      directoryExists: async () => true,
+      now: () => new Date('2026-12-14T00:00:00Z')
+    });
+    const result = await reader.execute('t1');
+    expect(result.worktrees.map((item) => [item.label, item.tabTitles])).toEqual([['.', ['Aba 1']], ['worktrees/FL-2', ['Aba 1']]]);
+  });
+
   it('disco ainda sendo medido deixa o total em aberto', async () => {
     const result = await useCase([], [], { pending: true }).execute('t1');
     expect(result.diskBytes).toBeNull();

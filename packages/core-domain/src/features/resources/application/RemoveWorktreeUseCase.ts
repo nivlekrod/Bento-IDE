@@ -1,4 +1,4 @@
-import { sameDirectory } from '../domain/directoryPaths';
+import { sameDirectory } from '../../../shared';
 import { type WorktreeRemovalGateway } from '../domain/ResourcePorts';
 import { type ProjectResourcesReader } from './GetProjectResourcesUseCase';
 

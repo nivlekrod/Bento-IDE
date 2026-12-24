@@ -1,9 +1,7 @@
-import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { promisify } from 'node:util';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { type FileOriginGateway } from '../application/ToolTypes';
 
-const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 5_000;
 const CACHE_MAX_ENTRIES = 64;
 const GIT_TIMEOUT_MS = 3_000;
@@ -12,11 +10,6 @@ interface Checkout {
   readonly top: string;
   readonly branch: string;
 }
-
-type GitRunner = (cwd: string, args: ReadonlyArray<string>) => Promise<string>;
-
-const defaultRunner: GitRunner = async (cwd, args) =>
-  (await execFileAsync('git', ['-C', cwd, ...args], { encoding: 'utf-8', timeout: GIT_TIMEOUT_MS })).stdout;
 
 /**
  * Diz de onde vem um arquivo fora da pasta da aba: qual checkout dentro da pasta vinculada e em
@@ -27,7 +20,7 @@ export class GitFileOriginAdapter implements FileOriginGateway {
   private readonly cache = new Map<string, { readonly at: number; readonly value: Checkout | null }>();
 
   public constructor(
-    private readonly runGit: GitRunner = defaultRunner,
+    private readonly git: GitRunner,
     private readonly now: () => number = Date.now
   ) {}
 
@@ -63,7 +56,7 @@ export class GitFileOriginAdapter implements FileOriginGateway {
 
   private async query(directory: string): Promise<Checkout | null> {
     try {
-      const [top, ref] = (await this.runGit(directory, ['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD'])).trim().split('\n');
+      const [top, ref] = (await this.git(directory, ['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD'], { timeout: GIT_TIMEOUT_MS })).trim().split('\n');
       if (!top || !ref) {
         return null;
       }

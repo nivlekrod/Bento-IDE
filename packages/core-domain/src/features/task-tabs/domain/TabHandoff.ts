@@ -1,3 +1,4 @@
+import { isInsideDirectory, joinPath, normalizeDirectory, parentOf, sameDirectory } from '../../../shared';
 import { MAX_SKIP_FOLDERS, normalizeSkipFolder, skipFoldersByRepository } from './SkipFolders';
 import { type TaskTab, type TaskTabCheckout, type TaskTabRepositoryScope } from './TaskTab';
 import {
@@ -82,17 +83,13 @@ export function sameFolderAs(source: TaskTab): PreparedTabFolder {
   };
 }
 
-function trimSlash(directory: string): string {
-  return directory.replace(/\/+$/, '');
-}
-
 /** Uma worktree já gravada na aba de origem (ou a pasta do ambiente que reúne as dela). */
 export function sourceWorktreeFolder(source: TaskTab, project: TabProject, directory: string): PreparedTabFolder {
-  const wanted = trimSlash(directory);
-  const exact = source.checkouts.find((checkout) => trimSlash(checkout.directory) === wanted);
+  const wanted = normalizeDirectory(directory);
+  const exact = source.checkouts.find((checkout) => sameDirectory(checkout.directory, wanted));
   const environment =
-    wanted.startsWith(`${trimSlash(project.rootPath)}/worktrees/`) &&
-    source.checkouts.some((checkout) => checkout.directory.startsWith(`${wanted}/`));
+    isInsideDirectory(parentOf(wanted), joinPath(project.rootPath, 'worktrees')) &&
+    source.checkouts.some((checkout) => isInsideDirectory(checkout.directory, wanted));
   if (!exact && !environment) {
     const known = source.checkouts.map((checkout) => checkout.directory).join(', ') || 'nenhuma';
     throw new Error(`Essa pasta não é uma worktree da aba de origem. Worktrees dela: ${known}.`);

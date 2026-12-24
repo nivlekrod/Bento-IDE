@@ -1,9 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type ChangedFileDto } from '../../../../shared/contracts/changed-files-ipc';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { changeTypeOf, parsePorcelainZ } from './gitPorcelain';
-
-export type GitRunner = (directory: string, args: ReadonlyArray<string>) => Promise<string>;
 
 export interface OutsideScope {
   readonly workspaceDirectory: string;
@@ -29,6 +28,11 @@ export const FOREIGN_GROUP = 'fora de git';
 export function isInside(child: string, parent: string): boolean {
   const relative = path.relative(parent, child);
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+/** Rótulo da lista: sempre com `/`. */
+function slashed(relative: string): string {
+  return relative.split(path.sep).join('/');
 }
 
 interface Existing {
@@ -90,7 +94,7 @@ export class OutsideTabChanges {
       if (found?.kind === 'worktree') {
         worktrees.set(found.top, Math.min(worktrees.get(found.top) ?? firstMs, firstMs));
       } else if (found?.kind === 'file') {
-        loose.push({ path: claimed, label: path.relative(roots.project, claimed), group: FOREIGN_GROUP, status: 'modified' });
+        loose.push({ path: claimed, label: slashed(path.relative(roots.project, claimed)), group: FOREIGN_GROUP, status: 'modified' });
       }
     }
     const lists = await Promise.all([...worktrees].map(([top, since]) => this.changesIn(top, since, roots.project)));
@@ -140,12 +144,14 @@ export class OutsideTabChanges {
     const [top, common] = (await this.git(directory, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']))
       .trim()
       .split('\n');
+    // O git do Windows devolve `C:/x`; aqui vale o caminho do sistema.
+    const checkout = top && common ? { top: path.resolve(top.trim()), common: path.resolve(common.trim()) } : null;
     this.checkouts.delete(directory);
-    this.checkouts.set(directory, { value: top && common ? { top, common } : null, at: this.now() });
+    this.checkouts.set(directory, { value: checkout, at: this.now() });
     if (this.checkouts.size > 512) {
       this.checkouts.delete(this.checkouts.keys().next().value as string);
     }
-    return top && common ? { top, common } : null;
+    return checkout;
   }
 
   /**
@@ -167,7 +173,7 @@ export class OutsideTabChanges {
       this.git(top, ['rev-parse', '--abbrev-ref', 'HEAD']),
       this.committedSince(top, sinceMs)
     ]);
-    const place = isInside(top, project) && top !== project ? path.relative(project, top) : path.basename(top);
+    const place = isInside(top, project) && top !== project ? slashed(path.relative(project, top)) : path.basename(top);
     const group = `${place} · ${branch.trim() === 'HEAD' ? 'HEAD destacado' : branch.trim() || '?'}`;
     const pending = parsePorcelainZ(status).map((entry) => ({
       path: path.join(top, entry.relativePath),

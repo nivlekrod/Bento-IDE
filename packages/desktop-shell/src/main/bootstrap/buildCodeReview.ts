@@ -13,10 +13,11 @@ import {
   type TabClaimsLogAdapter
 } from '../features/code-review';
 import { type LruWebContentsViewPool, projectRootOf } from '../features/task-tabs';
+import { systemGit } from './systemGit';
 
 /** Revisão de código: resumo do diff do turno e decisão por arquivo. */
 export function buildCodeReview(touchLog: FileTouchLogAdapter): CodeReviewIpcController {
-  const worktreeDiffGateway = new EnvironmentDiffAdapter(new GitWorktreeDiffAdapter());
+  const worktreeDiffGateway = new EnvironmentDiffAdapter(new GitWorktreeDiffAdapter(systemGit));
   const buildSummary = new BuildTurnDiffSummaryUseCase(
     worktreeDiffGateway,
     new JsDiffLineCalculatorAdapter(),
@@ -36,7 +37,7 @@ export interface ChangedFilesFeedWiring {
 
 /** Lista "Modificados" do Code: diff da aba ativa + o que o Claude dela mexeu fora (só dela). */
 export function buildChangedFilesFeed(deps: ChangedFilesFeedWiring): ChangedFilesFeed {
-  const scanner = new SessionChangedFilesScanner();
+  const scanner = new SessionChangedFilesScanner(systemGit);
   void deps.taskTabRepo
     .findAll()
     .then((tabs) => deps.tabClaims.pruneExcept(tabs.map((tab) => tab.workspaceDirectory)))
@@ -62,7 +63,7 @@ export function buildChangedFilesFeed(deps: ChangedFilesFeedWiring): ChangedFile
 
 /** Verde e vermelho no editor: conteúdo no último commit, só de arquivo da lista da aba que pede. */
 export function buildChangedFileBaseIpc(feed: ChangedFilesFeed, viewPool: LruWebContentsViewPool): ChangedFileBaseIpcController {
-  const head = new GitHeadContentAdapter();
+  const head = new GitHeadContentAdapter(systemGit);
   return new ChangedFileBaseIpcController({
     tabIdForWebContents: (id) => viewPool.tabIdForWebContents(id),
     sentFile: (tabId, path) => feed.sentFile(tabId, path),

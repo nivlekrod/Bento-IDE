@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { FileSkillCatalogAdapter } from './FileSkillCatalogAdapter';
 import { FsProjectSkillsAdapter } from './FsProjectSkillsAdapter';
 import { SKILL_MARKER_FILE } from './skillFolder';
@@ -11,7 +12,7 @@ const CATALOG_DIR = path.resolve(__dirname, '../../../../../resources/skills');
 let tmp: string;
 
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf-8' });
+  return execFileSync(GIT_BINARY, ['-C', cwd, ...args], { encoding: 'utf-8' });
 }
 
 async function repo(name: string): Promise<string> {
@@ -28,7 +29,7 @@ async function setup() {
   if (!skill) {
     throw new Error('bento-abas fora do catálogo');
   }
-  return { adapter: new FsProjectSkillsAdapter(catalog), skill };
+  return { adapter: new FsProjectSkillsAdapter(catalog, testGit), skill };
 }
 
 beforeEach(async () => {
@@ -82,7 +83,7 @@ describe('skills do Bento em arquivos de verdade (git real)', () => {
     const project = await repo('proj');
     const outside = path.join(tmp, 'fora');
     await fs.mkdir(outside);
-    await fs.symlink(outside, path.join(project, '.claude'));
+    await fs.symlink(outside, path.join(project, '.claude'), 'junction');
     const { adapter, skill } = await setup();
     await expect(adapter.install(project, skill)).rejects.toThrow(/fora do projeto/);
     expect(await fs.readdir(outside)).toEqual([]);

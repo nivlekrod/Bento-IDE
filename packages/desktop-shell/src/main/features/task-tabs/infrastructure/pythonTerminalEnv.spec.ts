@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 
 let base: string;
@@ -38,7 +39,7 @@ afterEach(async () => {
 });
 
 describe('resolvePythonTerminalEnv', () => {
-  it('ativa o .venv do projeto: venv/bin na frente do PATH e VIRTUAL_ENV', async () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('ativa o .venv do projeto: venv/bin na frente do PATH e VIRTUAL_ENV', async () => {
     await touch(path.join(base, '.git', 'HEAD'));
     const venv = await makeVenv(path.join(base, '.venv'));
     const env = await resolvePythonTerminalEnv(base, ENV);
@@ -59,7 +60,7 @@ describe('resolvePythonTerminalEnv', () => {
     expect((await resolvePythonTerminalEnv(worktree, ENV))['VIRTUAL_ENV']).toBe(own);
   });
 
-  it('worktree com o .venv da raiz por symlink (pastas compartilhadas): segue o link e põe a src da worktree no PYTHONPATH', async () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('worktree com o .venv da raiz por symlink (pastas compartilhadas): segue o link e põe a src da worktree no PYTHONPATH', async () => {
     const { root, worktree } = await makeWorktree();
     const rootVenv = await makeVenv(path.join(root, '.venv'));
     await fs.symlink(rootVenv, path.join(worktree, '.venv'), 'dir');
@@ -88,14 +89,14 @@ describe('resolvePythonTerminalEnv', () => {
     expect(await resolvePythonTerminalEnv(base, ENV)).toEqual({});
   });
 
-  it('symlink quebrado e pasta sem pyvenv.cfg são ignorados', async () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('symlink quebrado e pasta sem pyvenv.cfg são ignorados', async () => {
     await touch(path.join(base, 'requirements.txt'));
     await fs.symlink(path.join(base, 'sumiu'), path.join(base, '.venv'), 'dir');
     await touch(path.join(base, 'env', 'bin', 'python'));
     expect(await resolvePythonTerminalEnv(base, ENV)).toEqual({});
   });
 
-  it('troca um venv já ativo no ambiente do Bento e zera o PYTHONHOME', async () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('troca um venv já ativo no ambiente do Bento e zera o PYTHONHOME', async () => {
     await touch(path.join(base, '.git', 'HEAD'));
     const venv = await makeVenv(path.join(base, '.venv'));
     const env = await resolvePythonTerminalEnv(base, { PATH: '/old/venv/bin:/usr/bin', VIRTUAL_ENV: '/old/venv', PYTHONHOME: '/x' });

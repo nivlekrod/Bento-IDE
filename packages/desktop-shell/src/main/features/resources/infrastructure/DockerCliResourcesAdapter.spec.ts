@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { DockerCliResourcesAdapter, dockerErrorMessage, isAllowedDockerCommand } from './DockerCliResourcesAdapter';
 import { parseSystemDf } from './dockerDiskUsage';
 import { normalizeImageReference, parseDockerSize, parseImages, parseInspect, parseStats } from './dockerParsers';
@@ -127,7 +128,7 @@ describe('DockerCliResourcesAdapter', () => {
     }
   });
 
-  it('ações chamam start, stop e volume rm com o nome; nome que vira opção é recusado', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('ações chamam start, stop e volume rm com o nome; nome que vira opção é recusado', async () => {
     const log = path.join(dir, 'actions.log');
     const fake = path.join(dir, 'docker-actions');
     fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
@@ -140,7 +141,7 @@ describe('DockerCliResourcesAdapter', () => {
     expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toEqual(['stop db', 'start db', 'volume rm dados_1']);
   });
 
-  it('limpeza: container rm e image rm sem -f, builder prune; referência que vira opção é recusada', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('limpeza: container rm e image rm sem -f, builder prune; referência que vira opção é recusada', async () => {
     const log = path.join(dir, 'cleanup.log');
     const fake = path.join(dir, 'docker-cleanup');
     fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
@@ -162,7 +163,7 @@ describe('DockerCliResourcesAdapter', () => {
     );
   });
 
-  it('erro do Docker vira mensagem curta; volume preso a container desligado explica o motivo', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('erro do Docker vira mensagem curta; volume preso a container desligado explica o motivo', async () => {
     const fake = path.join(dir, 'docker-erro');
     fs.writeFileSync(fake, '#!/bin/sh\necho "Error response from daemon: remove dados: volume is in use - [abc]" >&2\nexit 1\n', { mode: 0o755 });
     await expect(new DockerCliResourcesAdapter(fake).removeVolume('dados')).rejects.toThrow('preso a um container desligado');
@@ -170,7 +171,7 @@ describe('DockerCliResourcesAdapter', () => {
     expect(dockerErrorMessage(new Error('x'))).toBe('O Docker não respondeu.');
   });
 
-  it('docker events: avisa a cada linha e para o processo no stop', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('docker events: avisa a cada linha e para o processo no stop', async () => {
     const log = path.join(dir, 'events.log');
     const fake = path.join(dir, 'docker-events');
     fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\necho '{"Type":"container"}'\nexec sleep 30\n`, { mode: 0o755 });
@@ -190,7 +191,7 @@ describe('DockerCliResourcesAdapter', () => {
     expect(await new DockerCliResourcesAdapter(path.join(dir, 'nao-existe')).snapshot()).toEqual({ available: false });
   });
 
-  it('lê com um docker falso e só chama subcomandos de leitura', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('lê com um docker falso e só chama subcomandos de leitura', async () => {
     const log = path.join(dir, 'calls.log');
     const fake = path.join(dir, 'docker');
     fs.writeFileSync(path.join(dir, 'inspect.json'), INSPECT);

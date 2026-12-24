@@ -3,6 +3,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { pickTheiaPort } from './theiaPort';
 
 let dir = '';
@@ -32,7 +33,7 @@ describe('pickTheiaPort (porta preferida do Theia)', () => {
     const first = await pickTheiaPort(portFile);
     expect(first.source).toBe('new');
     expect(JSON.parse(await fs.readFile(portFile, 'utf-8'))).toEqual({ version: 1, port: first.port });
-    expect((await fs.stat(portFile)).mode & 0o777).toBe(0o600);
+    expectMode(portFile, 0o600);
     // Próxima abertura: a mesma porta (mesma origem = cache do bundle.js e layout do Theia).
     expect(await pickTheiaPort(portFile)).toEqual({ port: first.port, source: 'preferred' });
   });

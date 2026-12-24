@@ -1,5 +1,5 @@
 import { ownerOf, type OwnershipContext } from './ContainerOwnership';
-import { isInsideDirectory, parentOf, relativeLabel } from './directoryPaths';
+import { isInsideDirectory, parentOf, relativeLabel } from '../../../shared';
 import { type ContainerInfo, type DockerSnapshot, type EnvironmentInfo, type VolumeInfo } from './ResourcePorts';
 
 export interface ContainerSummary {

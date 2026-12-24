@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { DEFAULT_TOOLS_SETTINGS, type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
 import { ClaudeTaskOutputs } from './ClaudeTaskOutputs';
 import { CommandHistory } from './CommandHistory';
@@ -138,7 +139,7 @@ const OUTPUTS: ReadonlyArray<(marker: string) => string> = [
   (m) => `seq 1 20000 | sed 's/$/ ${m}/'`
 ];
 
-describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo', () => {
+windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo', () => {
   it('cada terminal recebe a saída do seu comando, na pasta onde ele rodou', async () => {
     const { mirror, sessions } = harness();
     const cases = FOLDERS.flatMap((folder) =>
@@ -162,7 +163,7 @@ describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo
   }, 60_000);
 });
 
-describe('espelho de comandos: casos de borda', () => {
+windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describe('espelho de comandos: casos de borda', () => {
   it('comando rápido demais (arquivo some antes de ser lido) mostra o que o Claude recebeu', async () => {
     const { mirror, sessions } = harness();
     await simulate(mirror, 'echo rapidinho', tabDir, 0);
@@ -234,7 +235,7 @@ describe('espelho de comandos: casos de borda', () => {
   });
 });
 
-describe('espelho de comandos: limite por aba e histórico', () => {
+windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describe('espelho de comandos: limite por aba e histórico', () => {
   it('passou do limite: o terminal terminado mais antigo fecha e sai da view; todos ficam no histórico', async () => {
     const history = new CommandHistory({ root: path.join(root, `historico-${counter}`), scrub: async (_tab, text) => text });
     const { mirror, sessions, killed, closed } = harness({ mirrorReadOnlyCommands: true }, { limit: 2, history });

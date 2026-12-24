@@ -43,6 +43,24 @@ const branches = (names: ReadonlyArray<string>): GitBranchGateway => ({
 });
 
 describe('Branches principais do projeto', () => {
+  it('no Windows o repositório filho sai na forma nativa', async () => {
+    const path = ProjectPath.create('c:/flake');
+    const name = WorkspaceName.create('Flake');
+    if (!path.ok || !name.ok) {
+      throw new Error('fixture inválida');
+    }
+    const asked: string[] = [];
+    const gateway: GitBranchGateway = {
+      listBranches: async (directory) => {
+        asked.push(directory);
+        return [];
+      }
+    };
+    const workspace = Workspace.create({ id: 'w1', name: name.value, projects: [Project.create({ id: 'p1', path: path.value })] });
+    await new ListProjectBranchesUseCase(new MemoryRepo(workspace), gateway).execute({ workspaceId: 'w1', projectId: 'p1', repositoryPath: 'apps/web' });
+    expect(asked).toEqual(['C:\\flake\\apps\\web']);
+  });
+
   it('salva sem duplicados/vazios e projeto antigo começa vazio', async () => {
     const repo = new MemoryRepo(buildWorkspace());
     expect(buildWorkspace().projects[0]?.mainBranches).toEqual([]);

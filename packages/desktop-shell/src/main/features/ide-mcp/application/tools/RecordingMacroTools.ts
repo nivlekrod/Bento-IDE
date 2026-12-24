@@ -7,7 +7,7 @@ import { asJson } from './ToolHelpers';
 import { emptyVideoMessage, inspectRecording } from './videoChecks';
 
 /** Pasta onde o bento-browser grava vídeos e prints da aba (R45). */
-const RECORDINGS_DIR = path.join('.bento', 'gravacoes');
+const RECORDINGS_DIR = '.bento/gravacoes';
 const VIDEO_EXTENSIONS = new Set(['.webm', '.mp4']);
 
 const finishSchema = z
@@ -25,7 +25,7 @@ export async function newestVideo(workspaceDirectory: string): Promise<string | 
   const names = (await fs.readdir(dir).catch(() => [])).filter((name) => VIDEO_EXTENSIONS.has(path.extname(name).toLowerCase()));
   const dated = await Promise.all(names.map(async (name) => ({ name, mtime: (await fs.stat(path.join(dir, name))).mtimeMs })));
   const [newest] = dated.sort((a, b) => b.mtime - a.mtime);
-  return newest ? path.join(RECORDINGS_DIR, newest.name) : null;
+  return newest ? `${RECORDINGS_DIR}/${newest.name}` : null;
 }
 
 /** Passo dado só como texto vira `{ id, label }` na ordem. */

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { pythonShellEnv } from './PythonShellEnv';
 
 let tmp: string;
@@ -37,14 +38,14 @@ afterEach(async () => {
 });
 
 describe('pythonShellEnv (shell do Theia sem sessão tmux)', () => {
-  it('aceita rootURI file:// e ativa o .venv, tirando o PYTHONHOME', () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('aceita rootURI file:// e ativa o .venv, tirando o PYTHONHOME', () => {
     fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
     const venv = venvAt('proj/.venv');
     const env = pythonShellEnv(pathToFileURL(path.join(tmp, 'proj')).href, { PATH: '/bin' });
     expect(env).toEqual({ VIRTUAL_ENV: venv, PATH: `${venv}/bin:/bin`, PYTHONHOME: null });
   });
 
-  it('worktree com .venv da raiz por symlink: segue o link e põe a src da worktree no PYTHONPATH', () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('worktree com .venv da raiz por symlink: segue o link e põe a src da worktree no PYTHONPATH', () => {
     checkoutWithWorktree();
     const rootVenv = venvAt('root/.venv');
     fs.symlinkSync(rootVenv, path.join(tmp, 'wt/.venv'), 'dir');
@@ -62,7 +63,7 @@ describe('pythonShellEnv (shell do Theia sem sessão tmux)', () => {
     expect(pythonShellEnv(path.join(tmp, 'wt'), {})['VIRTUAL_ENV']).toBe(own);
   });
 
-  it('sobe de uma subpasta e troca o venv antigo do PATH', () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('sobe de uma subpasta e troca o venv antigo do PATH', () => {
     fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
     const venv = venvAt('proj/.venv');
     fs.mkdirSync(path.join(tmp, 'proj/a/b'), { recursive: true });
@@ -70,7 +71,7 @@ describe('pythonShellEnv (shell do Theia sem sessão tmux)', () => {
     expect(env['PATH']).toBe(`${venv}/bin:/bin`);
   });
 
-  it('fora de projeto Python, symlink quebrado ou pasta inexistente: nada muda', () => {
+  windowsPending('M4', 'venv com Scripts e PATH com ;').it('fora de projeto Python, symlink quebrado ou pasta inexistente: nada muda', () => {
     write('js/package.json', '{}');
     expect(pythonShellEnv(path.join(tmp, 'js'), {})).toEqual({});
     write('py/requirements.txt');

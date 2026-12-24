@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { linkSharedDependencies } from './SharedDependencyLinker';
 import { addExcludeEntries } from './GitInfoExclude';
 import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
@@ -36,16 +37,16 @@ async function copyEnvFiles(sourceDir: string, targetDir: string): Promise<void>
  * sobrescreve o que a worktree já tem. `.env` antes dos links: um `.env` compartilhado vira link e a
  * cópia não pode escrever através dele.
  */
-export async function applyWorktreeSetup(gitBinary: string, request: WorktreeSetupRequest, targetDir: string): Promise<void> {
+export async function applyWorktreeSetup(git: GitRunner, request: WorktreeSetupRequest, targetDir: string): Promise<void> {
   await copyEnvFiles(request.projectRootPath, targetDir);
-  const dependencySource = await resolveDependencySource(gitBinary, request.projectRootPath, request.baseBranch);
+  const dependencySource = await resolveDependencySource(git, request.projectRootPath, request.baseBranch);
   const report = await linkSharedDependencies(dependencySource, targetDir);
   const shared = await linkProjectSharedPaths(request.projectRootPath, targetDir, [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])]);
-  await excludeFromGit(gitBinary, targetDir, [...report.linked, ...shared.linked.map((item) => `/${item}`)]);
+  await excludeFromGit(git, targetDir, [...report.linked, ...shared.linked.map((item) => `/${item}`)]);
 }
 
-async function excludeFromGit(gitBinary: string, targetDir: string, toExclude: ReadonlyArray<string>): Promise<void> {
-  const commonGitDir = toExclude.length > 0 ? await resolveCommonGitDir(gitBinary, targetDir) : null;
+async function excludeFromGit(git: GitRunner, targetDir: string, toExclude: ReadonlyArray<string>): Promise<void> {
+  const commonGitDir = toExclude.length > 0 ? await resolveCommonGitDir(git, targetDir) : null;
   if (commonGitDir) {
     await addExcludeEntries(commonGitDir, toExclude);
   }
@@ -55,7 +56,7 @@ async function excludeFromGit(gitBinary: string, targetDir: string, toExclude: R
  * Skills instaladas depois de a worktree existir (R74): o mesmo link de `.claude/skills` da criação,
  * fora do git. Nunca sobrescreve: pasta própria da worktree ganha só os itens que faltam.
  */
-export async function linkProjectSkills(gitBinary: string, projectRootPath: string, targetDir: string): Promise<void> {
+export async function linkProjectSkills(git: GitRunner, projectRootPath: string, targetDir: string): Promise<void> {
   const shared = await linkProjectSharedPaths(projectRootPath, targetDir, ['.claude/skills']);
-  await excludeFromGit(gitBinary, targetDir, shared.linked.map((item) => `/${item}`));
+  await excludeFromGit(git, targetDir, shared.linked.map((item) => `/${item}`));
 }

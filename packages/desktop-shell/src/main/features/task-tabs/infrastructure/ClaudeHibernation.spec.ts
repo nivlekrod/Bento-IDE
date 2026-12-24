@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { type AgentProbe, type EnsureTerminalSessionRequest, type TaskTabStatus } from '@bento/core-domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { ClaudeHibernation } from './ClaudeHibernation';
 import { buildClaudeCommand, ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
 
@@ -55,8 +56,8 @@ describe('ClaudeHibernation', () => {
     expect(asked).toEqual([['bento_parada', 'bento_trabalhando']]);
     expect(killed).toEqual(['bento_parada_claude']);
     expect(closedTerminals).toEqual(['id-bento_parada']);
-    expect(fs.statSync(markFile).mode & 0o777).toBe(0o600);
-    expect(fs.statSync(path.dirname(markFile)).mode & 0o777).toBe(0o700);
+    expectMode(markFile, 0o600);
+    expectMode(path.dirname(markFile), 0o700);
 
     expect(await hibernation.takeResume('bento_ativa')).toBe(false);
     expect(await hibernation.takeResume('bento_parada')).toBe(true);
@@ -103,7 +104,7 @@ describe('retomada com --continue', () => {
       getActiveAccount: async () => null,
       takeResume: async (name) => marks.delete(name)
     });
-    const tab = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: '/tmp', index: 1, portOffset: 0 };
+    const tab = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: os.tmpdir(), index: 1, portOffset: 0 };
 
     await launcher.prepare(tab);
     expect(calls[0]?.command).not.toContain('--continue');
@@ -129,7 +130,7 @@ describe('retomada com --continue', () => {
       getActiveAccount: async () => null,
       resumeLinks: { mark: (name) => hibernation.markLinked(name), isLinked: (name) => hibernation.isLinked(name) }
     });
-    const tab = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: '/tmp', index: 1, portOffset: 0 };
+    const tab = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: os.tmpdir(), index: 1, portOffset: 0 };
 
     await launcher.prepare(tab);
     expect(calls[0]?.command).not.toContain('--continue');
@@ -169,7 +170,7 @@ describe('retomada com --continue', () => {
       conversations: { get: async (tabId) => ids.get(tabId) ?? null, set: async (tabId, id) => void ids.set(tabId, id) },
       newSessionId: () => `00000000-0000-4000-8000-00000000000${calls.length + 1}`
     });
-    const tab = (n: number) => ({ tabId: `tab-${n}`, tmuxSessionName: `bento_proj_${n}_ab12`, workspaceDirectory: '/tmp', index: n, portOffset: 0 });
+    const tab = (n: number) => ({ tabId: `tab-${n}`, tmuxSessionName: `bento_proj_${n}_ab12`, workspaceDirectory: os.tmpdir(), index: n, portOffset: 0 });
 
     await launcher.prepare(tab(1));
     await launcher.prepare(tab(2));

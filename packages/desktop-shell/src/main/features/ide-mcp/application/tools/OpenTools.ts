@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
-import path from 'node:path';
 import { z } from 'zod';
+import { relativeLabel } from '@bento/core-domain';
 import { type McpTool, type ToolContext } from '../ToolTypes';
 import { PathOutsideWorkspaceError, resolveAnywhere } from '../WorkspacePathGuard';
 import { asJson, relativeOrNull, resolveExistingFile } from './ToolHelpers';
@@ -42,9 +42,8 @@ async function locate(input: string, context: ToolContext): Promise<Located> {
   }
   const project = await fs.realpath(context.projectDirectory).catch(() => context.projectDirectory);
   const origin = await context.fileOrigin.describe(absolutePath, project);
-  const fromProject = path.relative(project, absolutePath);
   // Worktree do projeto fora da pasta vinculada: o caminho inteiro diz mais que um "../../".
-  return { absolutePath, shown: fromProject.startsWith('..') ? absolutePath : fromProject, origin };
+  return { absolutePath, shown: relativeLabel(absolutePath, project), origin };
 }
 
 /** Fora de tudo: abre uma cópia só leitura (o editor nunca escreve no original). */

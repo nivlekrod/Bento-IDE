@@ -1,9 +1,10 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
+import { isAbsolutePath } from '@bento/core-domain';
 import { CHANGED_FILES_IPC_CHANNELS, type ChangedFileDto } from '../../../../shared/contracts/changed-files-ipc';
 import { type IpcResponse } from '../../../../shared/contracts/workspaces-ipc';
 
-const pathSchema = z.string().min(2).max(4096).startsWith('/');
+const pathSchema = z.string().min(2).max(4096).refine(isAbsolutePath);
 
 export interface ChangedFileBaseIpcControllerDeps {
   readonly tabIdForWebContents: (webContentsId: number) => string | null;

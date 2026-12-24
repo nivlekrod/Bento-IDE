@@ -1,5 +1,6 @@
 import { type BranchRenameGateway } from '@bento/core-domain';
-import { refExists, runGit } from './gitRepoQueries';
+import { type GitRunner } from '../../../shared/gitRunner';
+import { refExists } from './gitRepoQueries';
 
 /** Última linha útil do erro do git (`fatal: ...`), sem o comando inteiro. */
 function gitReason(error: unknown): string {
@@ -13,19 +14,19 @@ function gitReason(error: unknown): string {
  * e leva junto a configuração da branch (upstream). A branch no remoto não muda.
  */
 export class GitCliBranchRenameAdapter implements BranchRenameGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(private readonly git: GitRunner) {}
 
   public async rename(directory: string, from: string, to: string): Promise<void> {
-    await runGit(this.gitBinary, directory, ['check-ref-format', '--branch', to]).catch(() => {
+    await this.git(directory, ['check-ref-format', '--branch', to]).catch(() => {
       throw new Error(`Nome de branch inválido: "${to}".`);
     });
-    if (!(await refExists(this.gitBinary, directory, `refs/heads/${from}`))) {
+    if (!(await refExists(this.git, directory, `refs/heads/${from}`))) {
       throw new Error(`A branch "${from}" não existe mais.`);
     }
-    if (await refExists(this.gitBinary, directory, `refs/heads/${to}`)) {
+    if (await refExists(this.git, directory, `refs/heads/${to}`)) {
       throw new Error(`Já existe a branch "${to}".`);
     }
-    await runGit(this.gitBinary, directory, ['branch', '-m', from, to]).catch((error: unknown) => {
+    await this.git(directory, ['branch', '-m', from, to]).catch((error: unknown) => {
       throw new Error(`git branch -m falhou: ${gitReason(error)}.`);
     });
   }

@@ -1,4 +1,4 @@
-import { err, type IdGenerator, ok, type Result } from '../../../shared';
+import { baseName, err, type IdGenerator, ok, type Result } from '../../../shared';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
 import { type EnvironmentRepositoryChoice } from '../domain/EnvironmentGateway';
 import { type PreparedTabFolder } from '../domain/TabHandoff';
@@ -133,7 +133,7 @@ export class OpenTaskTabUseCase {
     }
     await this.gateways.worktreeSetup?.setup(input.projectRootPath, found.directory, input.sharedPaths ?? []).catch(() => undefined);
     const folder = { workspaceDirectory: found.directory, branchName: found.branchName, baseBranch: null, isRootTab: false, keepsWorktree: true, checkouts: [], repositories: [] };
-    return { title: (found.branchName ?? found.directory.split('/').pop() ?? 'Worktree').slice(0, 40), folder };
+    return { title: (found.branchName ?? baseName(found.directory)).slice(0, 40), folder };
   }
 }
 

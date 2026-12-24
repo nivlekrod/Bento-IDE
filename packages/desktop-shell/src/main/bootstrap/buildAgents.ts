@@ -11,7 +11,7 @@ import {
 import { AgentsIpcController, ElectronViewMemoryAdapter, JsonFileAgentBoardRepository, TmuxAgentProbe } from '../features/agents';
 import { ProcTabMemoryAdapter } from '../features/resources';
 import { type LruWebContentsViewPool } from '../features/task-tabs';
-import { resolveEnvOrConfigFile } from './bentoPaths';
+import { resolveBrowserProfileRoot, resolveEnvOrConfigFile } from './bentoPaths';
 
 export interface AgentsWiringDeps {
   readonly workspaceRepo: WorkspaceRepository;
@@ -37,7 +37,7 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     },
     new ReadTabsMemoryUseCase(deps.taskTabRepo, {
       // O mesmo leitor da tela Recursos: um `ps` e um `list-panes -a` para todas as abas.
-      processes: new ProcTabMemoryAdapter(deps.tmuxSocketPath, resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser')),
+      processes: new ProcTabMemoryAdapter(deps.tmuxSocketPath, resolveBrowserProfileRoot()),
       views: new ElectronViewMemoryAdapter({
         views: () => viewProcesses(deps.viewPool),
         metrics: () => app.getAppMetrics().map((metric) => ({ pid: metric.pid, workingSetKb: metric.memory.workingSetSize }))

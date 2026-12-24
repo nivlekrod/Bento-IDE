@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { ToolUsageLog } from './ToolUsageLog';
 
 describe('ToolUsageLog', () => {
@@ -20,7 +21,7 @@ describe('ToolUsageLog', () => {
       calls: { get_workspace_context: 1, open_local_app: 1, apply_edit: 1, check_edit: 1 },
       sequences: { 'get_workspace_context > apply_edit': 1 }
     });
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
     const again = new ToolUsageLog(file);
     again.record('t1', 'apply_edit');
     expect((await again.snapshot()).calls['apply_edit']).toBe(2);

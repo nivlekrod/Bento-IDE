@@ -1,5 +1,5 @@
 import { classifyContainer, type LinkContext } from './ContainerLinking';
-import { relativeLabel } from './directoryPaths';
+import { relativeLabel } from '../../../shared';
 import { dockerAction, type ReclaimItem, type ReclaimWorktree, sumSizes } from './ReclaimItem';
 import { type ContainerInfo, type VolumeInfo } from './ResourcePorts';
 

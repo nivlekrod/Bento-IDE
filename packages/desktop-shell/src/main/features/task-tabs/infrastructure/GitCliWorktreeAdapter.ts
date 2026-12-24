@@ -1,5 +1,4 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import {
   type ProvisionWorktreeRequest,
@@ -7,6 +6,7 @@ import {
   type SkippedFolder,
   type WorktreeGateway
 } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { findEnvironmentRoot, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
 import { removeExcludeEntries } from './GitInfoExclude';
 import { unlinkProjectSharedPaths } from './SharedPathsLinker';
@@ -18,22 +18,8 @@ import {
   isTaskWorktreeOfOwnRepository,
   refExists,
   resolveCommonGitDir,
-  resolveStartPoint,
-  runGit
+  resolveStartPoint
 } from './gitRepoQueries';
-
-export function resolveDefaultWorktreesRoot(): string {
-  const overrideDir = process.env['BENTO_WORKTREES_DIR']?.trim();
-  if (overrideDir && overrideDir.length > 0) {
-    return overrideDir;
-  }
-  const xdgDataHome = process.env['XDG_DATA_HOME']?.trim();
-  const baseDataDir =
-    xdgDataHome && xdgDataHome.length > 0
-      ? xdgDataHome
-      : path.join(os.homedir(), '.local', 'share');
-  return path.join(baseDataDir, 'bento', 'worktrees');
-}
 
 async function pathExists(targetPath: string): Promise<boolean> {
   try {
@@ -46,8 +32,8 @@ async function pathExists(targetPath: string): Promise<boolean> {
 
 export class GitCliWorktreeAdapter implements WorktreeGateway {
   public constructor(
-    private readonly worktreesRoot: string = resolveDefaultWorktreesRoot(),
-    private readonly gitBinary: string = '/usr/bin/git'
+    private readonly worktreesRoot: string,
+    private readonly git: GitRunner
   ) {}
 
   public async provision(
@@ -57,7 +43,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       return { workspaceDirectory: request.projectRootPath, branchName: null };
     }
 
-    const hasGitHead = await hasValidGitHead(this.gitBinary, request.projectRootPath);
+    const hasGitHead = await hasValidGitHead(this.git, request.projectRootPath);
     if (!hasGitHead) {
       return { workspaceDirectory: request.projectRootPath, branchName: null };
     }
@@ -66,12 +52,12 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       request.targetDirectory ?? path.join(this.worktreesRoot, request.projectSlug, request.tabSlug);
     await fs.mkdir(path.dirname(targetDir), { recursive: true });
     const branchName = request.branchName ?? `bento/${request.tabSlug}`;
-    if (request.branchName && (await refExists(this.gitBinary, request.projectRootPath, `refs/heads/${branchName}`))) {
+    if (request.branchName && (await refExists(this.git, request.projectRootPath, `refs/heads/${branchName}`))) {
       throw new Error(`A branch "${branchName}" já existe. Escolha outro nome (ou abra a worktree dela pela tela Recursos).`);
     }
 
     const startPoint = request.baseBranch
-      ? await resolveStartPoint(this.gitBinary, request.projectRootPath, request.baseBranch)
+      ? await resolveStartPoint(this.git, request.projectRootPath, request.baseBranch)
       : 'HEAD';
 
     const skipped = await this.addWorktree(request, { targetDir, branchName, startPoint });
@@ -92,19 +78,19 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     target: { readonly targetDir: string; readonly branchName: string; readonly startPoint: string }
   ): Promise<ReadonlyArray<SkippedFolder>> {
     const skipFolders = request.skipFolders ?? [];
-    const skipped = skipFolders.length > 0 ? await skippedFolderSizes(this.gitBinary, request.projectRootPath, target.startPoint, skipFolders) : [];
+    const skipped = skipFolders.length > 0 ? await skippedFolderSizes(this.git, request.projectRootPath, target.startPoint, skipFolders) : [];
     const noCheckout = skipped.length > 0 ? ['--no-checkout'] : [];
-    await runGit(this.gitBinary, request.projectRootPath, ['worktree', 'add', ...noCheckout, '-b', target.branchName, target.targetDir, target.startPoint]);
+    await this.git(request.projectRootPath, ['worktree', 'add', ...noCheckout, '-b', target.branchName, target.targetDir, target.startPoint]);
     return skipped;
   }
 
   /** Worktree criada nesta mesma chamada e que não ficou pronta: nada do usuário está nela. */
   private async discardFreshWorktree(repoDir: string, targetDir: string, branchName: string): Promise<void> {
     try {
-      await runGit(this.gitBinary, repoDir, ['worktree', 'remove', '--force', targetDir]);
+      await this.git(repoDir, ['worktree', 'remove', '--force', targetDir]);
     } catch {
       await fs.rm(targetDir, { recursive: true, force: true });
-      await runGit(this.gitBinary, repoDir, ['worktree', 'prune']).catch(() => '');
+      await this.git(repoDir, ['worktree', 'prune']).catch(() => '');
     }
     await this.deleteBranchQuietly(repoDir, branchName);
   }
@@ -115,11 +101,11 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     skipped: ReadonlyArray<SkippedFolder>
   ): Promise<ProvisionWorktreeResult> {
     if (skipped.length > 0) {
-      await checkoutWithoutFolders(this.gitBinary, target.targetDir, skipped.map((item) => item.path));
+      await checkoutWithoutFolders(this.git, target.targetDir, skipped.map((item) => item.path));
     }
     // A branch atual não depende dos arquivos: sai junto.
-    const baseBranchPromise = request.baseBranch ?? currentBranchName(this.gitBinary, request.projectRootPath);
-    await applyWorktreeSetup(this.gitBinary, request, target.targetDir);
+    const baseBranchPromise = request.baseBranch ?? currentBranchName(this.git, request.projectRootPath);
+    await applyWorktreeSetup(this.git, request, target.targetDir);
     const result = { workspaceDirectory: target.targetDir, branchName: target.branchName, baseBranch: await baseBranchPromise };
     return skipped.length > 0 ? { ...result, skipped } : result;
   }
@@ -131,7 +117,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     }
 
     try {
-      const stdout = await runGit(this.gitBinary, workspaceDirectory, ['status', '--porcelain']);
+      const stdout = await this.git(workspaceDirectory, ['status', '--porcelain']);
       return stdout.trim().length > 0;
     } catch {
       return false;
@@ -147,7 +133,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     branchName: string | null
   ): Promise<void> {
     const environmentRoot = await findEnvironmentRoot(workspaceDirectory);
-    const ownTask = await isTaskWorktreeOfOwnRepository(this.gitBinary, workspaceDirectory);
+    const ownTask = await isTaskWorktreeOfOwnRepository(this.git, workspaceDirectory);
     if (!this.isManagedWorktreePath(workspaceDirectory) && !environmentRoot && !ownTask) {
       return;
     }
@@ -165,10 +151,10 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     branchName: string | null,
     allowPlainDelete: boolean
   ): Promise<void> {
-    const commonGitDir = await resolveCommonGitDir(this.gitBinary, workspaceDirectory);
+    const commonGitDir = await resolveCommonGitDir(this.git, workspaceDirectory);
     if (commonGitDir) {
       const mainRepoDir = path.dirname(commonGitDir);
-      await runGit(this.gitBinary, mainRepoDir, ['worktree', 'remove', '--force', workspaceDirectory]);
+      await this.git(mainRepoDir, ['worktree', 'remove', '--force', workspaceDirectory]);
       if (branchName) {
         await this.deleteBranchQuietly(mainRepoDir, branchName);
       }
@@ -192,7 +178,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     paths: ReadonlyArray<string>
   ): Promise<number> {
     const removed = await unlinkProjectSharedPaths(projectRootPath, workspaceDirectories, paths);
-    const commonGitDir = await resolveCommonGitDir(this.gitBinary, projectRootPath);
+    const commonGitDir = await resolveCommonGitDir(this.git, projectRootPath);
     if (commonGitDir) {
       await removeExcludeEntries(commonGitDir, paths.map((item) => `/${item}`));
     }
@@ -201,7 +187,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
 
   private async deleteBranchQuietly(repoDir: string, branchName: string): Promise<void> {
     try {
-      await runGit(this.gitBinary, repoDir, ['branch', '-D', branchName]);
+      await this.git(repoDir, ['branch', '-D', branchName]);
     } catch {
       // Branch já removida ou inexistente
     }

@@ -110,7 +110,7 @@ describe('finish_recording e check_video conferem o vídeo', () => {
     gifs.length = 0;
     await expect(run('finish_recording', { title: 'Login' }, context())).rejects.toThrow('Vídeo vazio (1,0 s, 25 quadros, 800x600, 1,6 KB)');
     expect(gifs).toEqual([]);
-    expect(await run('check_video', {}, context())).toMatchObject({ video: path.join('.bento', 'gravacoes', 'video-1.webm'), ok: false, empty: true });
+    expect(await run('check_video', {}, context())).toMatchObject({ video: '.bento/gravacoes/video-1.webm', ok: false, empty: true });
   });
 
   it('vídeo com problema não vazio: GIF sai, com os avisos', async () => {

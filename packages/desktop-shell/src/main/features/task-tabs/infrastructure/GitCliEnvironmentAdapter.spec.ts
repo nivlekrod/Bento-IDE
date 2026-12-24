@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
 import { GitCliEnvironmentAdapter } from './GitCliEnvironmentAdapter';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
@@ -16,7 +17,7 @@ afterEach(async () => {
 });
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await run('/usr/bin/git', ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
+  const { stdout } = await run(GIT_BINARY, ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
   return stdout;
 }
 
@@ -43,8 +44,8 @@ async function buildParent() {
   await newRepo(path.join(parent, 'backend'), 'develop');
   await newRepo(path.join(parent, 'projetos', 'frontend'));
   await git(path.join(parent, 'backend'), 'worktree', 'add', '-b', 'manual', path.join(parent, 'wt-manual'));
-  const worktrees = new GitCliWorktreeAdapter(path.join(temp, 'gerenciadas'));
-  return { parent, worktrees, environment: new GitCliEnvironmentAdapter(worktrees) };
+  const worktrees = new GitCliWorktreeAdapter(path.join(temp, 'gerenciadas'), testGit);
+  return { parent, worktrees, environment: new GitCliEnvironmentAdapter(worktrees, testGit) };
 }
 
 describe('GitCliEnvironmentAdapter', () => {

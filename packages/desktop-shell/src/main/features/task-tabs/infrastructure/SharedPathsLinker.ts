@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type AutomaticShare } from '../../../../shared/contracts/task-tabs-ipc';
-import { type DependencyLinkReport, type SkippedLink, symlinkTypeForPlatform } from './SharedDependencyLinker';
+import { type DependencyLinkReport, DIRECTORY_LINK, type SkippedLink } from './SharedDependencyLinker';
 
 /**
  * Configuração do Claude Code que costuma ficar fora do git e precisa existir em TODA worktree
@@ -23,8 +23,7 @@ async function exists(target: string): Promise<boolean> {
 
 async function symlinkTo(source: string, dest: string, isDirectory: boolean): Promise<void> {
   await fs.mkdir(path.dirname(dest), { recursive: true });
-  const type = isDirectory ? symlinkTypeForPlatform(process.platform) : 'file';
-  await fs.symlink(await fs.realpath(source), dest, type);
+  await fs.symlink(await fs.realpath(source), dest, isDirectory ? DIRECTORY_LINK : 'file');
 }
 
 interface LinkOutcome {

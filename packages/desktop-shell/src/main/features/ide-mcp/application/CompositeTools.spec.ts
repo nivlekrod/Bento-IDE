@@ -106,7 +106,7 @@ describe('finish_recording', () => {
     fs.utimesSync(path.join(dir, 'velho.webm'), new Date(2020, 1, 1), new Date(2020, 1, 1));
     fs.writeFileSync(path.join(dir, 'novo.webm'), 'n');
     const { json } = await tool('finish_recording', { title: 'Login', steps: ['Entrar', 'Painel'] });
-    expect(json).toMatchObject({ video: path.join('.bento', 'gravacoes', 'novo.webm'), gif: '.bento/gravacoes/novo.gif', elements: 9 });
+    expect(json).toMatchObject({ video: '.bento/gravacoes/novo.webm', gif: '.bento/gravacoes/novo.gif', elements: 9 });
     expect(gifs.at(-1)).toContain('novo.webm');
     expect(flows.at(-1)?.steps.map((step) => step.label)).toEqual(['Entrar', 'Painel']);
   });

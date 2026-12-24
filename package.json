@@ -21,9 +21,9 @@
     "dev:desktop": "yarn workspace @bento/desktop-shell dev",
     "start:desktop": "yarn workspace @bento/desktop-shell start",
     "dist": "yarn build:ide && yarn build && yarn workspace @bento/desktop-shell dist",
-    "ci:workflows": "docker run --rm -v \"$PWD:/repo\" -w /repo rhysd/actionlint:1.7.12 -no-color",
-    "ci:package": "yarn workspace @bento/desktop-shell electron-builder --linux AppImage --publish never -c.extraMetadata.version=\"${BENTO_VERSION:-0.0.0-local}\"",
-    "ci:verify-package": "node scripts/release/verify-package.mjs \"${BENTO_VERSION:-0.0.0-local}\"",
+    "ci:workflows": "node scripts/release/lint-workflows.mjs",
+    "ci:package": "node scripts/release/package.mjs",
+    "ci:verify-package": "node scripts/release/verify-package.mjs",
     "ci:verify-tag": "node scripts/release/verify-tag.mjs",
     "ci:local": "yarn ci:workflows && yarn check:all && yarn build:ide && yarn build && yarn ci:package && yarn ci:verify-package",
     "release:status": "node scripts/release/status.mjs"

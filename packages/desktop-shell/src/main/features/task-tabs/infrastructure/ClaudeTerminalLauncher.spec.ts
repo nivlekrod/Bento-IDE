@@ -1,9 +1,11 @@
+import os from 'node:os';
 import { describe, expect, it } from 'vitest';
+import {  } from '@bento/test-support';
 import { type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
 import { buildClaudeCommand, ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
 import { buildNewSessionArgs } from './TmuxCliSessionAdapter';
 
-const TAB = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: '/tmp', index: 1, portOffset: 0 };
+const TAB = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: os.tmpdir(), index: 1, portOffset: 0 };
 
 function makeLauncher(overrides: {
   bin?: string | null;
@@ -242,7 +244,7 @@ describe('memória compartilhada do projeto', () => {
       }
     });
     await launcher.prepare(TAB);
-    expect(asked).toEqual(['/tmp']);
+    expect(asked).toEqual([os.tmpdir()]);
     expect(calls[0]?.command).toContain(`'--settings' '{"autoMemoryDirectory":"/cfg/bento/claude-memory/-home-dev-boss2-0"}'`);
   });
 

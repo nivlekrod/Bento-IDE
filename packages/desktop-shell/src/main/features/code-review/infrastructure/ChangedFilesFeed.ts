@@ -1,3 +1,4 @@
+import { sameDirectory } from '@bento/core-domain';
 import { type ChangedFileDto } from '../../../../shared/contracts/changed-files-ipc';
 import { type SessionScope } from './SessionChangedFiles';
 
@@ -40,7 +41,7 @@ export class ChangedFilesFeed {
 
   /** Arquivo da última lista mandada para a aba; fora dela, null (a view só lê o que a lista mostrou). */
   public sentFile(tabId: string, path: string): ChangedFileDto | null {
-    return this.lastSent.get(tabId)?.find((file) => file.path === path) ?? null;
+    return this.lastSent.get(tabId)?.find((file) => sameDirectory(file.path, path)) ?? null;
   }
 
   public async tick(): Promise<void> {

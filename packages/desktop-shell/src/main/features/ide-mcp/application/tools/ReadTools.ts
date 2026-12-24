@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { baseName } from '@bento/core-domain';
 import { NO_ARGS_SCHEMA, type McpTool, type ToolContext } from '../ToolTypes';
 import { asJson, relativeOrNull } from './ToolHelpers';
 
@@ -94,7 +95,7 @@ async function getWorkspaceContext(context: ToolContext): Promise<string> {
   const counts = { error: 0, warning: 0, information: 0, hint: 0 };
   diagnostics.forEach((item) => (counts[item.severity] += 1));
   return asJson({
-    workspaceName: context.workspaceDirectory.split('/').filter(Boolean).pop() ?? '',
+    workspaceName: baseName(context.workspaceDirectory),
     activeFile: editor?.path ?? null,
     cursor: editor ? { line: editor.line, column: editor.column } : null,
     selection: selection && selection.text.length > 0 ? selection : null,

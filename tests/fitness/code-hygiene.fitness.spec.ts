@@ -38,7 +38,7 @@ describe('FF-12: helpers comuns do main existem uma vez só (main/shared)', () =
   it('helpers de IPC, ENOENT e gravação atômica não são redeclarados nas features', () => {
     const shared = /function (isFileNotFound|respond|fromDomainResult|toUnexpectedError|writeJsonAtomically)\b|private async writeAtomically\([^)]*\): Promise<void> \{\n\s+const/;
     const violations = collectFiles(MAIN_DIR, ['.ts'])
-      .filter((file) => !file.includes('/main/shared/') && shared.test(read(file)))
+      .filter((file) => !toRelativeRepoPath(file).includes('/main/shared/') && shared.test(read(file)))
       .map(toRelativeRepoPath);
     expect(violations).toEqual([]);
   });
@@ -49,7 +49,7 @@ const IPC_REPOSITORY_LEGACY = ['ClaudeAccountIpcController.ts'];
 
 describe('FF-13: IPC fala com use cases, não com o repositório', () => {
   it('controller de IPC não importa JsonFile*Repository (exceto a lista legada, que precisa continuar valendo)', () => {
-    const files = collectFiles(MAIN_DIR, ['.ts']).filter((file) => file.includes('/ipc/'));
+    const files = collectFiles(MAIN_DIR, ['.ts']).filter((file) => toRelativeRepoPath(file).includes('/ipc/'));
     const offenders = files
       .filter((file) => extractImportSpecifiers(read(file)).some((spec) => /JsonFile\w*Repository/.test(spec)))
       .map((file) => path.basename(file));
@@ -84,7 +84,7 @@ describe('FF-35: arquivo aberto pelo usuário passa pelo OpenerService', () => {
   it('EditorManager só abre arquivo onde o texto é intencional (imagem, PDF e Markdown têm visualizador)', () => {
     const violations = collectFiles(EXTENSION_DIR, ['.ts'])
       .filter((file) => read(file).includes('EditorManager'))
-      .map((file) => path.relative(EXTENSION_DIR, file))
+      .map((file) => path.relative(EXTENSION_DIR, file).replaceAll('\\', '/'))
       .filter((file) => !TEXT_ON_PURPOSE.includes(file));
     expect(violations).toEqual([]);
   });

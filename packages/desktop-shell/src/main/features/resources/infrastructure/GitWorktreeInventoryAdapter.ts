@@ -1,12 +1,9 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { type EnvironmentInfo, type EnvironmentInventoryGateway, type ProjectInventory } from '@bento/core-domain';
+import { type EnvironmentInfo, type EnvironmentInventoryGateway, type ProjectInventory, sameDirectory } from '@bento/core-domain';
 import { ENVIRONMENT_MARKER, listEnvironmentCheckouts } from '../../../shared/environmentDirectory';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { projectRootOf } from '../../task-tabs';
-
-const execFileAsync = promisify(execFile);
 
 export interface PorcelainWorktree {
   readonly directory: string;
@@ -31,7 +28,7 @@ async function isDirectory(target: string): Promise<boolean> {
  * (`<raiz>/worktrees/*` com a marca, para quem tem vários repositórios) e as pastas das abas.
  */
 export class GitWorktreeInventoryAdapter implements EnvironmentInventoryGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(private readonly runGit: GitRunner) {}
 
   public async inventory(workspaceDirectory: string, tabDirectories: ReadonlyArray<string>): Promise<ProjectInventory> {
     const projectRoot = await projectRootOf(workspaceDirectory);
@@ -52,20 +49,20 @@ export class GitWorktreeInventoryAdapter implements EnvironmentInventoryGateway 
     const repos = checkouts.length > 0 ? checkouts.map((relative) => path.join(directory, relative)) : [directory];
     const dirty = (await Promise.all(repos.map((repo) => this.isDirty(repo)))).some(Boolean);
     const branchName = branches.has(directory) ? (branches.get(directory) ?? null) : await this.branchOf(repos[0] ?? directory);
-    return { directory, branchName, dirty, isRoot: directory === path.resolve(projectRoot) };
+    return { directory, branchName, dirty, isRoot: sameDirectory(directory, projectRoot) };
   }
 
   private async git(cwd: string, args: ReadonlyArray<string>): Promise<string | null> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', cwd, ...args], { timeout: 10_000, maxBuffer: 8 * 1024 * 1024 });
-      return stdout;
+      return await this.runGit(cwd, args, { timeout: 10_000, maxBuffer: 8 * 1024 * 1024 });
     } catch {
       return null;
     }
   }
 
   private async listGitWorktrees(projectRoot: string): Promise<PorcelainWorktree[]> {
-    return parseWorktreePorcelain((await this.git(projectRoot, ['worktree', 'list', '--porcelain'])) ?? '');
+    const listed = parseWorktreePorcelain((await this.git(projectRoot, ['worktree', 'list', '--porcelain'])) ?? '');
+    return listed.map((item) => ({ ...item, directory: path.resolve(item.directory) }));
   }
 
   private async environmentFolders(projectRoot: string): Promise<string[]> {

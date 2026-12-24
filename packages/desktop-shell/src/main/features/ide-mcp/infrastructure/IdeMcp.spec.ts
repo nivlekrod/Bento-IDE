@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { type IdeBridge } from '../application/IdeMcpTools';
 import { buildIdeCallScript } from './IdeBridgeScript';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
@@ -20,7 +21,7 @@ beforeAll(() => {
   fs.mkdirSync(outside);
   fs.writeFileSync(path.join(root, 'src', 'a.ts'), 'export {};\n');
   fs.writeFileSync(path.join(outside, 'segredo.txt'), 'x');
-  fs.symlinkSync(outside, path.join(root, 'atalho'));
+  fs.symlinkSync(outside, path.join(root, 'atalho'), 'junction');
 });
 
 afterAll(() => fs.promises.rm(path.dirname(root), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -41,7 +42,7 @@ describe('resolveInsideWorkspace', () => {
   });
 
   it('toWorkspaceRelative esconde o que está fora', () => {
-    expect(toWorkspaceRelative(root, path.join(root, 'src', 'a.ts'))).toBe(path.join('src', 'a.ts'));
+    expect(toWorkspaceRelative(root, path.join(root, 'src', 'a.ts'))).toBe('src/a.ts');
     expect(toWorkspaceRelative(root, '/etc/passwd')).toBeNull();
   });
 });
@@ -55,7 +56,7 @@ describe('McpIdentity', () => {
     expect(await new McpIdentity(file).verify(token)).toBe('tab-1');
     expect(await identity.verify(token.replace('tab-1', 'tab-2'))).toBeNull();
     expect(await identity.verify('lixo')).toBeNull();
-    expect((fs.statSync(file).mode & 0o777).toString(8)).toBe('600');
+    expectMode(file, 0o600);
   });
 });
 
@@ -169,7 +170,7 @@ describe('IdeMcpHttpServer', () => {
 
   it('get_active_editor devolve caminho relativo', async () => {
     const res = await (await rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_active_editor', arguments: {} } })).json();
-    expect(JSON.parse(res.result.content[0].text)).toMatchObject({ active: true, path: path.join('src', 'a.ts'), line: 3 });
+    expect(JSON.parse(res.result.content[0].text)).toMatchObject({ active: true, path: 'src/a.ts', line: 3 });
   });
 
   it('ferramenta desconhecida e método inexistente dão erro', async () => {
@@ -197,9 +198,9 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     // Versão fixa do package.json, direto no node: nada de npx nem @latest; em dev, sem env extra.
     expect(browser.command).toBe('node');
     expect(browser.env).toBeUndefined();
-    expect(browser.args).toEqual([expect.stringMatching(/@playwright\/mcp\/cli\.js$/), '--caps', 'devtools,testing,storage', '--console-level', 'error', '--cdp-endpoint', 'http://127.0.0.1:39300']);
+    expect(browser.args).toEqual([expect.stringMatching(/@playwright[\\/]mcp[\\/]cli\.js$/), '--caps', 'devtools,testing,storage', '--console-level', 'error', '--cdp-endpoint', 'http://127.0.0.1:39300']);
     expect(fs.existsSync(browser.args[0])).toBe(true);
-    expect(fs.statSync(withFile).mode & 0o777).toBe(0o600);
+    expectMode(withFile, 0o600);
     const without = JSON.parse(fs.readFileSync(await runtime.writeConfigForTab('t2'), 'utf8'));
     expect(without.mcpServers['bento-browser']).toBeUndefined();
     expect(without.mcpServers['bento-ide']).toBeDefined();

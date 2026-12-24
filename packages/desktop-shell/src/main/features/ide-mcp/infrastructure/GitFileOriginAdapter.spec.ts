@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { GitFileOriginAdapter } from './GitFileOriginAdapter';
 
 const LINKED = '/p/FLAKE-IA';
@@ -59,12 +60,12 @@ describe('GitFileOriginAdapter', () => {
     try {
       const repo = path.join(dir, 'repo');
       fs.mkdirSync(repo);
-      const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+      const git = (...args: string[]) => execFileSync(GIT_BINARY, ['-C', repo, ...args], { stdio: 'pipe' });
       git('init', '-q', '-b', 'main');
       git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'i');
       git('worktree', 'add', '-q', '-b', 'fix/x', path.join(dir, 'worktrees', 'FL-1'));
       fs.writeFileSync(path.join(dir, 'worktrees', 'FL-1', 'a.py'), '');
-      expect(await new GitFileOriginAdapter().describe(path.join(dir, 'worktrees', 'FL-1', 'a.py'), dir)).toBe('worktrees/FL-1 · branch fix/x');
+      expect(await new GitFileOriginAdapter(testGit).describe(path.join(dir, 'worktrees', 'FL-1', 'a.py'), dir)).toBe('worktrees/FL-1 · branch fix/x');
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }

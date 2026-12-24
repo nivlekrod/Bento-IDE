@@ -12,6 +12,7 @@ runs:
         cache: yarn
 
     - name: Dependências do sistema
+      if: runner.os == 'Linux'
       shell: bash
       # O `apt-get update` é a parte lenta: só roda se a instalação direta falhar (lista velha).
       run: |

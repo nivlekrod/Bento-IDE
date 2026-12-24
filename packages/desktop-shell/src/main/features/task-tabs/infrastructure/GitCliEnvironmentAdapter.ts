@@ -5,6 +5,7 @@ import {
   type EnvironmentRepositoryChoice,
   type ProvisionEnvironmentRequest,
   type ProvisionEnvironmentResult,
+  sameDirectory,
   type SkippedFolder,
   type TaskTabCheckout,
   type WorktreeGateway
@@ -17,8 +18,8 @@ import {
   listEnvironmentCheckouts,
   removeEnvironmentIfEmpty
 } from '../../../shared/environmentDirectory';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
-import { runGit } from './gitRepoQueries';
 
 /**
  * Ambiente da pasta mãe: `<pasta>/worktrees/<ambiente>/<repo>`, uma worktree por repositório escolhido,
@@ -27,7 +28,7 @@ import { runGit } from './gitRepoQueries';
 export class GitCliEnvironmentAdapter implements EnvironmentGateway {
   public constructor(
     private readonly worktrees: WorktreeGateway,
-    private readonly gitBinary: string = '/usr/bin/git'
+    private readonly git: GitRunner
   ) {}
 
   public async provision(request: ProvisionEnvironmentRequest): Promise<ProvisionEnvironmentResult> {
@@ -60,7 +61,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     const flagged: string[] = [];
     for (const checkout of checkouts) {
       const args = ['rev-list', '--count', checkout.branchName, '--not', `--exclude=${checkout.branchName}`, '--branches', '--remotes'];
-      const count = await runGit(this.gitBinary, checkout.directory, args)
+      const count = await this.git(checkout.directory, args)
         .then((stdout) => Number(stdout.trim()))
         .catch(() => 0);
       if (count > 0) {
@@ -93,7 +94,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     for (const checkout of await listEnvironmentCheckouts(environmentDirectory)) {
       const directory = path.join(environmentDirectory, checkout);
       if (!(await this.worktrees.hasUncommittedChanges(directory))) {
-        const branch = await runGit(this.gitBinary, directory, ['branch', '--show-current']).then((out) => out.trim(), () => '');
+        const branch = await this.git(directory, ['branch', '--show-current']).then((out) => out.trim(), () => '');
         // Só a branch interna do Bento sai junto; qualquer outra fica.
         await this.worktrees.remove(directory, branch.startsWith('bento/') ? branch : null);
       }
@@ -136,9 +137,9 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     const inside =
       relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative) && !isInsideEnvironmentsFolder(relative);
     const topLevel = inside && real
-      ? await runGit(this.gitBinary, real, ['rev-parse', '--show-toplevel']).then((out) => out.trim()).catch(() => null)
+      ? await this.git(real, ['rev-parse', '--show-toplevel']).then((out) => out.trim()).catch(() => null)
       : null;
-    if (!real || topLevel !== real) {
+    if (!real || !topLevel || !sameDirectory(topLevel, real)) {
       throw new Error(`"${repositoryPath}" não é um repositório da pasta vinculada.`);
     }
     return real;

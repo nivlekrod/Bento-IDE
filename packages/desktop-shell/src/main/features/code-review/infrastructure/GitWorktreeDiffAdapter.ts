@@ -1,15 +1,12 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
   type FileChangeSnapshot,
   type UnreviewableReason,
   type WorktreeDiffGateway
 } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { changeTypeOf, isPendingReview, type PorcelainEntry, parsePorcelainZ } from './gitPorcelain';
-
-const execFileAsync = promisify(execFile);
 
 const MAX_REVIEWABLE_BYTES = 512 * 1024;
 const BINARY_EXTENSIONS = new Set([
@@ -28,7 +25,7 @@ function looksBinary(content: string): boolean {
 }
 
 export class GitWorktreeDiffAdapter implements WorktreeDiffGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(private readonly git: GitRunner) {}
 
   public async listChangedFiles(
     workspaceDirectory: string
@@ -164,10 +161,6 @@ export class GitWorktreeDiffAdapter implements WorktreeDiffGateway {
   }
 
   private async runGit(cwd: string, args: ReadonlyArray<string>): Promise<string> {
-    const { stdout } = await execFileAsync(this.gitBinary, ['-C', cwd, ...args], {
-      encoding: 'utf-8',
-      maxBuffer: 16 * 1024 * 1024
-    });
-    return stdout;
+    return this.git(cwd, args, { maxBuffer: 16 * 1024 * 1024 });
   }
 }

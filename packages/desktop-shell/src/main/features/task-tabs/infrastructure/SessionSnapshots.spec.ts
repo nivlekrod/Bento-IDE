@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectMode, windowsPending } from '@bento/test-support';
 import { RestoreAfterRebootUseCase, type TaskTab, type TaskTabRepository } from '@bento/core-domain';
 import { photoText, SessionSnapshots } from './SessionSnapshots';
 import { buildNewSessionArgs, TmuxCliSessionAdapter } from './TmuxCliSessionAdapter';
@@ -64,7 +65,7 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
     expect(photoText('linha-1\nlinha-2\nlinha-3', 12)).toBe('linha-3\x1b[0m\n');
   });
 
-  it('grava a tela (sem o Claude, segredo trocado, 0600/0700), mata o tmux e a tela volta; sessão viva nunca é tocada', async () => {
+  windowsPending('M4', 'foto da tela pelo serviço de terminal').it('grava a tela (sem o Claude, segredo trocado, 0600/0700), mata o tmux e a tela volta; sessão viva nunca é tocada', async () => {
     const { dir, socket, tab, adapter, snapshots, tmux } = setup();
     const base = { workingDirectory: dir, tabIndex: 1, portOffset: 0 };
     await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: "printf 'tela-antes-6070 hunter2-qa\\n'; exec sleep 600" });
@@ -78,9 +79,9 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
     expect(await snapshots.capture()).toBe(2);
     const photoDir = path.join(dir, 'session-snapshots', 'tab-1');
     expect(fs.readdirSync(photoDir).sort()).toEqual([`${TAB_SESSION}.txt`, `${TAB_SESSION}_cmd1.txt`]);
-    expect(fs.statSync(photoDir).mode & 0o777).toBe(0o700);
+    expectMode(photoDir, 0o700);
     const photo = fs.readFileSync(path.join(photoDir, `${TAB_SESSION}.txt`), 'utf8');
-    expect(fs.statSync(path.join(photoDir, `${TAB_SESSION}.txt`)).mode & 0o777).toBe(0o600);
+    expectMode(path.join(photoDir, `${TAB_SESSION}.txt`), 0o600);
     expect(photo).toContain('tela-antes-6070 <segredo:SENHA_QA>');
     expect(photo).not.toContain('hunter2-qa');
     expect(await snapshots.capture()).toBe(0);
@@ -106,7 +107,7 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
     expect(socket).toBeTruthy();
   });
 
-  it('terminal fechado perde a foto; fechar a aba e a limpeza da abertura apagam a pasta', async () => {
+  windowsPending('M4', 'foto da tela pelo serviço de terminal').it('terminal fechado perde a foto; fechar a aba e a limpeza da abertura apagam a pasta', async () => {
     const { dir, adapter, snapshots } = setup();
     const base = { workingDirectory: dir, tabIndex: 1, portOffset: 0 };
     await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: "echo base-6071; exec sleep 600" });

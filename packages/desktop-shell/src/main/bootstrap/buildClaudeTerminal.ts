@@ -31,6 +31,7 @@ import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 import { linkWorktreeCompose } from './linkWorktreeCompose';
+import { systemGit } from './systemGit';
 
 export interface ClaudeTerminalWiringDeps {
   readonly terminalGateway: TmuxCliSessionAdapter;
@@ -161,7 +162,7 @@ function buildIdeTools(
       // Pasta vinculada: mesma raiz que a memória compartilhada usa (worktree → checkout principal).
       return tab ? { workspaceDirectory: tab.workspaceDirectory, projectDirectory: await projectRootOf(tab.workspaceDirectory) } : null;
     },
-    fileOrigin: new GitFileOriginAdapter(),
+    fileOrigin: new GitFileOriginAdapter(systemGit),
     outsideFiles,
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
     commandHooks: commandHook,
@@ -223,7 +224,7 @@ async function claudeMemorySources(claudeRepo: JsonFileClaudeAccountRepository):
 
 /** Cópias só leitura de arquivos fora do projeto; na abertura, saem as de abas que já não existem. */
 function buildOutsideFiles(deps: ClaudeTerminalWiringDeps): OutsideFilesAdapter {
-  const outsideFiles = new OutsideFilesAdapter({ copiesRoot: resolveEnvOrConfigFile('BENTO_OUTSIDE_COPIES_DIR', 'copias-fora-da-aba'), home: os.homedir() });
+  const outsideFiles = new OutsideFilesAdapter({ copiesRoot: resolveEnvOrConfigFile('BENTO_OUTSIDE_COPIES_DIR', 'copias-fora-da-aba'), home: os.homedir(), git: systemGit });
   void deps.taskTabRepo
     .findAll()
     .then((tabs) => outsideFiles.pruneExcept(new Set(tabs.map((tab) => tab.id))))

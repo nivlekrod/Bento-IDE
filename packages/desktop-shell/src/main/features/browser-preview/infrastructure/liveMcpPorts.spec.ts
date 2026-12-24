@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { cdpPortOfMcpArgs, findLiveMcpPorts, findTabsWithStaleBrowserMcp, isBackgroundClaudeArgs, mcpConfigNameOfArgs } from './liveMcpPorts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -30,7 +31,7 @@ describe('portas dos MCPs bento-browser vivos', () => {
     expect(mcpConfigNameOfArgs(['claude'])).toBeNull();
   });
 
-  describe('processos de verdade (/proc)', () => {
+  windowsPending('M3', 'ler a linha de comando dos processos').describe('processos de verdade (/proc)', () => {
     let tree: ChildProcess | null = null;
     afterAll(() => {
       if (tree?.pid) {

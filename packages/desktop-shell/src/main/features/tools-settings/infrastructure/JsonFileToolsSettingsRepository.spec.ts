@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { DEFAULT_TOOLS_SETTINGS } from '@bento/core-domain';
 import { JsonFileToolsSettingsRepository } from './JsonFileToolsSettingsRepository';
 
@@ -29,7 +30,7 @@ describe('JsonFileToolsSettingsRepository', () => {
     const saved = await repo.update({ browserEnabled: false });
     expect(saved).toEqual({ ...DEFAULT_TOOLS_SETTINGS, browserEnabled: false });
     expect(await repo.read()).toEqual(saved);
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
   });
 
   it('campo ausente volta ao padrão', async () => {

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import {
   ApplyFileReviewDecisionUseCase,
   BuildTurnDiffSummaryUseCase
@@ -19,11 +20,11 @@ async function initTempGitRepo(): Promise<string> {
   tempDirs.push(dir);
   await fs.writeFile(path.join(dir, 'a.ts'), 'const a = 1;\nconst b = 2;\n', 'utf-8');
   await fs.writeFile(path.join(dir, 'b.ts'), 'export const oldVal = true;\n', 'utf-8');
-  await execFileAsync('/usr/bin/git', ['-C', dir, 'init', '-b', 'main']);
-  await execFileAsync('/usr/bin/git', ['-C', dir, 'config', 'user.email', 'dev@bento.local']);
-  await execFileAsync('/usr/bin/git', ['-C', dir, 'config', 'user.name', 'Bento Dev']);
-  await execFileAsync('/usr/bin/git', ['-C', dir, 'add', '.']);
-  await execFileAsync('/usr/bin/git', ['-C', dir, 'commit', '-m', 'init']);
+  await execFileAsync(GIT_BINARY, ['-C', dir, 'init', '-b', 'main']);
+  await execFileAsync(GIT_BINARY, ['-C', dir, 'config', 'user.email', 'dev@bento.local']);
+  await execFileAsync(GIT_BINARY, ['-C', dir, 'config', 'user.name', 'Bento Dev']);
+  await execFileAsync(GIT_BINARY, ['-C', dir, 'add', '.']);
+  await execFileAsync(GIT_BINARY, ['-C', dir, 'commit', '-m', 'init']);
   return dir;
 }
 
@@ -36,7 +37,7 @@ afterEach(async () => {
 describe('GitWorktreeDiffAdapter + JsDiffLineCalculatorAdapter (Integração Real Git)', () => {
   it('calcula +X -Y exato para 2 arquivos alterados, aceita 1 e rejeita o outro restaurando disco', async () => {
     const repoDir = await initTempGitRepo();
-    const diffGateway = new GitWorktreeDiffAdapter();
+    const diffGateway = new GitWorktreeDiffAdapter(testGit);
     const lineCalculator = new JsDiffLineCalculatorAdapter();
     const buildSummary = new BuildTurnDiffSummaryUseCase(diffGateway, lineCalculator);
     const applyDecision = new ApplyFileReviewDecisionUseCase(diffGateway, buildSummary);
@@ -90,9 +91,9 @@ describe('GitWorktreeDiffAdapter + JsDiffLineCalculatorAdapter (Integração Rea
 
   it('informa a branch real do worktree no resumo', async () => {
     const repoDir = await initTempGitRepo();
-    await execFileAsync('/usr/bin/git', ['-C', repoDir, 'checkout', '-b', 'feature/revisao']);
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'checkout', '-b', 'feature/revisao']);
     const buildSummary = new BuildTurnDiffSummaryUseCase(
-      new GitWorktreeDiffAdapter(),
+      new GitWorktreeDiffAdapter(testGit),
       new JsDiffLineCalculatorAdapter()
     );
 

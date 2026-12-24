@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectMode, windowsPending } from '@bento/test-support';
 import { IdeMcpRuntime } from '../../ide-mcp';
 import { commandMirrorHookEntries, mergeHookEntries } from './CommandMirrorHooks';
 
@@ -40,7 +41,7 @@ describe('hook do Bash que alimenta o espelho', () => {
     await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
-  it('só avisa o Bento: sai com 0, sem nada no stdout ou stderr, e o token fica num arquivo 0600', async () => {
+  windowsPending('M3', 'hook sem sh').it('só avisa o Bento: sai com 0, sem nada no stdout ou stderr, e o token fica num arquivo 0600', async () => {
     const auth = await runtime.writeHookAuth('tab-1');
     const [entry] = commandMirrorHookEntries(auth.url, auth.headerFile)['PreToolUse'] ?? [];
     const command = (entry?.['hooks'] as Array<{ command: string }>)[0]?.command ?? '';
@@ -50,7 +51,7 @@ describe('hook do Bash que alimenta o espelho', () => {
 
     expect(result).toMatchObject({ code: 0, stdout: '', stderr: '' });
     expect(received).toEqual([{ tabId: 'tab-1', body }]);
-    expect(fs.statSync(auth.headerFile).mode & 0o777).toBe(0o600);
+    expectMode(auth.headerFile, 0o600);
     expect(command).not.toContain(fs.readFileSync(auth.headerFile, 'utf8').trim().split(' ').pop() ?? '<token>');
   });
 
@@ -63,7 +64,7 @@ describe('hook do Bash que alimenta o espelho', () => {
     expect((await fetch(auth.url, { method: 'POST', body: '{}' })).status).toBe(401);
   });
 
-  it('com o Bento fechado, o hook continua mudo, sai com 0 e não segura o comando', async () => {
+  windowsPending('M3', 'hook sem sh').it('com o Bento fechado, o hook continua mudo, sai com 0 e não segura o comando', async () => {
     const auth = await runtime.writeHookAuth('tab-1');
     await runtime.stop();
     const [entry] = commandMirrorHookEntries(auth.url, auth.headerFile)['PostToolUse'] ?? [];

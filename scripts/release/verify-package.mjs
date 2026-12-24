@@ -1,6 +1,6 @@
 // Confere o AppImage gerado antes de qualquer publicação: o que a Release vai subir precisa estar
 // completo e abrir. Roda no CI (a cada push) e na Release, com os mesmos passos. Uso:
-//   node scripts/release/verify-package.mjs <versão esperada>
+//   node scripts/release/verify-package.mjs [versão esperada]    (sem ela, a de BENTO_VERSION)
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const DIST = path.join(ROOT, 'packages/desktop-shell/dist');
 const UNPACKED = path.join(DIST, 'linux-unpacked');
 const RESOURCES = path.join(UNPACKED, 'resources');
-const expected = process.argv[2];
+const expected = process.argv[2] || process.env.BENTO_VERSION || '0.0.0-local';
 const failures = [];
 
 function check(ok, message) {
@@ -31,11 +31,6 @@ function packagedNode(args, timeout = 60_000) {
     timeout,
     stdio: ['ignore', 'pipe', 'pipe']
   });
-}
-
-if (!expected) {
-  console.error('Uso: node scripts/release/verify-package.mjs <versão>');
-  process.exit(2);
 }
 
 // 1. Arquivos que a Release publica e o updater lê.

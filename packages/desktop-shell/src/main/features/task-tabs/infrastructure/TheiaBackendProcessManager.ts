@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { isWindowsPath } from '@bento/core-domain';
 import { resolveNodeRuntime } from '../../../shared/nodeRuntime';
 import { pickTheiaPort, type TheiaPortChoice } from './theiaPort';
 
@@ -63,6 +64,13 @@ export function theiaBackendArgs(backendEntry: string, port: number, theiaAppDir
   ];
 }
 
+/** O Theia lê a pasta do `#` como caminho de URI: `/C:/x`, `//servidor/x` ou, no POSIX, o próprio caminho. */
+export function tabUrl(baseUrl: string, workspaceDirectory: string): string {
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const folder = isWindowsPath(workspaceDirectory) ? workspaceDirectory.replaceAll('\\', '/').replace(/^(?=[a-zA-Z]:)/, '/') : workspaceDirectory;
+  return `${normalizedBase}/#${encodeURI(folder)}`;
+}
+
 /** Arquivos que o backend do Theia lê (abas, socket do tmux, contas) e onde a porta preferida fica gravada. */
 export interface TheiaBackendFiles {
   readonly tabsFilePath: string;
@@ -107,8 +115,7 @@ export class TheiaBackendProcessManager {
   }
 
   public buildTabUrl(baseUrl: string, workspaceDirectory: string): string {
-    const normalizedBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-    return `${normalizedBase}/#${encodeURI(workspaceDirectory)}`;
+    return tabUrl(baseUrl, workspaceDirectory);
   }
 
   public stop(): void {

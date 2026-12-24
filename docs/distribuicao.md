@@ -15,15 +15,16 @@ A tag precisa ser maior que a anterior (semver). O updater ignora versão igual 
 
 ## CI a cada push: o mesmo pipeline da Release
 
-`ci.yml` (cada push de branch, menos a `main`, e cada PR) e `release.yml` (push na `main` ou tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04. Só a Release publica, então o que quebraria a Release quebra antes, no push. A preparação comum (Node 22, dependências do sistema com o tmux 3.2, `yarn install`, identidade git dos testes) fica em `.github/actions/setup`.
+`ci.yml` (cada push de branch, menos a `main`, e cada PR) e `release.yml` (push na `main` ou tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04 (só a etapa 3b usa Windows). Só a Release publica, então o que quebraria a Release quebra antes, no push. A preparação comum (Node 22, dependências do sistema com o tmux 3.2, `yarn install`, identidade git dos testes) fica em `.github/actions/setup`.
 
 Cada etapa é um job com nome e chama um script do `package.json`. Na máquina, `yarn ci:local` roda as mesmas etapas na mesma ordem, e cada uma também roda sozinha. As etapas 1 a 4 correm em paralelo:
 
 1. Workflows: `yarn ci:workflows` (actionlint em Docker, versão fixa). Erro de workflow apareceria só quando a tag subisse.
 2. Qualidade: `yarn typecheck`, `yarn lint` e `yarn test:fitness`, cada um num passo.
 3. Testes: `yarn test:unit`, com o tmux, git e node da máquina impressos antes. Cada teste que falha vira anotação no commit, com arquivo e linha (reporter `github-actions`).
+3b. Windows: as mesmas checagens e `yarn build` num `windows-latest`, sem WSL. O que ainda não roda lá está em `tests/fitness/baselines/windows-pending.json`.
 4. Pacote: `yarn build:ide`, `yarn build`, `yarn ci:package` (AppImage com `--publish never`) e `yarn ci:verify-package`. O pacote conferido fica guardado como artefato por 7 dias. A versão vem de `BENTO_VERSION` (padrão `0.0.0-local`).
-5. Publicar, só na Release e só com 1 a 4 verdes: sobe exatamente o artefato conferido na etapa 4, sem gerar de novo.
+5. Publicar, só na Release e só com 1 a 4 (e a 3b) verdes: sobe exatamente o artefato conferido na etapa 4, sem gerar de novo.
 
 O `verify-package.mjs` confere:
 - o AppImage e o `latest-linux.yml`, com a versão e o sha512 (senão o updater recusa);

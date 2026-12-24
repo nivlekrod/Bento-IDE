@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { findChromiumBinary } from './ChromiumLocator';
 import { HeadlessBrowserProcess } from './HeadlessBrowserProcess';
 import { browserGroupsIn, reapOrphanBrowsers } from './OrphanBrowserReaper';
@@ -16,7 +17,7 @@ afterAll(async () => {
 });
 
 describe('browserGroupsIn', () => {
-  it('só pega grupos com perfil dentro da pasta do Bento', () => {
+  windowsPending('M5', 'achar o navegador órfão sem ps').it('só pega grupos com perfil dentro da pasta do Bento', () => {
     const ps = [
       '  100   100 /chrome --headless=new --user-data-dir=/home/x/.config/bento/browser/tab1 about:blank',
       '  101   100 /chrome --type=renderer --user-data-dir=/home/x/.config/bento/browser/tab1',

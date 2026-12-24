@@ -1,5 +1,5 @@
 import { type DiagnosticLogEntry } from '../../../../shared/contracts/diagnostics-ipc';
-import { formatMs, summarizeTimings } from './sessionTimings';
+import { formatMs, summarizeTimings } from './timingSummary';
 
 /** Resumo "Tempos da sessão" no topo dos logs (some quando ainda não há marca). */
 export function SessionTimings({ entries }: { readonly entries: ReadonlyArray<DiagnosticLogEntry> }) {

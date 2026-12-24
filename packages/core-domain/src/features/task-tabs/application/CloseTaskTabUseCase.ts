@@ -1,4 +1,4 @@
-import { err, ok, type Result } from '../../../shared';
+import { err, ok, pathKey, type Result } from '../../../shared';
 import { type EnvironmentGateway } from '../domain/EnvironmentGateway';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
 import { isCommandSessionOf, sessionsOfTab } from '../domain/TabSessions';
@@ -79,8 +79,8 @@ export class CloseTaskTabUseCase {
   /** O que a aba apaga ao fechar, menos as pastas que outra aba do projeto usa (várias abas na mesma worktree). */
   private async removableOf(tab: TaskTab): Promise<ReadonlyArray<string>> {
     const others = (await this.repository.findByProject(tab.projectId)).filter((other) => other.id !== tab.id);
-    const used = new Set(others.flatMap((other) => [other.workspaceDirectory, ...other.checkouts.map((checkout) => checkout.directory)]));
-    return tab.removableDirectories.filter((directory) => !used.has(directory));
+    const used = new Set(others.flatMap((other) => [other.workspaceDirectory, ...other.checkouts.map((checkout) => checkout.directory)]).map(pathKey));
+    return tab.removableDirectories.filter((directory) => !used.has(pathKey(directory)));
   }
 
   /** Mata o tmux antes: processo com a pasta aberta atrapalharia apagar a worktree. */

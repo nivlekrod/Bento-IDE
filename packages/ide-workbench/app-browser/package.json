@@ -29,7 +29,7 @@
     "build": "theia build --mode production",
     "download:plugins": "theia download:plugins --ignore-errors=false && node scripts/bundled-typescript.mjs",
     "start": "theia start --hostname 127.0.0.1 --plugins=local-dir:plugins",
-    "typecheck": "echo 'Theia app-browser typechecked via extensions'"
+    "typecheck": "echo Theia app-browser typechecked via extensions"
   },
   "theia": {
     "frontend": {

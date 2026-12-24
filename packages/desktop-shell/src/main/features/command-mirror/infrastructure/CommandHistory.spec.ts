@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { CommandHistory, type CommandRecord } from './CommandHistory';
 
 let root: string;
@@ -32,9 +33,9 @@ describe('CommandHistory', () => {
     expect(entries[0]).toMatchObject({ status: 'erro', exitCode: 2, truncated: false });
     expect(await store.output('tab-1', entries[1]?.id ?? '')).toBe('passou\n');
     const dir = path.join(root, 'command-history', 'tab-1');
-    expect(fs.statSync(dir).mode & 0o777).toBe(0o700);
+    expectMode(dir, 0o700);
     for (const name of fs.readdirSync(dir)) {
-      expect(fs.statSync(path.join(dir, name)).mode & 0o777).toBe(0o600);
+      expectMode(path.join(dir, name), 0o600);
     }
   });
 

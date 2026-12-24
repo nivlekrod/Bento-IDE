@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { DockerComposeCliAdapter, parseComposeConfig, supportsMergeTags } from './DockerComposeCliAdapter';
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
@@ -62,7 +63,7 @@ describe('DockerComposeCliAdapter', () => {
     expect([null, '2.20.2', 'v2.24.0', '2.29.1-desktop.1', '5.8.1'].map(supportsMergeTags)).toEqual([false, false, true, true, true]);
   });
 
-  it('não herda COMPOSE_* do Bento e erro do compose vira mensagem curta', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('não herda COMPOSE_* do Bento e erro do compose vira mensagem curta', async () => {
     const fake = fakeDocker('docker-erro', 'echo "linha 1" >&2; echo "yaml: line 3: bad" >&2; exit 1', true);
     process.env.COMPOSE_PROJECT_NAME = 'vazou';
     try {
@@ -84,7 +85,7 @@ describe('WorktreeComposeEnvAdapter (casos que ficam isolados)', () => {
     expect(await adapter().envFor({ tabId: 't', directory: plain, tabIndex: 2, portOffset: 20 })).toEqual({ environment: {}, notice: '' });
   });
 
-  it('compose.override ou COMPOSE_FILE no .env: isolado, com o motivo', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('compose.override ou COMPOSE_FILE no .env: isolado, com o motivo', async () => {
     const withOverride = layout('override', { 'compose.override.yaml': 'services: {}\n' });
     const withEnv = layout('env', { '.env': 'DB=1\nCOMPOSE_FILE=a.yml:b.yml\n' });
     const first = await adapter().envFor({ tabId: 't', directory: withOverride.worktree, tabIndex: 2, portOffset: 20 });
@@ -95,7 +96,7 @@ describe('WorktreeComposeEnvAdapter (casos que ficam isolados)', () => {
     ]);
   });
 
-  it('só infra: o nome da original; compose que falha: isolado com o erro (R55)', async () => {
+  windowsPending('M5', 'docker falso é um script sh').it('só infra: o nome da original; compose que falha: isolado com o erro (R55)', async () => {
     const { worktree } = layout('infra');
     const shared = await adapter(fakeDocker('docker-infra', 'case "$2" in version) echo 5.8.1 ;; config) case "$PWD" in *orig) echo \'{"name":"orig","services":{}}\' ;; *) echo \'{"name":"wt","services":{}}\' ;; esac ;; esac')).envFor({
       tabId: 't',

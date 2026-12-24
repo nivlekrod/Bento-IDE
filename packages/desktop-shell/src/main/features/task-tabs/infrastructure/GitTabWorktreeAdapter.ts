@@ -4,14 +4,16 @@ import {
   type CreatedWorktrees,
   type CreateWorktreesRequest,
   type EnvironmentGateway,
+  sameDirectory,
   type TabWorktreeGateway,
   worktreeFolderName,
   type WorktreeGateway
 } from '@bento/core-domain';
 import { environmentDirectoryOf } from '../../../shared/environmentDirectory';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { addExcludeEntries } from './GitInfoExclude';
 import { applyWorktreeSetup } from './WorktreeSetup';
-import { hasValidGitHead, resolveCommonGitDir, runGit } from './gitRepoQueries';
+import { hasValidGitHead, resolveCommonGitDir } from './gitRepoQueries';
 
 /** A pasta das worktrees fica dentro do projeto, mas fora do git dele. */
 const WORKTREES_EXCLUDE = '/worktrees/';
@@ -26,7 +28,7 @@ export class GitTabWorktreeAdapter implements TabWorktreeGateway {
   public constructor(
     private readonly worktrees: WorktreeGateway,
     private readonly environments: EnvironmentGateway,
-    private readonly gitBinary: string = '/usr/bin/git'
+    private readonly git: GitRunner
   ) {}
 
   public async create(request: CreateWorktreesRequest): Promise<CreatedWorktrees> {
@@ -49,11 +51,11 @@ export class GitTabWorktreeAdapter implements TabWorktreeGateway {
   }
 
   public async setup(projectRootPath: string, directory: string, sharedPaths: ReadonlyArray<string>): Promise<void> {
-    await applyWorktreeSetup(this.gitBinary, { projectRootPath, sharedPaths }, directory);
+    await applyWorktreeSetup(this.git, { projectRootPath, sharedPaths }, directory);
   }
 
   private async createSingle(root: string, directory: string, request: CreateWorktreesRequest): Promise<CreatedWorktrees> {
-    if (!(await hasValidGitHead(this.gitBinary, root))) {
+    if (!(await hasValidGitHead(this.git, root))) {
       throw new Error('A pasta do projeto não é um repositório git com commits. Na pasta mãe, diga os repositórios (repositories).');
     }
     const result = await this.worktrees.provision({
@@ -84,15 +86,15 @@ export class GitTabWorktreeAdapter implements TabWorktreeGateway {
 
   /** O `git check-ref-format` decide o que é nome de branch válido (o domínio já barrou o óbvio). */
   private async checkBranchName(root: string, branchName: string): Promise<void> {
-    await runGit(this.gitBinary, root, ['check-ref-format', '--branch', branchName]).catch(() => {
+    await this.git(root, ['check-ref-format', '--branch', branchName]).catch(() => {
       throw new Error(`Nome de branch inválido: "${branchName}".`);
     });
   }
 
   /** Projeto que também é repositório: `worktrees/` sai do `git status` dele (pasta mãe sem git: nada a fazer). */
   private async excludeWorktreesFolder(root: string): Promise<void> {
-    const topLevel = await runGit(this.gitBinary, root, ['rev-parse', '--show-toplevel']).then((out) => out.trim(), () => null);
-    const commonGitDir = topLevel === root ? await resolveCommonGitDir(this.gitBinary, root) : null;
+    const topLevel = await this.git(root, ['rev-parse', '--show-toplevel']).then((out) => out.trim(), () => null);
+    const commonGitDir = topLevel && sameDirectory(topLevel, root) ? await resolveCommonGitDir(this.git, root) : null;
     if (commonGitDir) {
       await addExcludeEntries(commonGitDir, [WORKTREES_EXCLUDE]).catch(() => undefined);
     }

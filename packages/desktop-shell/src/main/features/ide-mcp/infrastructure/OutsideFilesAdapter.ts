@@ -1,32 +1,32 @@
-import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
+import { baseName, isInsideDirectory, joinPath } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { type OutsideFilesGateway } from '../application/ToolTypes';
 
-const execFileAsync = promisify(execFile);
 const MAX_COPY_BYTES = 1_000_000;
 const WORKTREES_TTL_MS = 10_000;
 const TAB_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
 /** Pastas da home que nunca viram cópia (chaves, credenciais, config do Bento e do Claude). */
-const SENSITIVE_HOME_DIRS = ['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.password-store', '.config/bento', '.config/gcloud', '.claude', '.local/share/keyrings'];
+const SENSITIVE_HOME_DIRS = [
+  ...['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', '.password-store', '.config/bento', '.config/gcloud', '.claude', '.local/share/keyrings'],
+  // Windows: as mesmas pastas em AppData; em `Microsoft` ficam as chaves e credenciais do usuário (DPAPI).
+  ...['bento', 'gcloud', 'gnupg'].map((name) => `AppData/Roaming/${name}`),
+  ...['Credentials', 'Crypto', 'Protect', 'Vault'].flatMap((name) => [`AppData/Roaming/Microsoft/${name}`, `AppData/Local/Microsoft/${name}`]),
+  'AppData/Local/bento'
+];
 /** Nomes de arquivo que costumam guardar segredo. */
 const SENSITIVE_NAMES = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.claude\.json|credentials(\..*)?|id_[a-z0-9]+(\.pub)?|.*\.(pem|key|p12|pfx|keystore|jks|kdbx))$/i;
 const SYSTEM_DIRS = ['/proc', '/sys', '/dev', '/run'];
 
-function inside(root: string, target: string): boolean {
-  const relative = path.relative(root, target);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
-}
-
 /** Arquivo que não pode virar cópia: segredo provável ou pasta do sistema. */
 export function isSensitivePath(absolutePath: string, home: string): boolean {
-  if (SENSITIVE_NAMES.test(path.basename(absolutePath))) {
+  if (SENSITIVE_NAMES.test(baseName(absolutePath))) {
     return true;
   }
-  return [...SENSITIVE_HOME_DIRS.map((dir) => path.join(home, dir)), ...SYSTEM_DIRS].some((dir) => inside(dir, absolutePath));
+  return [...SENSITIVE_HOME_DIRS.map((dir) => joinPath(home, dir)), ...SYSTEM_DIRS].some((dir) => isInsideDirectory(absolutePath, dir));
 }
 
 /** Saída de `git worktree list --porcelain`: as pastas de cada worktree. */
@@ -38,7 +38,7 @@ export interface OutsideFilesDeps {
   /** `<config do Bento>/copias-fora-da-aba` (0700); uma pasta por aba, apagada ao fechar a aba. */
   readonly copiesRoot: string;
   readonly home: string;
-  readonly listWorktrees?: (projectDirectory: string) => Promise<string>;
+  readonly git: GitRunner;
 }
 
 /**
@@ -55,8 +55,8 @@ export class OutsideFilesAdapter implements OutsideFilesGateway {
     if (hit && Date.now() - hit.at < WORKTREES_TTL_MS) {
       return hit.dirs;
     }
-    const list = this.deps.listWorktrees ?? gitWorktreeList;
-    const dirs = parseWorktreeList(await list(projectDirectory).catch(() => ''));
+    const listed = await this.deps.git(projectDirectory, ['worktree', 'list', '--porcelain'], { timeout: 3000 }).catch(() => '');
+    const dirs = parseWorktreeList(listed).map((dir) => path.resolve(dir));
     this.worktreeCache.set(projectDirectory, { at: Date.now(), dirs });
     return dirs;
   }
@@ -100,10 +100,6 @@ export class OutsideFilesAdapter implements OutsideFilesGateway {
       }
     }
   }
-}
-
-async function gitWorktreeList(projectDirectory: string): Promise<string> {
-  return (await execFileAsync('git', ['-C', projectDirectory, 'worktree', 'list', '--porcelain'], { encoding: 'utf-8', timeout: 3000 })).stdout;
 }
 
 /** Cópias são 0400: a pasta volta a ter escrita antes de apagar. */

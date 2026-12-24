@@ -1,4 +1,4 @@
-import { Entity, err, ok, type Result } from '../../../shared';
+import { Entity, err, ok, pathKey, type Result, sameDirectory } from '../../../shared';
 import { type InvalidTaskTabTitleError } from './TaskTabErrors';
 import { TaskTabTitle } from './TaskTabTitle';
 
@@ -200,14 +200,14 @@ export class TaskTab extends Entity<string> {
 
   /** Worktree criada pela aba (`create_worktree`): passa a aparecer na barra, em Modificados e em Recursos. */
   public addCheckouts(checkouts: ReadonlyArray<TaskTabCheckout>): void {
-    const known = new Set(this._checkouts.map((checkout) => checkout.directory));
-    this._checkouts = [...this._checkouts, ...checkouts.filter((checkout) => !known.has(checkout.directory))];
+    const known = new Set(this._checkouts.map((checkout) => pathKey(checkout.directory)));
+    this._checkouts = [...this._checkouts, ...checkouts.filter((checkout) => !known.has(pathKey(checkout.directory)))];
   }
 
   /** Branch renomeada (`git branch -m`) na worktree `directory`: a aba passa a guardar o nome novo. */
   public retargetBranch(directory: string, from: string, to: string): void {
-    this._checkouts = this._checkouts.map((item) => (item.directory === directory && item.branchName === from ? { ...item, branchName: to } : item));
-    if (this._workspaceDirectory === directory && this._branchName === from) {
+    this._checkouts = this._checkouts.map((item) => (sameDirectory(item.directory, directory) && item.branchName === from ? { ...item, branchName: to } : item));
+    if (sameDirectory(this._workspaceDirectory, directory) && this._branchName === from) {
       this._branchName = to;
     }
   }

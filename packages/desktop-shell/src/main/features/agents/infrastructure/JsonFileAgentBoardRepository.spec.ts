@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { JsonFileAgentBoardRepository } from './JsonFileAgentBoardRepository';
 
 const roots: string[] = [];
@@ -29,8 +30,8 @@ describe('JsonFileAgentBoardRepository', () => {
     await repo.save('w2', scene('b'));
     expect(JSON.parse((await repo.load('w1')) ?? '')).toMatchObject({ elements: [{ id: 'a' }] });
     expect(JSON.parse((await repo.load('w2')) ?? '')).toMatchObject({ elements: [{ id: 'b' }] });
-    expect(fs.statSync(path.join(dir, 'w1.excalidraw')).mode & 0o777).toBe(0o600);
-    expect(fs.statSync(dir).mode & 0o777).toBe(0o700);
+    expectMode(path.join(dir, 'w1.excalidraw'), 0o600);
+    expectMode(dir, 0o700);
   });
 
   it('id que tenta sair da pasta é recusado', async () => {

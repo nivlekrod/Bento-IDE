@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { GitExistingWorktreeFinder, parseWorktreeList } from './GitExistingWorktreeFinder';
 
 describe('GitExistingWorktreeFinder', () => {
   let root: string;
   let repo: string;
-  const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe' });
+  const git = (cwd: string, ...args: string[]) => execFileSync(GIT_BINARY, ['-C', cwd, ...args], { stdio: 'pipe' });
 
   beforeAll(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-adopt-'));
@@ -23,7 +24,7 @@ describe('GitExistingWorktreeFinder', () => {
   afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('acha a worktree do projeto com a branch; raiz e pasta qualquer não contam', async () => {
-    const finder = new GitExistingWorktreeFinder();
+    const finder = new GitExistingWorktreeFinder(testGit);
     expect(await finder.find(repo, path.join(root, 'wt-login'))).toEqual({ directory: expect.stringMatching(/wt-login$/), branchName: 'fix/login' });
     expect(await finder.find(repo, repo)).toBeNull();
     expect(await finder.find(repo, path.join(root, 'solta'))).toBeNull();

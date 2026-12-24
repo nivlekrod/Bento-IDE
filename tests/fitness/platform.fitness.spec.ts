@@ -1,0 +1,77 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { collectFiles, REPO_ROOT, toRelativeRepoPath } from './fitness-helpers';
+import { productionSources } from './fitness-sources';
+import { expectWithinBaseline } from './ratchet';
+
+/** Onde se escolhe o adaptador do sistema; o resto do código recebe o que precisa pronto. */
+const PLATFORM_HOMES = /^packages\/desktop-shell\/src\/main\/(bootstrap|platform)\//;
+const PLATFORM_CHECK = /process\.platform|os\.platform\(\)|os\.type\(\)/;
+
+describe('FF-76: o sistema só é consultado em um lugar', () => {
+  it('process.platform só em main/bootstrap e main/platform', () => {
+    const violations = productionSources()
+      .filter((file) => !PLATFORM_HOMES.test(file.rel) && PLATFORM_CHECK.test(file.content))
+      .map((file) => file.rel);
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('FF-77: o repositório abre e roda no Windows e no Linux', () => {
+  const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf-8' }).split('\0').filter(Boolean);
+
+  it('nenhum par de arquivos que só difere em maiúscula, com ou sem extensão de código', () => {
+    const byKey = new Map<string, string[]>();
+    for (const file of tracked.filter((name) => !name.endsWith('.spec.ts') && !name.endsWith('.spec.tsx'))) {
+      const key = file.replace(/\.(ts|tsx|js|mjs)$/, '').toLowerCase();
+      byKey.set(key, [...(byKey.get(key) ?? []), file]);
+    }
+    const collisions = [...byKey.values()].filter((files) => new Set(files.map((file) => file.replace(/\.(ts|tsx|js|mjs)$/, ''))).size > 1);
+    expect(collisions).toEqual([]);
+  });
+
+  it('scripts do package.json sem sintaxe que só existe no sh', () => {
+    const violations = tracked
+      .filter((file) => /(^|\/)package\.json$/.test(file) && !file.includes('/fixtures/'))
+      .flatMap((file) => {
+        const { scripts = {} } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8')) as { scripts?: Record<string, string> };
+        return Object.entries(scripts)
+          .filter(([, command]) => /\$[A-Z{(]|'|\b(rm|cp|mv|mkdir|export) |^[A-Z_]+=/.test(command))
+          .map(([name, command]) => `${file} ${name}: ${command}`);
+      });
+    expect(violations).toEqual([]);
+  });
+
+  it('texto em LF em qualquer máquina (.gitattributes)', () => {
+    expect(fs.readFileSync(path.join(REPO_ROOT, '.gitattributes'), 'utf-8')).toMatch(/^\* text=auto eol=lf$/m);
+  });
+});
+
+describe('FF-78: teste que não roda no Windows diz o porquê', () => {
+  const specs = collectFiles(path.join(REPO_ROOT, 'packages'), ['.spec.ts', '.spec.tsx'], false).map((abs) => ({
+    rel: toRelativeRepoPath(abs),
+    content: fs.readFileSync(abs, 'utf-8')
+  }));
+
+  it('spec não pergunta o sistema: usa linuxOnly, windowsOnly ou windowsPending, com motivo escrito', () => {
+    const raw = specs.filter((file) => PLATFORM_CHECK.test(file.content)).map((file) => file.rel);
+    const withoutReason = specs.flatMap((file) =>
+      [...file.content.matchAll(/^\s*(linuxOnly|windowsOnly|windowsPending)\((.*)$/gm)]
+        .filter(([, helper, rest = '']) => !(helper === 'windowsPending' ? /^'M[2-5]', '[^']{8,}'\)/ : /^'[^']{4,}'\)/).test(rest))
+        .map(([line]) => `${file.rel} ${line.trim()}`)
+    );
+    expect({ raw, withoutReason }).toEqual({ raw: [], withoutReason: [] });
+  });
+
+  it('o que falta no Windows só diminui, marco a marco (docs/planos/PLANO-port-windows.md)', () => {
+    const pending = specs.flatMap((file) =>
+      [...file.content.matchAll(/windowsPending\('(M\d)', '([^']+)'\)\.(?:it|describe)\(\s*['"`](.+?)['"`],/g)].map(
+        ([, milestone, what, title]) => `${milestone} ${what}: ${file.rel.split('/').pop()} › ${title}`
+      )
+    );
+    expect(pending).toHaveLength(specs.reduce((total, file) => total + (file.content.match(/windowsPending\('/g) ?? []).length, 0));
+    expectWithinBaseline('windows-pending', pending);
+  });
+});

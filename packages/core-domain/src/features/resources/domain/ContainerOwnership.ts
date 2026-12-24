@@ -1,4 +1,4 @@
-import { isInsideDirectory, relativeLabel } from './directoryPaths';
+import { isInsideDirectory, relativeLabel } from '../../../shared';
 import { type ContainerInfo, type EnvironmentInfo } from './ResourcePorts';
 
 /** O que a tela precisa saber das pastas para dizer de quem é cada container. */

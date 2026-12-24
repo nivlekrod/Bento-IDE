@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { type ProjectResourcesDto } from '@bento/core-domain';
 import { afterAll, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { JsonFileResourcesReadingRepository } from './JsonFileResourcesReadingRepository';
 
 const reading: ProjectResourcesDto = {
@@ -23,8 +24,8 @@ describe('JsonFileResourcesReadingRepository', () => {
     const base = path.join(dir, 'readings');
     await new JsonFileResourcesReadingRepository(base).save('proj/1', reading);
     const file = path.join(base, 'proj_1.json');
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
-    expect(fs.statSync(base).mode & 0o777).toBe(0o700);
+    expectMode(file, 0o600);
+    expectMode(base, 0o700);
     expect(await new JsonFileResourcesReadingRepository(base).load('proj/1')).toEqual(reading);
   });
 

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { BuildTurnDiffSummaryUseCase } from '@bento/core-domain';
 import { FileTouchLogAdapter } from './FileTouchLogAdapter';
 import { GitWorktreeDiffAdapter } from './GitWorktreeDiffAdapter';
@@ -17,7 +18,7 @@ const BIG_FILE_LINES = 2257;
 async function fixtureRepo(): Promise<string> {
   const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-review-fixture-'));
   cleanup.push(repo);
-  const git = (...args: string[]) => run('/usr/bin/git', ['-C', repo, ...args]);
+  const git = (...args: string[]) => run(GIT_BINARY, ['-C', repo, ...args]);
   const lines = Array.from({ length: BIG_FILE_LINES }, (_, index) => `linha ${index + 1}`);
   const files: Record<string, string> = {
     'monthly_reports_controller.ts': `${lines.join('\n')}\n`,
@@ -59,7 +60,7 @@ describe('revisão: lista completa e diff real (git temporário)', () => {
   it('todo arquivo de texto tocado aparece (binário não) e a soma bate com o cabeçalho', async () => {
     const repo = await fixtureRepo();
     await simulateWrites(repo);
-    const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(), new JsDiffLineCalculatorAdapter());
+    const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(testGit), new JsDiffLineCalculatorAdapter());
     const summary = await useCase.execute('s', repo);
     const byPath = new Map(summary.files.map((file) => [file.relativePath, file]));
 
@@ -82,7 +83,7 @@ describe('revisão: lista completa e diff real (git temporário)', () => {
   it('arquivo grande reescrito por Write: só a linha que mudou, no fim do arquivo', async () => {
     const repo = await fixtureRepo();
     await simulateWrites(repo);
-    const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(), new JsDiffLineCalculatorAdapter());
+    const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(testGit), new JsDiffLineCalculatorAdapter());
     const detail = await useCase.getFileDetail(repo, 'monthly_reports_controller.ts');
     expect(detail?.stat).toMatchObject({ additions: 1, deletions: 1 });
     const changed = detail?.lines.filter((line) => line.kind !== 'context') ?? [];
@@ -95,7 +96,7 @@ describe('revisão: lista completa e diff real (git temporário)', () => {
 
   it('✓ não se perde: aceito e mudado de novo mostra só a mudança nova', async () => {
     const repo = await fixtureRepo();
-    const adapter = new GitWorktreeDiffAdapter();
+    const adapter = new GitWorktreeDiffAdapter(testGit);
     const useCase = new BuildTurnDiffSummaryUseCase(adapter, new JsDiffLineCalculatorAdapter());
     await fs.writeFile(path.join(repo, 'aceito.ts'), 'v2\n');
     await adapter.acceptFile(repo, 'aceito.ts');
@@ -113,7 +114,7 @@ describe('revisão: lista completa e diff real (git temporário)', () => {
     const logDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-review-log-'));
     cleanup.push(logDir);
     const touchLog = new FileTouchLogAdapter(logDir);
-    const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(), new JsDiffLineCalculatorAdapter(), touchLog);
+    const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(testGit), new JsDiffLineCalculatorAdapter(), touchLog);
     await fs.writeFile(path.join(repo, 'igual.ts'), 'y2\n');
     await fs.writeFile(path.join(repo, 'crlf.ts'), 'c\n');
     await fs.writeFile(path.join(repo, 'aceito.ts'), 'fora\n');
@@ -127,7 +128,7 @@ describe('revisão: lista completa e diff real (git temporário)', () => {
       ['aceito.ts', 0]
     ]);
 
-    await run('/usr/bin/git', ['-C', repo, 'checkout', '--', '.']);
+    await run(GIT_BINARY, ['-C', repo, 'checkout', '--', '.']);
     expect((await useCase.execute('s', repo)).files).toEqual([]);
     expect((await touchLog.read(repo)).size).toBe(0);
   });

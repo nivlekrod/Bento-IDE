@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { linuxOnly } from '@bento/test-support';
 import { launcherSource, resolveBrowserMcpLaunch } from './browserMcpLaunch';
 
 const NODE = { command: '/m/bento-ide', env: { ELECTRON_RUN_AS_NODE: '1' } };
 const CLI = '/tmp/.mount_Bento-abc/resources/app.asar.unpacked/node_modules/@playwright/mcp/cli.js';
 
 describe('comando do MCP do navegador', () => {
-  it('no AppImage chama o arquivo fixo do AppImage com o lançador estável, não a montagem em /tmp', () => {
+  linuxOnly('montagem do AppImage em /tmp').it('no AppImage chama o arquivo fixo do AppImage com o lançador estável, não a montagem em /tmp', () => {
     const launch = resolveBrowserMcpLaunch({
       env: { APPIMAGE: '/home/u/Applications/Bento-IDE.AppImage', APPDIR: '/tmp/.mount_Bento-abc' },
       cliPath: CLI,

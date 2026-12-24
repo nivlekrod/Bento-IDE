@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { DuDiskUsageAdapter, parseDuKilobytes } from './DuDiskUsageAdapter';
 
 describe('parseDuKilobytes', () => {
@@ -11,13 +12,16 @@ describe('parseDuKilobytes', () => {
   });
 });
 
-describe('DuDiskUsageAdapter com du real', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-du-'));
-  fs.mkdirSync(path.join(root, 'src'));
-  fs.mkdirSync(path.join(root, 'worktrees/a'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'src/f'), Buffer.alloc(300_000, 1));
-  fs.writeFileSync(path.join(root, 'worktrees/a/g'), Buffer.alloc(600_000, 1));
-  fs.symlinkSync('/usr', path.join(root, 'node_modules'));
+windowsPending('M5', 'medir pasta sem du').describe('DuDiskUsageAdapter com du real', () => {
+  let root: string;
+  beforeAll(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-du-'));
+    fs.mkdirSync(path.join(root, 'src'));
+    fs.mkdirSync(path.join(root, 'worktrees/a'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src/f'), Buffer.alloc(300_000, 1));
+    fs.writeFileSync(path.join(root, 'worktrees/a/g'), Buffer.alloc(600_000, 1));
+    fs.symlinkSync('/usr', path.join(root, 'node_modules'));
+  });
   afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('mede depois do primeiro pedido, sem seguir links e sem a pasta excluída, e guarda em cache', async () => {

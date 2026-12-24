@@ -1,3 +1,4 @@
+import { isInsideDirectory, pathKey } from '../../../shared';
 import { type EnvironmentGateway } from '../domain/EnvironmentGateway';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 
@@ -14,10 +15,10 @@ export class ReapOrphanEnvironmentsUseCase {
   /** Devolve as pastas de ambiente apagadas. */
   public async execute(): Promise<ReadonlyArray<string>> {
     const tabs = await this.repository.findAll();
-    const used = new Set(tabs.map((tab) => tab.workspaceDirectory));
+    const used = new Set(tabs.map((tab) => pathKey(tab.workspaceDirectory)));
     // Ambiente criado pelo `create_worktree` fica nos checkouts de uma aba da pasta do projeto.
     const checkouts = tabs.flatMap((tab) => tab.checkouts.map((checkout) => checkout.directory));
-    const inUse = (dir: string) => used.has(dir) || checkouts.some((directory) => directory.startsWith(`${dir}/`));
+    const inUse = (dir: string) => used.has(pathKey(dir)) || checkouts.some((directory) => isInsideDirectory(directory, dir));
     const roots = new Set(tabs.filter((tab) => tab.isRootTab).map((tab) => tab.workspaceDirectory));
     const discarded: string[] = [];
     for (const root of roots) {

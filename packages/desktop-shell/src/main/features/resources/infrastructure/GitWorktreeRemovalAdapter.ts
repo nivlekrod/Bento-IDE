@@ -1,10 +1,8 @@
-import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { type WorktreeRemovalGateway } from '@bento/core-domain';
+import { sameDirectory, type WorktreeRemovalGateway } from '@bento/core-domain';
 import { listEnvironmentCheckouts, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
+import { type GitRunner } from '../../../shared/gitRunner';
 
-const execFileAsync = promisify(execFile);
 
 /**
  * Apaga worktree pela tela Recursos só com `git worktree remove` (nunca `rm` na pasta): o git recusa
@@ -12,7 +10,7 @@ const execFileAsync = promisify(execFile);
  * Pasta de ambiente com vários repositórios: cada worktree sai e a pasta some se só sobrar a marca.
  */
 export class GitWorktreeRemovalAdapter implements WorktreeRemovalGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(private readonly runGit: GitRunner) {}
 
   public async remove(directory: string, options: { readonly force: boolean }): Promise<void> {
     const checkouts = await listEnvironmentCheckouts(directory);
@@ -31,7 +29,7 @@ export class GitWorktreeRemovalAdapter implements WorktreeRemovalGateway {
       throw new Error(`Não é uma worktree do git: ${repo}`);
     }
     const mainRepo = path.dirname(commonDir.trim());
-    if (path.resolve(mainRepo) === path.resolve(repo)) {
+    if (sameDirectory(path.resolve(mainRepo), path.resolve(repo))) {
       throw new Error('Esse é o repositório principal, não uma worktree.');
     }
     await this.git(mainRepo, ['worktree', 'remove', ...(force ? ['--force'] : []), path.resolve(repo)]);
@@ -39,8 +37,7 @@ export class GitWorktreeRemovalAdapter implements WorktreeRemovalGateway {
 
   private async git(cwd: string, args: ReadonlyArray<string>): Promise<string> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', cwd, ...args], { timeout: 30_000 });
-      return stdout;
+      return await this.runGit(cwd, args, { timeout: 30_000 });
     } catch (error: unknown) {
       const stderr = (error as { stderr?: unknown }).stderr;
       throw new Error(typeof stderr === 'string' && stderr.trim() ? `git: ${stderr.trim().split('\n')[0] ?? ''}` : 'O git falhou.');

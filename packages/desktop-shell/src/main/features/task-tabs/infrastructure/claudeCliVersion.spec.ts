@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { cliCapabilities, isOlderVersion, parseClaudeVersion, readClaudeVersion } from './claudeCliVersion';
 
 describe('versão mínima do Claude Code', () => {
@@ -19,7 +20,7 @@ describe('versão mínima do Claude Code', () => {
     expect(cliCapabilities(null)).toEqual({ paramRules: false, outdated: null });
   });
 
-  it('roda o binário de verdade; binário que falha dá null', async () => {
+  windowsPending('M3', 'claude falso é um script sh').it('roda o binário de verdade; binário que falha dá null', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-claude-version-'));
     const fake = path.join(dir, 'claude');
     fs.writeFileSync(fake, '#!/bin/sh\necho "2.1.360 (Claude Code)"\n', { mode: 0o755 });

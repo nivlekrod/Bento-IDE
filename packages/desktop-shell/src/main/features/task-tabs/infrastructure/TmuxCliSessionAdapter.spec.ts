@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
+import { linuxOnly } from '@bento/test-support';
 import { TmuxCliSessionAdapter } from './TmuxCliSessionAdapter';
 
 const cleanupItems: Array<{ adapter: TmuxCliSessionAdapter; sessionName: string; dir: string }> =
@@ -16,7 +17,7 @@ afterEach(async () => {
   }
 });
 
-describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
+linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
   it('cria sessão detached idempotente em socket isolado e encerra de forma limpa', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
     const socketPath = path.join(dir, 'bento.sock');

@@ -1,27 +1,33 @@
 import os from 'node:os';
 import path from 'node:path';
+import { type DataDirectories, dataDirectoriesFor } from '../platform/dataDirectories';
 import { isPackagedApp } from '../shared/nodeRuntime';
 
-function resolveBentoConfigDir(): string {
-  const xdgConfigHome = process.env['XDG_CONFIG_HOME']?.trim();
-  const base =
-    xdgConfigHome && xdgConfigHome.length > 0
-      ? xdgConfigHome
-      : path.join(os.homedir(), '.config');
-  return path.join(base, 'bento');
+function directories(): DataDirectories {
+  return dataDirectoriesFor(process.platform, process.env, os.homedir());
+}
+
+function override(envKey: string): string | null {
+  return process.env[envKey]?.trim() || null;
 }
 
 export function resolveEnvOrConfigFile(envKey: string, fileName: string): string {
-  const overridePath = process.env[envKey]?.trim();
-  if (overridePath && overridePath.length > 0) {
-    return overridePath;
-  }
-  return path.join(resolveBentoConfigDir(), fileName);
+  return override(envKey) ?? path.join(directories().config, fileName);
+}
+
+/** Perfis temporários do navegador de cada aba. */
+export function resolveBrowserProfileRoot(): string {
+  return override('BENTO_BROWSER_DIR') ?? path.join(directories().profiles, 'browser');
+}
+
+/** Worktrees que o Bento cria fora da pasta do projeto. */
+export function resolveWorktreesRoot(): string {
+  return override('BENTO_WORKTREES_DIR') ?? directories().worktrees;
 }
 
 export function resolveTheiaAppDir(): string {
-  const overrideDir = process.env['BENTO_THEIA_APP_DIR']?.trim();
-  if (overrideDir && overrideDir.length > 0) {
+  const overrideDir = override('BENTO_THEIA_APP_DIR');
+  if (overrideDir) {
     return overrideDir;
   }
   if (isPackagedApp()) {
@@ -33,8 +39,8 @@ export function resolveTheiaAppDir(): string {
 
 /** Catálogo de skills do Bento (R74): arquivo de verdade, fora do app.asar, copiado para o projeto ao instalar. */
 export function resolveSkillsCatalogDir(): string {
-  const overrideDir = process.env['BENTO_SKILLS_CATALOG_DIR']?.trim();
-  if (overrideDir && overrideDir.length > 0) {
+  const overrideDir = override('BENTO_SKILLS_CATALOG_DIR');
+  if (overrideDir) {
     return overrideDir;
   }
   if (isPackagedApp()) {
@@ -61,6 +67,6 @@ export function resolveBentoPaths(): BentoPaths {
     tabsPath: resolveEnvOrConfigFile('BENTO_TABS_PATH', 'tabs.json'),
     claudeAccountsPath: resolveEnvOrConfigFile('BENTO_CLAUDE_ACCOUNTS_PATH', 'claude-accounts.json'),
     vaultPath: resolveEnvOrConfigFile('BENTO_VAULT_PATH', 'vault.json'),
-    claudeProfilesRoot: resolveEnvOrConfigFile('BENTO_CLAUDE_ACCOUNTS_DIR', 'claude-accounts')
+    claudeProfilesRoot: override('BENTO_CLAUDE_ACCOUNTS_DIR') ?? path.join(directories().profiles, 'claude-accounts')
   };
 }

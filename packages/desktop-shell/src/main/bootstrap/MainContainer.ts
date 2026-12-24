@@ -28,7 +28,7 @@ import {
   JsonFileWorkspaceRepository,
   type WorkspaceIpcController
 } from '../features/workspaces';
-import { resolveBentoPaths, resolveEnvOrConfigFile } from './bentoPaths';
+import { resolveBentoPaths, resolveBrowserProfileRoot, resolveEnvOrConfigFile, resolveWorktreesRoot } from './bentoPaths';
 import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
@@ -39,6 +39,7 @@ import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from 
 import { LateTabsGateway } from './buildTabHandoff';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
+import { systemGit } from './systemGit';
 import { createTerminalGateway } from './terminalGateway';
 import { startMemorySnapshots } from './memorySnapshots';
 import { startTheiaEarly, theiaBackendOf } from './buildTheiaWarmup';
@@ -91,7 +92,7 @@ export class MainContainer {
       workspaceRepo,
       viewPool: this.viewPool,
       mcpDirectory: resolveEnvOrConfigFile('BENTO_MCP_DIR', 'mcp'),
-      browserProfileRoot: resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser'),
+      browserProfileRoot: resolveBrowserProfileRoot(),
       toolsSettingsPath: resolveEnvOrConfigFile('BENTO_TOOLS_SETTINGS_PATH', 'tools-settings.json'),
       claudeMemoryDir: resolveEnvOrConfigFile('BENTO_CLAUDE_MEMORY_DIR', 'claude-memory'),
       logger: this.logger,
@@ -107,7 +108,7 @@ export class MainContainer {
 
     const taskTabs = buildTaskTabs({
       taskTabRepo,
-      worktreeGateway: new GitCliWorktreeAdapter(),
+      worktreeGateway: new GitCliWorktreeAdapter(resolveWorktreesRoot(), systemGit),
       terminalGateway: this.terminalGateway,
       lruPolicy: memoryAwareLruPolicy(),
       idGenerator,

@@ -1,3 +1,5 @@
+import { isAbsolutePath } from '@bento/core-domain';
+
 /** Começo de um comando digitado no terminal comum da aba (hook do fish ou do bash, R71). */
 export interface ShellCommandStart {
   readonly kind: 'start';
@@ -29,7 +31,7 @@ function optionalNumber(text: string): number | null {
 function toStart(id: string, startedAt: string, cwd: string, rawCommand: string): ShellCommandStart | null {
   const command = rawCommand.trim();
   const validCommand = command.length > 0 && command.length <= MAX_COMMAND;
-  const validCwd = cwd.startsWith('/') && cwd.length <= MAX_CWD;
+  const validCwd = isAbsolutePath(cwd) && cwd.length <= MAX_CWD;
   return validCommand && validCwd ? { kind: 'start', id, startedAt: optionalNumber(startedAt), cwd, command } : null;
 }
 

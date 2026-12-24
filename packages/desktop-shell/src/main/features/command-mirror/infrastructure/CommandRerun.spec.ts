@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { type EnsureTerminalSessionRequest } from '@bento/core-domain';
 import { CommandRerun, rerunScript } from './CommandRerun';
 
@@ -50,7 +51,7 @@ describe('CommandRerun ("Rodar de novo")', () => {
     expect(sessions).toHaveLength(1);
   });
 
-  it('o roteiro roda o comando como está (aspas e $ intactos) e mostra o código de saída', () => {
+  windowsPending('M4', 'roteiro do comando em PowerShell').it('o roteiro roda o comando como está (aspas e $ intactos) e mostra o código de saída', () => {
     const command = `printf '%s\\n' "it's $HOME" && exit 3`;
     const out = execFileSync('/bin/sh', ['-c', rerunScript("/pasta d'ela", command)], { encoding: 'utf8', env: { ...process.env, HOME: '/casa' } });
     expect(out).toContain("/pasta d'ela");

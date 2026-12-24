@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { type BranchInfo, type GitBranchGateway } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
 
-const execFileAsync = promisify(execFile);
+
 const LOCAL_PREFIX = 'refs/heads/';
 const REMOTE_PREFIX = 'refs/remotes/';
 
@@ -31,17 +30,12 @@ function remoteBranchName(ref: string): string | null {
 }
 
 export class GitCliBranchAdapter implements GitBranchGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(private readonly git: GitRunner) {}
 
   public async listBranches(projectPath: string): Promise<ReadonlyArray<BranchInfo>> {
     let stdout: string;
     try {
-      const result = await execFileAsync(
-        this.gitBinary,
-        ['-C', projectPath, 'for-each-ref', '--format=%(refname)|%(HEAD)', 'refs/heads', 'refs/remotes'],
-        { encoding: 'utf-8' }
-      );
-      stdout = result.stdout;
+      stdout = await this.git(projectPath, ['for-each-ref', '--format=%(refname)|%(HEAD)', 'refs/heads', 'refs/remotes']);
     } catch {
       return [];
     }

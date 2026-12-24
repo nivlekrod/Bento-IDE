@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDockerResources, classifyContainer, type LinkContext, projectContainer } from './ContainerLinking';
-import { relativeLabel } from './directoryPaths';
+import { relativeLabel } from '../../../shared';
 import { type ContainerInfo } from './ResourcePorts';
 
 const ROOT = '/p/falcon';

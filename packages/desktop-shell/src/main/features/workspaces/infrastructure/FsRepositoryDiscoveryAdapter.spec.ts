@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { FsRepositoryDiscoveryAdapter } from './FsRepositoryDiscoveryAdapter';
 
 const run = promisify(execFile);
@@ -14,7 +15,7 @@ afterEach(async () => {
 });
 
 async function git(cwd: string, ...args: string[]): Promise<void> {
-  await run('/usr/bin/git', ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
+  await run(GIT_BINARY, ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
 }
 
 async function makeRepo(dir: string, branch: string): Promise<void> {
@@ -42,7 +43,7 @@ describe('FsRepositoryDiscoveryAdapter', () => {
     await fs.mkdir(path.join(root, 'docs'));
     await git(path.join(root, 'frontend'), 'worktree', 'add', '-b', 'tarefa', path.join(root, 'wt-tarefa-fe'));
 
-    const result = await new FsRepositoryDiscoveryAdapter().discover(root);
+    const result = await new FsRepositoryDiscoveryAdapter(testGit).discover(root);
 
     expect(result.insideRepository).toBe(false);
     expect(result.truncated).toBe(false);
@@ -58,7 +59,7 @@ describe('FsRepositoryDiscoveryAdapter', () => {
     await makeRepo(root, 'main');
     await makeRepo(path.join(root, 'filho'), 'main');
 
-    const result = await new FsRepositoryDiscoveryAdapter().discover(root);
+    const result = await new FsRepositoryDiscoveryAdapter(testGit).discover(root);
 
     expect(result.insideRepository).toBe(true);
     expect(result.repositories).toEqual([
@@ -72,7 +73,7 @@ describe('FsRepositoryDiscoveryAdapter', () => {
     await makeRepo(path.join(outside, 'api'), 'main');
     await git(path.join(outside, 'api'), 'worktree', 'add', '-b', 'x', path.join(root, 'api-x'));
 
-    const result = await new FsRepositoryDiscoveryAdapter().discover(root);
+    const result = await new FsRepositoryDiscoveryAdapter(testGit).discover(root);
 
     expect(result.repositories).toEqual([{ relativePath: 'api-x', name: 'api-x', currentBranch: 'x' }]);
   });
@@ -81,8 +82,8 @@ describe('FsRepositoryDiscoveryAdapter', () => {
     const outside = await tempRoot();
     const root = await tempRoot();
     await makeRepo(path.join(outside, 'api'), 'main');
-    await fs.symlink(path.join(outside, 'api'), path.join(root, 'link-api'));
-    const adapter = new FsRepositoryDiscoveryAdapter();
+    await fs.symlink(path.join(outside, 'api'), path.join(root, 'link-api'), 'junction');
+    const adapter = new FsRepositoryDiscoveryAdapter(testGit);
 
     expect((await adapter.discover(root)).repositories).toEqual([]);
     expect(await adapter.discover(path.join(root, 'nao-existe'))).toEqual({

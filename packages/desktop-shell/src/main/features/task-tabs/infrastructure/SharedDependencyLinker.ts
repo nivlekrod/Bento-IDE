@@ -77,10 +77,8 @@ async function manifestsMatch(
   return compared === 0 ? 'sem-manifesto' : 'igual';
 }
 
-export function symlinkTypeForPlatform(platform: NodeJS.Platform): 'dir' | 'junction' {
-  // Junction não exige privilégio de administrador no Windows.
-  return platform === 'win32' ? 'junction' : 'dir';
-}
+/** Junction não exige administrador no Windows; fora dele o Node ignora o tipo e cria um symlink. */
+export const DIRECTORY_LINK = 'junction';
 
 async function linkOne(
   rule: SharingRule,
@@ -100,7 +98,7 @@ async function linkOne(
   if (match !== 'igual') {
     return match === 'diferente' ? 'manifesto de dependências diferente' : 'sem manifesto';
   }
-  await fs.symlink(await fs.realpath(sourcePath), destPath, symlinkTypeForPlatform(process.platform));
+  await fs.symlink(await fs.realpath(sourcePath), destPath, DIRECTORY_LINK);
   return null;
 }
 

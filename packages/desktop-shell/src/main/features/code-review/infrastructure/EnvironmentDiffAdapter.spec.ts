@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
 import { EnvironmentDiffAdapter } from './EnvironmentDiffAdapter';
 import { GitWorktreeDiffAdapter } from './GitWorktreeDiffAdapter';
@@ -16,7 +17,7 @@ afterEach(async () => {
 });
 
 async function git(cwd: string, ...args: string[]): Promise<void> {
-  await run('/usr/bin/git', ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
+  await run(GIT_BINARY, ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
 }
 
 /** Pasta mãe com backend e projetos/frontend, e um ambiente com uma worktree de cada. */
@@ -35,14 +36,14 @@ async function buildEnvironment(): Promise<{ parent: string; environment: string
     await git(dir, 'commit', '-m', 'init');
     await git(dir, 'worktree', 'add', '-b', 'bento/ant-1', path.join(environment, repo));
   }
-  await fs.symlink(path.join(parent, 'backend'), path.join(environment, 'link-qualquer'));
+  await fs.symlink(path.join(parent, 'backend'), path.join(environment, 'link-qualquer'), 'junction');
   return { parent, environment };
 }
 
 describe('EnvironmentDiffAdapter', () => {
   it('junta as mudanças das worktrees com o caminho do repositório e rejeita no repositório certo', async () => {
     const { environment } = await buildEnvironment();
-    const adapter = new EnvironmentDiffAdapter(new GitWorktreeDiffAdapter());
+    const adapter = new EnvironmentDiffAdapter(new GitWorktreeDiffAdapter(testGit));
     await fs.writeFile(path.join(environment, 'backend', 'a.ts'), 'const a = 2;\n');
     await fs.writeFile(path.join(environment, 'projetos', 'frontend', 'novo.ts'), 'x\n');
 
@@ -58,7 +59,7 @@ describe('EnvironmentDiffAdapter', () => {
 
   it('fora de ambiente repassa para o adaptador de sempre', async () => {
     const { parent } = await buildEnvironment();
-    const adapter = new EnvironmentDiffAdapter(new GitWorktreeDiffAdapter());
+    const adapter = new EnvironmentDiffAdapter(new GitWorktreeDiffAdapter(testGit));
     const backend = path.join(parent, 'backend');
     await fs.writeFile(path.join(backend, 'a.ts'), 'const a = 3;\n');
     expect((await adapter.listChangedFiles(backend)).map((item) => item.relativePath)).toEqual(['a.ts']);

@@ -20,6 +20,7 @@ import {
 import { buildTabHandoff, type LateTabsGateway } from './buildTabHandoff';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
+import { systemGit } from './systemGit';
 import {
   ClaudePanelWidthIpcController,
   GitCliBranchRenameAdapter,
@@ -67,10 +68,10 @@ export interface TaskTabsWiring {
 export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   const { taskTabRepo, worktreeGateway, terminalGateway, lruPolicy } = deps;
   reapOrphanSessions(deps);
-  const environment = new GitCliEnvironmentAdapter(worktreeGateway);
+  const environment = new GitCliEnvironmentAdapter(worktreeGateway, systemGit);
   reapOrphanEnvironments(deps, environment);
-  const worktreeSetup = new GitTabWorktreeAdapter(worktreeGateway, environment);
-  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder(), worktreeSetup };
+  const worktreeSetup = new GitTabWorktreeAdapter(worktreeGateway, environment, systemGit);
+  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder(systemGit), worktreeSetup };
   const openTaskTab = new OpenTaskTabUseCase(taskTabRepo, gateways, lruPolicy, deps.idGenerator);
   deps.tabsHandoff.bind(
     buildTabHandoff({ ...deps, environment, openTaskTab, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
@@ -93,7 +94,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     switchActiveTab: new SwitchActiveTabUseCase(taskTabRepo, terminalGateway, lruPolicy),
     closeTaskTab,
     renameTaskTab: new RenameTaskTabUseCase(taskTabRepo),
-    renameTask: new RenameTaskUseCase(taskTabRepo, new GitCliBranchRenameAdapter()),
+    renameTask: new RenameTaskUseCase(taskTabRepo, new GitCliBranchRenameAdapter(systemGit)),
     unlinkSharedPaths: new UnlinkSharedPathsUseCase(taskTabRepo, worktreeGateway),
     theiaBackend: deps.theiaBackend,
     viewPool: deps.viewPool,

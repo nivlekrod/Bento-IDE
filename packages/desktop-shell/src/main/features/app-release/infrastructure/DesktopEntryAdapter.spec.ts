@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
+import { linuxOnly } from '@bento/test-support';
 import { DesktopEntryAdapter } from './DesktopEntryAdapter';
 
 const dirs: string[] = [];
@@ -26,7 +27,7 @@ afterEach(async () => {
   }
 });
 
-describe('DesktopEntryAdapter', () => {
+linuxOnly('atalho .desktop do AppImage').describe('DesktopEntryAdapter', () => {
   it('cria o .desktop apontando para o AppImage e copia o ícone', async () => {
     const { appDir, homeDir, entry } = setup();
     const adapter = new DesktopEntryAdapter({ appImage: '/home/x/Applications/Bento IDE.AppImage', appDir, homeDir });

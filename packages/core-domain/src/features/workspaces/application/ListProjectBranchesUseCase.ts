@@ -1,4 +1,4 @@
-import { err, ok, type Result } from '../../../shared';
+import { err, joinPath, ok, type Result } from '../../../shared';
 import { type BranchInfo, type GitBranchGateway } from '../domain/GitBranchGateway';
 import { normalizeSharedPaths } from '../domain/Project';
 import { type ProjectNotFoundError, type WorkspaceNotFoundError } from '../domain/WorkspaceErrors';
@@ -42,9 +42,7 @@ export class ListProjectBranchesUseCase {
       return ok({ branches: [], selected: [], missing: [] });
     }
     const saved = child ? project.settingsOf(child).mainBranches : project.mainBranches;
-    const branches = await this.gitBranches.listBranches(
-      child ? `${project.path.value}/${child}` : project.path.value
-    );
+    const branches = await this.gitBranches.listBranches(child ? joinPath(project.path.value, child) : project.path.value);
     const existing = new Set(branches.map((branch) => branch.name));
     return ok({
       branches,

@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
 import { GitWorktreeRemovalAdapter } from './GitWorktreeRemovalAdapter';
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-wt-remove-'));
 const repo = path.join(base, 'repo');
-const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+const git = (cwd: string, ...args: string[]) => execFileSync(GIT_BINARY, ['-C', cwd, ...args], { encoding: 'utf8' });
 
 fs.mkdirSync(repo);
 git(repo, 'init', '-q', '-b', 'main');
@@ -22,7 +23,7 @@ const branches = () => git(repo, 'branch', '--format=%(refname:short)').trim().s
 
 describe('GitWorktreeRemovalAdapter (git de verdade)', () => {
   afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
-  const adapter = new GitWorktreeRemovalAdapter('git');
+  const adapter = new GitWorktreeRemovalAdapter(testGit);
 
   it('apaga worktree limpa e mantém a branch', async () => {
     const wt = path.join(base, 'limpa');

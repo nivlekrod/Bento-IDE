@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type OpenTaskTabInput } from '@bento/core-domain';
+import { isAbsolutePath, type OpenTaskTabInput } from '@bento/core-domain';
 
 export const listSchema = z.object({ projectId: z.string().min(1) });
 export const openSchema = z.object({
@@ -14,7 +14,7 @@ export const openSchema = z.object({
     .array(z.object({ repositoryPath: z.string().min(1).max(1024), baseBranch: z.string().min(1).optional() }))
     .max(50)
     .optional(),
-  existingWorktreeDirectory: z.string().min(2).max(4096).startsWith('/').optional()
+  existingWorktreeDirectory: z.string().min(2).max(4096).refine(isAbsolutePath).optional()
 });
 
 /** Pedido validado → entrada do use case, sem campos `undefined` (exactOptionalPropertyTypes). */

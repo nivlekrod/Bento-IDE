@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { afterAll, describe, expect, it } from 'vitest';
+import { windowsPending } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
 import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
 import { judgeVideo } from '../../ide-mcp/application/tools/videoChecks';
@@ -36,7 +37,7 @@ describe('FfmpegVideoProbeAdapter', () => {
     await expect(new FfmpegVideoProbeAdapter(async () => null).inspect('a.webm')).rejects.toThrow('playwright install ffmpeg');
   });
 
-  it.skipIf(!fs.existsSync('/bin/sh'))('arquivo que não é vídeo: erro claro', async () => {
+  windowsPending('M5', 'ffmpeg falso é um script sh').it('arquivo que não é vídeo: erro claro', async () => {
     const fake = path.join(dir, 'ffmpeg-falso');
     fs.writeFileSync(fake, '#!/bin/sh\necho "Invalid data found" >&2\nexit 1\n', { mode: 0o755 });
     fs.writeFileSync(path.join(dir, 'x.webm'), 'x');

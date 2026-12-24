@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { ClaudeConversations } from './ClaudeConversations';
 
 const A = '5f0c3c1e-0000-4000-8000-000000000001';
@@ -21,7 +22,7 @@ describe('ClaudeConversations', () => {
     const store = new ClaudeConversations(file);
     await store.set('tab-1', A);
     await store.set('tab-2', B);
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
     const reopened = new ClaudeConversations(file);
     expect(await reopened.get('tab-1')).toBe(A);
     expect(await reopened.get('tab-2')).toBe(B);

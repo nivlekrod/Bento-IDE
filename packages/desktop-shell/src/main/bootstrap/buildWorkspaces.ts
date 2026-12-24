@@ -22,6 +22,7 @@ import {
   WorkspaceIpcController
 } from '../features/workspaces';
 import { type ProjectTabsReleaser } from './buildTaskTabs';
+import { systemGit } from './systemGit';
 
 /** Workspaces e projetos: casos de uso ligados ao repositório e ao seletor de pastas. */
 export function buildWorkspaces(
@@ -36,10 +37,10 @@ export function buildWorkspaces(
     removeProject: new RemoveProjectFromWorkspaceUseCase(workspaceRepo),
     deleteWorkspace: new DeleteWorkspaceUseCase(workspaceRepo),
     folderPicker: new ElectronFolderPickerGateway(),
-    listProjectBranches: new ListProjectBranchesUseCase(workspaceRepo, new GitCliBranchAdapter()),
+    listProjectBranches: new ListProjectBranchesUseCase(workspaceRepo, new GitCliBranchAdapter(systemGit)),
     listProjectRepositories: new ListProjectRepositoriesUseCase(
       workspaceRepo,
-      new FsRepositoryDiscoveryAdapter()
+      new FsRepositoryDiscoveryAdapter(systemGit)
     ),
     setProjectMainBranches: new SetProjectMainBranchesUseCase(workspaceRepo),
     setProjectRepositorySettings: new SetProjectRepositorySettingsUseCase(workspaceRepo),

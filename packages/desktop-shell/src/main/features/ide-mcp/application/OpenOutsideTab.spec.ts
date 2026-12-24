@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { handleRpcMessage } from './McpProtocol';
 import { type IdeBridge } from './ToolTypes';
 import { OutsideFilesAdapter } from '../infrastructure/OutsideFilesAdapter';
@@ -50,7 +51,7 @@ beforeAll(() => {
   fs.writeFileSync(neighbor, 'x = 1\n');
   fs.writeFileSync(path.join(linked, 'CLAUDE.md'), '# raiz');
   fs.writeFileSync(path.join(base, 'segredo.txt'), 'x');
-  fs.symlinkSync(base, path.join(tab, 'atalho'));
+  fs.symlinkSync(base, path.join(tab, 'atalho'), 'junction');
   // Worktree que o Bento cria fora da pasta vinculada (~/.local/share/bento/worktrees/...).
   farWorktree = path.join(base, 'bento-worktrees', 'aba-9', 'app.ts');
   fs.mkdirSync(path.dirname(farWorktree), { recursive: true });
@@ -59,7 +60,7 @@ beforeAll(() => {
   outsideFiles = new OutsideFilesAdapter({
     copiesRoot: path.join(base, 'copias'),
     home: path.join(base, 'home'),
-    listWorktrees: async () => `worktree ${linked}\nHEAD abc\n\nworktree ${path.dirname(farWorktree)}\nHEAD def\n`
+    git: async () => `worktree ${linked}\nHEAD abc\n\nworktree ${path.dirname(farWorktree)}\nHEAD def\n`
   });
 });
 afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -115,7 +116,7 @@ describe('abrir fora da pasta da aba', () => {
     const copy = (calls.at(-1)?.params as { absolutePath: string }).absolutePath;
     expect(copy.startsWith(path.join(base, 'copias', 't'))).toBe(true);
     expect(fs.readFileSync(copy, 'utf-8')).toBe('x');
-    expect(fs.statSync(copy).mode & 0o777).toBe(0o400);
+    expectMode(copy, 0o400);
     await outsideFiles.removeTab('t');
     expect(fs.existsSync(path.join(base, 'copias', 't'))).toBe(false);
   });

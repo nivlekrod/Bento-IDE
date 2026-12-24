@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
 
 const run = promisify(execFile);
@@ -24,7 +25,7 @@ describe('GitCliWorktreeAdapter (Segurança de Remoção)', () => {
     await fs.mkdir(userProjectDir, { recursive: true });
     await fs.writeFile(path.join(userProjectDir, 'keep.txt'), 'safe', 'utf-8');
 
-    const adapter = new GitCliWorktreeAdapter(worktreesRoot);
+    const adapter = new GitCliWorktreeAdapter(worktreesRoot, testGit);
     await adapter.remove(userProjectDir, null);
 
     const preserved = await fs.readFile(path.join(userProjectDir, 'keep.txt'), 'utf-8');
@@ -33,7 +34,7 @@ describe('GitCliWorktreeAdapter (Segurança de Remoção)', () => {
 });
 
 async function git(cwd: string, ...args: string[]): Promise<void> {
-  await run('/usr/bin/git', ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
+  await run(GIT_BINARY, ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
 }
 
 async function commitAll(cwd: string, message: string): Promise<void> {
@@ -65,7 +66,7 @@ async function buildFixture(devChangesLock: boolean): Promise<Fixture> {
   await git(repo, 'checkout', 'main');
   await fs.mkdir(path.join(repo, 'node_modules'));
   await fs.writeFile(path.join(repo, 'node_modules', 'pkg.txt'), 'x');
-  return { repo, root, adapter: new GitCliWorktreeAdapter(path.join(root, 'wts')) };
+  return { repo, root, adapter: new GitCliWorktreeAdapter(path.join(root, 'wts'), testGit) };
 }
 
 const request = (repo: string, baseBranch?: string) => ({
@@ -99,7 +100,7 @@ describe('GitCliWorktreeAdapter (worktree a partir de branch principal)', () => 
     const { repo, root, adapter } = await buildFixture(false);
     await git(repo, 'branch', 'homolog', 'dev');
     const clone = path.join(root, 'clone');
-    await run('/usr/bin/git', ['clone', repo, clone]);
+    await run(GIT_BINARY, ['clone', repo, clone]);
 
     const result = await adapter.provision(request(clone, 'homolog'));
     await expect(fs.stat(path.join(result.workspaceDirectory, 'so-no-dev.txt'))).resolves.toBeTruthy();
@@ -138,7 +139,7 @@ describe('GitCliWorktreeAdapter (pastas compartilhadas da raiz)', () => {
     expect(await fs.readFile(path.join(link, 'a.md'), 'utf-8')).toBe('doc');
     expect((await fs.lstat(path.join(result.workspaceDirectory, 'package-lock.json'))).isSymbolicLink()).toBe(false);
     await expect(fs.stat(path.join(result.workspaceDirectory, '..', 'fora'))).rejects.toThrow();
-    const status = (await run('/usr/bin/git', ['-C', result.workspaceDirectory, 'status', '--porcelain'])).stdout;
+    const status = (await run(GIT_BINARY, ['-C', result.workspaceDirectory, 'status', '--porcelain'])).stdout;
     expect(status.trim()).toBe('');
   });
 
@@ -161,7 +162,7 @@ describe('GitCliWorktreeAdapter (pastas compartilhadas da raiz)', () => {
     expect(await fs.readFile(path.join(wt, '.claude/skills/README.md'), 'utf-8')).toBe('versionado');
     expect((await fs.lstat(path.join(wt, '.claude/skills/README.md'))).isSymbolicLink()).toBe(false);
     expect(await fs.readFile(path.join(wt, '.claude/commands/deploy.md'), 'utf-8')).toBe('cmd');
-    const status = (await run('/usr/bin/git', ['-C', wt, 'status', '--porcelain'])).stdout;
+    const status = (await run(GIT_BINARY, ['-C', wt, 'status', '--porcelain'])).stdout;
     expect(status.trim()).toBe('');
   });
 
@@ -188,18 +189,17 @@ describe('GitCliWorktreeAdapter (pastas compartilhadas da raiz)', () => {
 });
 
 describe('GitCliWorktreeAdapter (falha depois de criar a worktree)', () => {
-  it.skipIf(process.getuid?.() === 0)('desfaz worktree e branch e repassa o erro', async () => {
+  it('desfaz worktree e branch e repassa o erro', async () => {
     const { repo, adapter, root } = await buildFixture(false);
-    const unreadable = path.join(repo, '.env.local');
-    await fs.writeFile(unreadable, 'SEGREDO=1');
-    await fs.chmod(unreadable, 0o000);
+    // Pasta no lugar do `info/exclude`: a escrita dele falha em qualquer sistema, com a worktree já criada.
+    await fs.rm(path.join(repo, '.git', 'info', 'exclude'), { force: true });
+    await fs.mkdir(path.join(repo, '.git', 'info', 'exclude'), { recursive: true });
     const req = request(repo);
 
     await expect(adapter.provision(req)).rejects.toThrow();
 
-    await fs.chmod(unreadable, 0o600);
     await expect(fs.lstat(path.join(root, 'wts', 'p', req.tabSlug))).rejects.toThrow();
-    const branches = await run('/usr/bin/git', ['-C', repo, 'branch', '--list', `bento/${req.tabSlug}`]);
+    const branches = await run(GIT_BINARY, ['-C', repo, 'branch', '--list', `bento/${req.tabSlug}`]);
     expect(branches.stdout.trim()).toBe('');
   });
 });

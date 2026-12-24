@@ -43,7 +43,7 @@ export async function gifFromVideo(input: z.infer<typeof gifSchema>, context: To
   if (!(await fs.stat(video).catch(() => null))?.isFile()) {
     throw new Error('Vídeo não encontrado.');
   }
-  const output = await resolveInsideWorkspace(context.workspaceDirectory, input.output ?? `${video.replace(/\.[^./]+$/, '')}.gif`);
+  const output = await resolveInsideWorkspace(context.workspaceDirectory, input.output ?? `${video.replace(/\.[^./\\]+$/, '')}.gif`);
   if (!output.toLowerCase().endsWith('.gif')) {
     throw new Error('O arquivo de saída precisa terminar em .gif.');
   }

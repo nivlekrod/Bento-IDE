@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isPackagedApp, resolveNodeRuntime, toUnpackedPath } from './nodeRuntime';
 
@@ -27,8 +28,8 @@ describe('nodeRuntime', () => {
   });
 
   it('troca app.asar por app.asar.unpacked e deixa outros caminhos iguais', () => {
-    expect(toUnpackedPath('/r/app.asar/node_modules/@playwright/mcp/cli.js')).toBe(
-      '/r/app.asar.unpacked/node_modules/@playwright/mcp/cli.js'
+    expect(toUnpackedPath(path.normalize('/r/app.asar/node_modules/@playwright/mcp/cli.js'))).toBe(
+      path.normalize('/r/app.asar.unpacked/node_modules/@playwright/mcp/cli.js')
     );
     expect(toUnpackedPath('/repo/node_modules/@playwright/mcp/cli.js')).toBe('/repo/node_modules/@playwright/mcp/cli.js');
   });

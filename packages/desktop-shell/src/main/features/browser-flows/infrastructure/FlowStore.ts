@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { relativeLabel } from '@bento/core-domain';
 import { ensureRecordingsFolder } from '../../recordings';
 import { CHECK_TOOL, checkCode, type FlowCheck, hasVerification } from './flowChecks';
 import { leakedSecret, referencedNames, replaceLiterals, substitutionTable } from './flowLiterals';
@@ -7,7 +8,7 @@ import { readSecrets, type Secrets, scrubSecrets } from './flowSecrets';
 import { type FlowRecorder, type RecordedStep } from './FlowRecorder';
 import { type FlowRunner, type FlowRunResult } from './FlowRunner';
 
-const FLOWS_RELATIVE_DIR = path.join('.bento', 'fluxos');
+const FLOWS_RELATIVE_DIR = '.bento/fluxos';
 const EXTENSION = '.flow.js';
 
 const UNVERIFIED = 'Fluxo sem asserção: ok só quer dizer que nenhum passo deu erro. Salve de novo com checks.';
@@ -104,7 +105,7 @@ export class FlowStore {
     this.deps.recorder.clear(tabId);
     const names = referencedNames([...used].join(' '));
     const unmatched = Object.keys(input.params ?? {}).filter((name) => !names.params.includes(name));
-    const file = path.join(FLOWS_RELATIVE_DIR, `${input.name}${EXTENSION}`);
+    const file = `${FLOWS_RELATIVE_DIR}/${input.name}${EXTENSION}`;
     return { file, steps: steps.length, verified: hasVerification(source), ...names, ...(unmatched.length > 0 ? { unmatched } : {}) };
   }
 
@@ -124,7 +125,7 @@ export class FlowStore {
     const recordings = await ensureRecordingsFolder(workspaceDirectory);
     const screenshotFile = path.join(recordings, `${name}-falha.png`);
     const result = scrubResult(await this.deps.runner.run({ endpoint: await this.deps.endpointFor(tabId), flowFile, screenshotFile, vars }), secrets);
-    const shown = result.screenshot ? { ...result, screenshot: path.relative(workspaceDirectory, result.screenshot) } : result;
+    const shown = result.screenshot ? { ...result, screenshot: relativeLabel(result.screenshot, workspaceDirectory) } : result;
     // Sem asserção, "ok" não prova que o fluxo chegou onde devia (a página pode mudar sem erro).
     return result.ok && !hasVerification(source) ? { ...shown, warning: UNVERIFIED } : shown;
   }

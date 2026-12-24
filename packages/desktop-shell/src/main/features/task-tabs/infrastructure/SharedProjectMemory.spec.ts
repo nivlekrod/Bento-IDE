@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { encodeClaudeProjectDir, projectRootOf, SharedProjectMemory } from './SharedProjectMemory';
 
 let tmp: string;
@@ -64,7 +65,7 @@ describe('memória do Claude compartilhada por projeto', () => {
     expect(await memory.prepare(outro.worktree)).not.toBe(fromRoot);
     await write(path.join(fromWorktree, 'redmine-acesso-api.md'), 'token fica no cofre');
     expect(await fs.readdir(await memory.prepare(outro.root))).not.toContain('redmine-acesso-api.md');
-    expect((await fs.stat(fromRoot)).mode & 0o777).toBe(0o700);
+    expectMode(fromRoot, 0o700);
   });
 
   it('junta as memórias das contas sem sobrescrever, só lendo as origens, e é idempotente', async () => {
@@ -90,7 +91,7 @@ describe('memória do Claude compartilhada por projeto', () => {
     };
     const first = await snapshot();
     expect(first.names).toEqual(
-      ['.bento-memory-migrations.json', 'MEMORY.md', 'backup', 'backup/skill.md', 'estilo.md', 'redmine-acesso-api.claude-padrao.md', 'redmine-acesso-api.md'].sort()
+      ['.bento-memory-migrations.json', 'MEMORY.md', 'backup', path.join('backup', 'skill.md'), 'estilo.md', 'redmine-acesso-api.claude-padrao.md', 'redmine-acesso-api.md'].sort()
     );
     expect(await fs.readFile(path.join(target, 'redmine-acesso-api.md'), 'utf-8')).toBe('versão msb');
     expect(await fs.readFile(path.join(target, 'redmine-acesso-api.claude-padrao.md'), 'utf-8')).toBe('versão padrão');

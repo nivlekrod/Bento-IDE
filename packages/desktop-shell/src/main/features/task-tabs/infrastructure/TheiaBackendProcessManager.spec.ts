@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findBackendEntry, theiaBackendArgs } from './TheiaBackendProcessManager';
+import { findBackendEntry, tabUrl, theiaBackendArgs } from './TheiaBackendProcessManager';
 
 const dirs: string[] = [];
 
@@ -44,7 +44,18 @@ describe('theiaBackendArgs', () => {
       '/app/lib/backend/main.js',
       '--hostname=127.0.0.1',
       '--port=4100',
-      '--plugins=local-dir:/app/plugins'
+      `--plugins=local-dir:${path.join('/app', 'plugins')}`
     ]);
+  });
+});
+
+describe('tabUrl', () => {
+  it('pasta POSIX vai como está, só com espaço e acento codificados', () => {
+    expect(tabUrl('http://127.0.0.1:4100/', '/home/ana/meu proj')).toBe('http://127.0.0.1:4100/#/home/ana/meu%20proj');
+  });
+
+  it('pasta do Windows vai no formato de caminho que o Theia lê, com unidade ou rede', () => {
+    expect(tabUrl('http://127.0.0.1:4100', 'C:\\Users\\Ana\\ação')).toBe(`http://127.0.0.1:4100/#/C:/Users/Ana/${encodeURI('ação')}`);
+    expect(tabUrl('http://127.0.0.1:4100', '\\\\servidor\\times\\proj')).toBe('http://127.0.0.1:4100/#//servidor/times/proj');
   });
 });

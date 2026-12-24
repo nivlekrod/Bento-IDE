@@ -4,11 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { SessionChangedFilesScanner } from './SessionChangedFiles';
 
 const execFileAsync = promisify(execFile);
 const tempDirs: string[] = [];
-const git = (dir: string, ...args: string[]) => execFileAsync('/usr/bin/git', ['-C', dir, ...args]);
+const git = (dir: string, ...args: string[]) => execFileAsync(GIT_BINARY, ['-C', dir, ...args]);
 const OLD_DATES = { GIT_COMMITTER_DATE: '2020-01-01T00:00:00Z', GIT_AUTHOR_DATE: '2020-01-01T00:00:00Z' };
 
 /**
@@ -27,7 +28,7 @@ async function project() {
   await git(repo, 'config', 'user.email', 'dev@bento.local');
   await git(repo, 'config', 'user.name', 'Bento Dev');
   await git(repo, 'add', '.');
-  await execFileAsync('/usr/bin/git', ['-C', repo, 'commit', '-q', '-m', 'init'], { env: { ...process.env, ...OLD_DATES } });
+  await execFileAsync(GIT_BINARY, ['-C', repo, 'commit', '-q', '-m', 'init'], { env: { ...process.env, ...OLD_DATES } });
   const worktree = async (name: string, branch: string) => {
     const dir = path.join(linked, 'worktrees', name);
     await git(repo, 'worktree', 'add', '-q', '-b', branch, dir);
@@ -44,7 +45,7 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
   it('worktree gravada na aba (create_worktree) entra inteira, com o caminho a partir da aba', async () => {
     const { linked, fl1 } = await project();
     await fs.writeFile(path.join(fl1, 'a.ts'), 'const a = 3;\n');
-    const scanner = new SessionChangedFilesScanner();
+    const scanner = new SessionChangedFilesScanner(testGit);
     const files = await scanner.scan({ workspaceDirectory: linked, projectDirectory: linked, claimed: new Map(), tabCheckouts: [fl1] });
     expect(files).toEqual([{ path: path.join(fl1, 'a.ts'), label: 'worktrees/FL-1/a.ts', group: '', status: 'modified' }]);
     // Sem a worktree gravada (outra aba na mesma pasta), nada dela aparece.
@@ -59,7 +60,7 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     const older = new Date(Date.now() - 60_000);
     await fs.utimes(path.join(tab1, 'a.ts'), older, older);
 
-    const files = await new SessionChangedFilesScanner().scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map() });
+    const files = await new SessionChangedFilesScanner(testGit).scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map() });
 
     expect(files).toEqual([
       { path: path.join(tab1, 'src', 'novo.ts'), label: 'src/novo.ts', group: '', status: 'created' },
@@ -74,10 +75,10 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     await git(fl1, 'add', '.');
     await git(fl1, 'commit', '-q', '-m', 'fix');
     await fs.writeFile(path.join(fl1, 'a.ts'), 'const a = 9;\n');
-    const scanner = new SessionChangedFilesScanner();
+    const scanner = new SessionChangedFilesScanner(testGit);
 
     const mine = await scanner.scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, citedAt]]) });
-    const other = await new SessionChangedFilesScanner().scan({ workspaceDirectory: tab2, projectDirectory: linked, claimed: new Map() });
+    const other = await new SessionChangedFilesScanner(testGit).scan({ workspaceDirectory: tab2, projectDirectory: linked, claimed: new Map() });
 
     expect(mine).toEqual(
       expect.arrayContaining([
@@ -95,7 +96,7 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     await git(fl1, 'add', '.');
     await git(fl1, '-c', 'user.email=colega@x', '-c', 'user.name=Colega', 'commit', '-q', '-m', 'colega');
 
-    const files = await new SessionChangedFilesScanner().scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, Date.now()]]) });
+    const files = await new SessionChangedFilesScanner(testGit).scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, Date.now()]]) });
 
     expect(files).toEqual([]);
   });
@@ -106,7 +107,7 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     const old = new Date(Date.now() - 3_600_000);
     await fs.utimes(path.join(fl1, 'a.ts'), old, old);
 
-    const files = await new SessionChangedFilesScanner().scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, Date.now()]]) });
+    const files = await new SessionChangedFilesScanner(testGit).scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, Date.now()]]) });
 
     expect(files).toEqual([]);
   });
@@ -115,9 +116,9 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     const { linked, tab1, fl1 } = await project();
     await fs.writeFile(path.join(fl1, 'velho.py'), 'x = 1\n');
     await git(fl1, 'add', '.');
-    await execFileAsync('/usr/bin/git', ['-C', fl1, 'commit', '-q', '-m', 'velho'], { env: { ...process.env, ...OLD_DATES } });
+    await execFileAsync(GIT_BINARY, ['-C', fl1, 'commit', '-q', '-m', 'velho'], { env: { ...process.env, ...OLD_DATES } });
 
-    const files = await new SessionChangedFilesScanner().scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, Date.now()]]) });
+    const files = await new SessionChangedFilesScanner(testGit).scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, Date.now()]]) });
 
     expect(files).toEqual([]);
   });
@@ -136,7 +137,7 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
       [path.join(tab1, 'a.ts'), now]
     ]);
 
-    const files = await new SessionChangedFilesScanner().scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed });
+    const files = await new SessionChangedFilesScanner(testGit).scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed });
 
     expect(files).toEqual([{ path: path.join(linked, 'CLAUDE.md'), label: 'CLAUDE.md', group: 'fora de git', status: 'modified' }]);
   });
@@ -152,7 +153,7 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     await fs.writeFile(path.join(alien, 'b.ts'), 'x');
     const now = Date.now();
 
-    const files = await new SessionChangedFilesScanner().scan({
+    const files = await new SessionChangedFilesScanner(testGit).scan({
       workspaceDirectory: tab1,
       projectDirectory: linked,
       claimed: new Map([[sibling, now], [alien, now]])
@@ -164,7 +165,7 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
   it('fora da aba é relido no máximo a cada 10 s, mas citação nova vale na hora', async () => {
     const { linked, tab1, fl1, tab2 } = await project();
     let now = Date.now();
-    const scanner = new SessionChangedFilesScanner('/usr/bin/git', () => now);
+    const scanner = new SessionChangedFilesScanner(testGit, () => now);
     const claimed = new Map([[fl1, now]]);
     const scope = { workspaceDirectory: tab1, projectDirectory: linked, claimed };
     expect(await scanner.scan(scope)).toEqual([]);
