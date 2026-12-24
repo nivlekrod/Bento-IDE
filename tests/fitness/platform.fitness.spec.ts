@@ -28,6 +28,19 @@ describe('FF-84: worktree só é apagada por quem cuida dos links dentro dela', 
   });
 });
 
+describe('FF-85: programa com filhos só é encerrado por quem conhece o sistema', () => {
+  it('sinal para o grupo de processos e `taskkill` só em main/platform/processTrees.ts', () => {
+    const callers = productionSources()
+      .filter((file) => /\bkill\(\s*-|taskkill/.test(file.content))
+      .map((file) => file.rel);
+    expect(callers).toContain('packages/desktop-shell/src/main/platform/processTrees.ts');
+    expectWithinBaseline(
+      'process-group-kill',
+      callers.filter((file) => !PLATFORM_HOMES.test(file))
+    );
+  });
+});
+
 describe('FF-82: o repositório abre e roda no Windows e no Linux', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf-8' }).split('\0').filter(Boolean);
 

@@ -164,7 +164,7 @@ export class OutsideTabChanges {
       return '';
     }
     const since = `--since=@${Math.floor((sinceMs - COMMIT_SLACK_MS) / 1000)}`;
-    return this.git(top, ['log', since, `--committer=<${email}>`, '--fixed-strings', '--no-merges', '--name-only', '--format=', 'HEAD']);
+    return this.git(top, ['log', since, `--committer=<${email}>`, '--fixed-strings', '--no-merges', '--name-only', '-z', '--format=', 'HEAD']);
   }
 
   private async changesIn(top: string, sinceMs: number, project: string): Promise<ChangedFileDto[]> {
@@ -183,7 +183,7 @@ export class OutsideTabChanges {
     }));
     const changed = await changedSince(pending, sinceMs - COMMIT_SLACK_MS);
     const seen = new Set(pending.map((file) => file.label));
-    const committed = [...new Set(log.split('\n').map((line) => line.trim()))]
+    const committed = [...new Set(log.split('\0'))]
       .filter((relative) => relative && !seen.has(relative))
       .map((relative) => ({ path: path.join(top, relative), label: relative, group, status: 'committed' as const }));
     const existing = await Promise.all(committed.map(async (file) => ((await fs.stat(file.path).catch(() => null)) ? file : null)));

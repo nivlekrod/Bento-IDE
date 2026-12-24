@@ -14,7 +14,7 @@ const firstLine = (error) => String((error && error.message) || error).split('\n
 function parseSteps(source) {
   const steps = [];
   let current = null;
-  for (const line of source.split('\n')) {
+  for (const line of source.split(/\r?\n/)) {
     const marker = /^\/\/ passo (\d+)(?: · (.*))?$/.exec(line);
     if (marker) {
       current = { n: Number(marker[1]), tool: marker[2] || '', code: [] };

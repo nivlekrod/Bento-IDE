@@ -4,14 +4,13 @@ import { type AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, findTestChromium, testProcessTrees } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
-import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
 import { FlowRecorder } from './FlowRecorder';
 import { FlowRunner } from './FlowRunner';
 import { FlowStore } from './FlowStore';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const pwTest = require.resolve('playwright/test', { paths: [path.dirname(require.resolve('@playwright/mcp/package.json'))] });
 const PAGE = `<!doctype html><title>login</title><input aria-label="Email"><button onclick="document.title='ok:'+document.querySelector('input').value">Entrar</button>`;
 
@@ -35,7 +34,7 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
     server = http.createServer((_req, res) => res.end(PAGE));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    browser = new HeadlessBrowserProcess({ binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
+    browser = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
     endpoint = (await browser.start(() => undefined)).httpUrl;
   }, 30_000);
 
@@ -82,6 +81,12 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
     recorder.append('t', { tool: 'browser_verify_text_visible', code: "await expect(page.getByText('Entrar')).toBeVisible();" });
     expect(await store.save('t', { workspaceDirectory: workspace, name: 'gravado', drop: [], checks: [] })).toMatchObject({ verified: true });
     expect(await store.run('t', workspace, 'gravado')).toEqual(expect.objectContaining({ ok: true, steps: 2 }));
+  }, 60_000);
+
+  it('fluxo editado num programa que salva com CRLF roda os mesmos passos', async () => {
+    const file = path.join(workspace, '.bento', 'fluxos', 'crlf.flow.js');
+    fs.writeFileSync(file, `// passo 1 · browser_navigate\r\nawait page.goto('${url}');\r\n// passo 2 · verificação\r\nawait expect(page.getByText('Entrar')).toBeVisible();\r\n`);
+    expect(await store.run('t', workspace, 'crlf')).toMatchObject({ ok: true, steps: 2 });
   }, 60_000);
 
   it('passo quebrado: diz qual, com o erro e um print na pasta da aba', async () => {

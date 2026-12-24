@@ -101,4 +101,25 @@ describe('GitWorktreeDiffAdapter + JsDiffLineCalculatorAdapter (Integração Rea
 
     expect(summary.branchName).toBe('feature/revisao');
   });
+
+  it('arquivo com CRLF, acento e espaço no nome: só a linha mudada conta, sem \\r no texto; rejeitar volta o do disco', async () => {
+    const repoDir = await initTempGitRepo();
+    const name = 'relatório de ação.ts';
+    const file = path.join(repoDir, name);
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'config', 'core.autocrlf', 'true']);
+    await fs.writeFile(file, 'um\r\ndois\r\ntrês\r\n');
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'add', '.']);
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'commit', '-m', 'crlf']);
+    await fs.writeFile(file, 'um\r\nDOIS\r\ntrês\r\n');
+
+    const adapter = new GitWorktreeDiffAdapter(testGit);
+    const [snapshot, ...others] = await adapter.listChangedFiles(repoDir);
+    expect([snapshot?.relativePath, others]).toEqual([name, []]);
+    const lines = snapshot ? new JsDiffLineCalculatorAdapter().computeFileLines(snapshot) : [];
+    expect(lines.map((line) => [line.kind, line.content])).toEqual([['context', 'um'], ['removed', 'dois'], ['added', 'DOIS'], ['context', 'três']]);
+
+    await adapter.rejectFile(repoDir, name);
+    expect(await fs.readFile(file, 'utf-8')).toBe('um\r\ndois\r\ntrês\r\n');
+    expect(await adapter.listChangedFiles(repoDir)).toEqual([]);
+  });
 });

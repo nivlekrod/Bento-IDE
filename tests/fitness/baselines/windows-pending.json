@@ -22,7 +22,6 @@
   "M4 venv com Scripts e PATH com ;: pythonTerminalEnv.spec.ts › symlink quebrado e pasta sem pyvenv.cfg são ignorados",
   "M4 venv com Scripts e PATH com ;: pythonTerminalEnv.spec.ts › troca um venv já ativo no ambiente do Bento e zera o PYTHONHOME",
   "M4 venv com Scripts e PATH com ;: pythonTerminalEnv.spec.ts › worktree com o .venv da raiz por symlink (pastas compartilhadas): segue o link e põe a src da worktree no PYTHONPATH",
-  "M5 achar o navegador órfão sem ps: OrphanBrowserReaper.spec.ts › só pega grupos com perfil dentro da pasta do Bento",
   "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › ações chamam start, stop e volume rm com o nome; nome que vira opção é recusado",
   "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › docker events: avisa a cada linha e para o processo no stop",
   "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › erro do Docker vira mensagem curta; volume preso a container desligado explica o motivo",

@@ -1,5 +1,7 @@
 import path from 'node:path';
+import { sameDirectory } from '@bento/core-domain';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { realDirectory } from '../../../shared/realDirectory';
 import { type FileOriginGateway } from '../application/ToolTypes';
 
 const CACHE_TTL_MS = 5_000;
@@ -27,9 +29,9 @@ export class GitFileOriginAdapter implements FileOriginGateway {
   public async describe(absolutePath: string, projectDirectory: string): Promise<string> {
     const checkout = await this.checkoutOf(path.dirname(absolutePath));
     if (!checkout) {
-      return path.dirname(absolutePath) === projectDirectory ? 'raiz do projeto, fora de git' : 'fora de git';
+      return sameDirectory(path.dirname(absolutePath), projectDirectory) ? 'raiz do projeto, fora de git' : 'fora de git';
     }
-    return `${this.placeOf(checkout.top, projectDirectory)} · branch ${checkout.branch}`;
+    return `${this.placeOf(checkout.top, await realDirectory(projectDirectory))} · branch ${checkout.branch}`;
   }
 
   private placeOf(top: string, projectDirectory: string): string {

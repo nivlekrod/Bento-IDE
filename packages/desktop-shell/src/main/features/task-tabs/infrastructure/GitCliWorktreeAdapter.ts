@@ -7,6 +7,7 @@ import {
   type WorktreeGateway
 } from '@bento/core-domain';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { type SharedFiles } from '../../../shared/sharedFiles';
 import { type WorktreeRemover } from '../../../shared/worktreeRemover';
 import { findEnvironmentRoot, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
 import { removeExcludeEntries } from './GitInfoExclude';
@@ -35,7 +36,8 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
   public constructor(
     private readonly worktreesRoot: string,
     private readonly git: GitRunner,
-    private readonly remover: WorktreeRemover
+    private readonly remover: WorktreeRemover,
+    private readonly files: SharedFiles
   ) {}
 
   public async provision(
@@ -60,12 +62,11 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
 
     const start = request.baseBranch
       ? await resolveBaseStartPoint(this.git, request.projectRootPath, request.baseBranch)
-      : { ref: 'HEAD' };
+      : { ref: 'HEAD', notice: undefined };
 
     const skipped = await this.addWorktree(request, { targetDir, branchName, startPoint: start.ref });
     try {
-      const result = await this.prepareWorktree(request, { targetDir, branchName }, skipped);
-      return start.notice ? { ...result, notices: [start.notice] } : result;
+      return await this.prepareWorktree(request, { targetDir, branchName, startNotice: start.notice }, skipped);
     } catch (error) {
       await this.discardFreshWorktree(request.projectRootPath, targetDir, branchName);
       throw error;
@@ -100,7 +101,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
 
   private async prepareWorktree(
     request: ProvisionWorktreeRequest,
-    target: { readonly targetDir: string; readonly branchName: string },
+    target: { readonly targetDir: string; readonly branchName: string; readonly startNotice: string | undefined },
     skipped: ReadonlyArray<SkippedFolder>
   ): Promise<ProvisionWorktreeResult> {
     if (skipped.length > 0) {
@@ -108,9 +109,10 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     }
     // A branch atual não depende dos arquivos: sai junto.
     const baseBranchPromise = request.baseBranch ?? currentBranchName(this.git, request.projectRootPath);
-    await applyWorktreeSetup(this.git, request, target.targetDir);
+    const setupNotices = await applyWorktreeSetup({ git: this.git, files: this.files }, request, target.targetDir);
+    const notices = target.startNotice ? [target.startNotice, ...setupNotices] : setupNotices;
     const result = { workspaceDirectory: target.targetDir, branchName: target.branchName, baseBranch: await baseBranchPromise };
-    return skipped.length > 0 ? { ...result, skipped } : result;
+    return { ...result, ...(skipped.length > 0 ? { skipped } : {}), ...(notices.length > 0 ? { notices } : {}) };
   }
 
 
@@ -144,7 +146,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       await this.removeExisting(workspaceDirectory, branchName, environmentRoot === null);
     }
     if (environmentRoot) {
-      await removeEnvironmentIfEmpty(environmentRoot);
+      await removeEnvironmentIfEmpty(this.files, environmentRoot);
     }
   }
 
@@ -180,7 +182,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     workspaceDirectories: ReadonlyArray<string>,
     paths: ReadonlyArray<string>
   ): Promise<number> {
-    const removed = await unlinkProjectSharedPaths(projectRootPath, workspaceDirectories, paths);
+    const removed = await unlinkProjectSharedPaths(this.files, projectRootPath, workspaceDirectories, paths);
     const commonGitDir = await resolveCommonGitDir(this.git, projectRootPath);
     if (commonGitDir) {
       await removeExcludeEntries(commonGitDir, paths.map((item) => `/${item}`));

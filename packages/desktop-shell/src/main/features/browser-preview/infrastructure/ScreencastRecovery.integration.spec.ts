@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { findTestChromium, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
-import { findChromiumBinary } from './ChromiumLocator';
 import { ACTIVITY_NOTICE_MS } from './LazyCdpProxy';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-recovery-'));
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -29,6 +29,7 @@ describe.skipIf(!binary)('navegador da aba: o painel volta a mostrar a página',
   const frames: string[] = [];
   const agentCalls: string[] = [];
   const registry = new BrowserPreviewRegistry({
+    processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: root,
     resolvePortOffset: async () => 2020,

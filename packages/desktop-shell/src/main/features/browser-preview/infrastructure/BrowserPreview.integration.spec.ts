@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { findTestChromium, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
-import { findChromiumBinary } from './ChromiumLocator';
 import { HeadlessBrowserProcess } from './HeadlessBrowserProcess';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-browser-'));
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Todo navegador criado aqui é morto no afterAll, mesmo se um expect falhar no meio do it.
@@ -21,6 +21,7 @@ function track<T extends { killAllNow(): void } | { killNow(): void }>(item: T):
 describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
   const frames: string[] = [];
   const registry = new BrowserPreviewRegistry({
+    processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: root,
     resolvePortOffset: async () => 1980,
@@ -56,9 +57,10 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
 
   it('porta ocupada: erro claro, sem matar o outro processo', async () => {
     const port = 39300 + 1990;
-    const squatter = track(new HeadlessBrowserProcess({ binary: binary ?? '', port, profileDir: path.join(root, 'sq') }));
+    const squatter = track(new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port, profileDir: path.join(root, 'sq') }));
     await squatter.start(() => undefined);
     const clash = track(new BrowserPreviewRegistry({
+      processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1990,
@@ -72,6 +74,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
 
   it('Aba 2 de dois projetos (mesmo portOffset) recebe portas diferentes: um MCP não vê o navegador do outro', async () => {
     const shared = track(new BrowserPreviewRegistry({
+      processes: testProcessTrees,
       findBinary: async () => binary ?? '/bin/false',
       profileRoot: root,
       resolvePortOffset: async () => 1950,
@@ -87,6 +90,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
 
   it('killAllNow (fechar o app) mata o navegador na hora e apaga o perfil', async () => {
     const quick = track(new BrowserPreviewRegistry({
+      processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1970,
@@ -103,6 +107,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
   it('barra de endereço: navega a página atual e o painel recebe a nova URL', async () => {
     const seen: Array<string | null> = [];
     const nav = track(new BrowserPreviewRegistry({
+      processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1950,
@@ -122,6 +127,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
 
   it('aba do editor: o viewport da página acompanha o tamanho pedido (responsivo)', async () => {
     const sized = track(new BrowserPreviewRegistry({
+      processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1940,

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { testProcessTrees } from '@bento/test-support';
 import { BrowserTabEntries } from './BrowserTabEntries';
 
 function entries(stored: Record<string, number | null>, offsets: Record<string, number> = {}) {
   return new BrowserTabEntries({
-    findBinary: async () => '/bin/false',
+    findBinary: async () => '/bin/false', processes: testProcessTrees,
     profileRoot: '/tmp/bento-entries-spec',
     resolvePortOffset: async (tabId) => offsets[tabId] ?? 40,
     storedPort: async (tabId) => stored[tabId] ?? null
@@ -32,7 +33,7 @@ describe('BrowserTabEntries', () => {
 
   it('falha ao ler a porta gravada cai na porta calculada', async () => {
     const list = new BrowserTabEntries({
-      findBinary: async () => '/bin/false',
+      findBinary: async () => '/bin/false', processes: testProcessTrees,
       profileRoot: '/tmp/bento-entries-spec',
       resolvePortOffset: async () => 7,
       storedPort: async () => Promise.reject(new Error('sem arquivo'))
@@ -42,7 +43,7 @@ describe('BrowserTabEntries', () => {
 
   it('Claude vivo manda: a aba volta na porta que o MCP dela chama, mesmo com outra gravada', async () => {
     const list = new BrowserTabEntries({
-      findBinary: async () => '/bin/false',
+      findBinary: async () => '/bin/false', processes: testProcessTrees,
       profileRoot: '/tmp/bento-entries-spec',
       resolvePortOffset: async () => 60,
       storedPort: async () => 39361,
@@ -55,7 +56,7 @@ describe('BrowserTabEntries', () => {
     // Caso real: boss2-0 aba 4 e flake-ia aba 4 gravaram 39360; o Claude vivo da boss2-0 chama 39360.
     const live: Record<string, number[]> = { boss4: [39360], flake1: [39300] };
     const list = new BrowserTabEntries({
-      findBinary: async () => '/bin/false',
+      findBinary: async () => '/bin/false', processes: testProcessTrees,
       profileRoot: '/tmp/bento-entries-spec',
       resolvePortOffset: async (tabId) => (tabId.endsWith('1') ? 0 : 60),
       storedPort: async (tabId) => ({ boss4: 39360, flakeIa4: 39360, flake1: 39300, copa1: 39300 })[tabId] ?? null,

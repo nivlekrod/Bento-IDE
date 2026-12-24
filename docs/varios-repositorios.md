@@ -56,7 +56,7 @@ Consequência direta: **a premissa "a pasta vinculada É o repositório" está e
 
 ### 1.5 Worktrees
 - `OpenTaskTabUseCase`: primeira aba do projeto é a "aba raiz" (pasta original, sem worktree). As outras chamam `WorktreeGateway.provision`.
-- `GitCliWorktreeAdapter.provision` faz, em ordem: `worktree add -b` em `~/.local/share/bento/worktrees/<projeto>/<aba>` (ou `BENTO_WORKTREES_DIR`), copia `.env*`, liga `node_modules`/`.venv` por symlink quando os manifests batem (`SharedDependencyLinker`), liga `.claude/skills`, `.claude/commands` e as `sharedPaths` (`SharedPathsLinker`), e põe esses links no `info/exclude` (`GitInfoExclude`).
+- `GitCliWorktreeAdapter.provision` faz, em ordem: `worktree add -b` em `~/.local/share/bento/worktrees/<projeto>/<aba>` (no Windows, `%LOCALAPPDATA%`; ou `BENTO_WORKTREES_DIR`), copia `.env*`, liga `node_modules`/`.venv` por symlink quando os manifests batem (`SharedDependencyLinker`), liga `.claude/skills`, `.claude/commands` e as `sharedPaths` (`SharedPathsLinker`), e põe esses links no `info/exclude` (`GitInfoExclude`).
 - Fechar aba (`CloseTaskTabUseCase`): checa sujeira (R20/FF-06), mata o tmux, `git worktree remove --force` e `git branch -D bento/...`.
 - `remove` só age dentro da pasta gerenciada (`isManagedWorktreePath`), o que protege os repositórios originais.
 - Remover pasta/workspace passa por `ReleaseProjectTabsUseCase`: se qualquer aba estiver suja, nada é fechado.

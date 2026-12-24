@@ -66,6 +66,10 @@ describe('GitFileOriginAdapter', () => {
       git('worktree', 'add', '-q', '-b', 'fix/x', path.join(dir, 'worktrees', 'FL-1'));
       fs.writeFileSync(path.join(dir, 'worktrees', 'FL-1', 'a.py'), '');
       expect(await new GitFileOriginAdapter(testGit).describe(path.join(dir, 'worktrees', 'FL-1', 'a.py'), dir)).toBe('worktrees/FL-1 · branch fix/x');
+      // Pasta vinculada aberta por um link: o git responde com o caminho real.
+      const linked = path.join(dir, 'atalho');
+      fs.symlinkSync(repo, linked, 'junction');
+      expect(await new GitFileOriginAdapter(testGit).describe(path.join(linked, 'b.py'), linked)).toBe('raiz do projeto · branch main');
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }

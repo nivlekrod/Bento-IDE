@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit, testWorktreeRemover } from '@bento/test-support';
+import { GIT_BINARY, testGit, testSharedFiles, testWorktreeRemover } from '@bento/test-support';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
 
 const run = promisify(execFile);
@@ -25,7 +25,7 @@ describe('GitCliWorktreeAdapter (Segurança de Remoção)', () => {
     await fs.mkdir(userProjectDir, { recursive: true });
     await fs.writeFile(path.join(userProjectDir, 'keep.txt'), 'safe', 'utf-8');
 
-    const adapter = new GitCliWorktreeAdapter(worktreesRoot, testGit, testWorktreeRemover);
+    const adapter = new GitCliWorktreeAdapter(worktreesRoot, testGit, testWorktreeRemover, testSharedFiles);
     await adapter.remove(userProjectDir, null);
 
     const preserved = await fs.readFile(path.join(userProjectDir, 'keep.txt'), 'utf-8');
@@ -66,7 +66,7 @@ async function buildFixture(devChangesLock: boolean): Promise<Fixture> {
   await git(repo, 'checkout', 'main');
   await fs.mkdir(path.join(repo, 'node_modules'));
   await fs.writeFile(path.join(repo, 'node_modules', 'pkg.txt'), 'x');
-  return { repo, root, adapter: new GitCliWorktreeAdapter(path.join(root, 'wts'), testGit, testWorktreeRemover) };
+  return { repo, root, adapter: new GitCliWorktreeAdapter(path.join(root, 'wts'), testGit, testWorktreeRemover, testSharedFiles) };
 }
 
 const request = (repo: string, baseBranch?: string) => ({
@@ -113,6 +113,16 @@ describe('GitCliWorktreeAdapter (worktree a partir de branch principal)', () => 
     const linkPath = path.join(result.workspaceDirectory, 'node_modules');
     expect((await fs.lstat(linkPath)).isSymbolicLink()).toBe(true);
     expect(await fs.realpath(linkPath)).toBe(await fs.realpath(path.join(repo, 'node_modules')));
+  });
+
+  it('lockfile igual, só com outro fim de linha (autocrlf do Git for Windows), ainda compartilha', async () => {
+    const { repo, adapter } = await buildFixture(false);
+    await fs.writeFile(path.join(repo, 'package-lock.json'), '{\n  "lockfileVersion": 3\n}\n');
+    await git(repo, 'commit', '-m', 'lock', '--', 'package-lock.json');
+    await git(repo, 'config', 'core.autocrlf', 'true');
+    const { workspaceDirectory } = await adapter.provision(request(repo, 'main'));
+    expect(await fs.readFile(path.join(workspaceDirectory, 'package-lock.json'), 'utf-8')).toContain('\r\n');
+    expect((await fs.lstat(path.join(workspaceDirectory, 'node_modules'))).isSymbolicLink()).toBe(true);
   });
 
   it('NÃO compartilha node_modules quando o lockfile da branch é diferente', async () => {
@@ -185,6 +195,43 @@ describe('GitCliWorktreeAdapter (pastas compartilhadas da raiz)', () => {
     await expect(fs.lstat(path.join(b.workspaceDirectory, 'docs-extra'))).rejects.toThrow();
     expect(await fs.readFile(path.join(repo, 'docs-extra', 'a.md'), 'utf-8')).toBe('doc');
     expect(await fs.readFile(path.join(a.workspaceDirectory, 'package-lock.json'), 'utf-8')).toBe('v1');
+  });
+});
+
+describe('GitCliWorktreeAdapter (arquivos compartilhados da raiz)', () => {
+  it('é o mesmo da raiz, fora do git; desligar não apaga o original', async () => {
+    const { repo, adapter } = await buildFixture(false);
+    await fs.writeFile(path.join(repo, 'opções.local.json'), 'raiz');
+    const result = await adapter.provision({ ...request(repo, 'main'), sharedPaths: ['opções.local.json'] });
+    const shared = path.join(result.workspaceDirectory, 'opções.local.json');
+
+    expect(result.notices).toBeUndefined();
+    await fs.writeFile(shared, 'mudou na worktree');
+    expect(await fs.readFile(path.join(repo, 'opções.local.json'), 'utf-8')).toBe('mudou na worktree');
+    expect((await run(GIT_BINARY, ['-C', result.workspaceDirectory, 'status', '--porcelain'])).stdout.trim()).toBe('');
+
+    expect(await adapter.unlinkSharedPaths(repo, [result.workspaceDirectory, repo], ['opções.local.json'])).toBe(1);
+    await expect(fs.lstat(shared)).rejects.toThrow('ENOENT');
+    expect(await fs.readFile(path.join(repo, 'opções.local.json'), 'utf-8')).toBe('mudou na worktree');
+  });
+
+  it('remover a worktree com arquivo compartilhado deixa o da raiz inteiro', async () => {
+    const { repo, adapter } = await buildFixture(false);
+    await fs.writeFile(path.join(repo, 'segredo.local'), 'raiz');
+    const result = await adapter.provision({ ...request(repo, 'main'), sharedPaths: ['segredo.local'] });
+    await adapter.remove(result.workspaceDirectory, result.branchName);
+    await expect(fs.lstat(result.workspaceDirectory)).rejects.toThrow('ENOENT');
+    expect(await fs.readFile(path.join(repo, 'segredo.local'), 'utf-8')).toBe('raiz');
+  });
+
+  it('quando só dá para copiar, avisa qual arquivo ficou independente', async () => {
+    const { repo, root } = await buildFixture(false);
+    const copyOnly = { share: async (source: string, dest: string) => fs.copyFile(source, dest).then(() => 'copied' as const), isShared: async () => false };
+    const adapter = new GitCliWorktreeAdapter(path.join(root, 'outro-disco'), testGit, testWorktreeRemover, copyOnly);
+    await fs.writeFile(path.join(repo, 'a.local'), 'raiz');
+    const result = await adapter.provision({ ...request(repo, 'main'), sharedPaths: ['a.local'] });
+    expect(result.notices).toEqual([expect.stringMatching(/a\.local.*cópia/)]);
+    expect((await run(GIT_BINARY, ['-C', result.workspaceDirectory, 'status', '--porcelain'])).stdout.trim()).toBe('');
   });
 });
 

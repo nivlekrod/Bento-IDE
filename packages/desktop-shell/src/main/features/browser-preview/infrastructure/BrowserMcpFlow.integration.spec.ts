@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { findTestChromium, testProcessTrees } from '@bento/test-support';
 import { IdeMcpRuntime } from '../../ide-mcp';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
-import { findChromiumBinary } from './ChromiumLocator';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 // Roda o @playwright/mcp de verdade (lento): só com BENTO_MCP_FLOW=1 (fora do check:all).
 const enabled = Boolean(binary) && process.env.BENTO_MCP_FLOW === '1';
 // Desligado, nada é criado em disco (o describe pulado não roda o afterAll que apagaria a pasta).
@@ -55,6 +55,7 @@ function startMcp(server: McpServerConfig) {
 describe.skipIf(!enabled)('fluxo Claude → bento-browser → painel', () => {
   const frames: Array<string | null> = [];
   const registry = new BrowserPreviewRegistry({
+    processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: path.join(root, 'profiles'),
     resolvePortOffset: async () => 1960,

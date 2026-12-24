@@ -3,7 +3,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { findPlaywrightFfmpeg } from './FfmpegGifAdapter';
 
 /** Quadros de amostra por vídeo e a largura deles (só para comparar, não para ver). */
 const SAMPLES = 8;
@@ -116,7 +115,7 @@ function typicalContent(frames: ReadonlyArray<PNG>, info: FfmpegInfo): VideoFact
  * quanto do vídeo é página e quanto é o cinza de preenchimento.
  */
 export class FfmpegVideoProbeAdapter {
-  public constructor(private readonly ffmpeg: () => Promise<string | null> = () => findPlaywrightFfmpeg()) {}
+  public constructor(private readonly ffmpeg: () => Promise<string | null>) {}
 
   public async inspect(video: string): Promise<VideoFacts> {
     const binary = await this.ffmpeg();

@@ -3,6 +3,7 @@ import { sameDirectory, type WorktreeRemovalGateway } from '@bento/core-domain';
 import { listEnvironmentCheckouts, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
 import { type GitRunner } from '../../../shared/gitRunner';
 import { realDirectory } from '../../../shared/realDirectory';
+import { type SharedFiles } from '../../../shared/sharedFiles';
 import { type WorktreeRemover } from '../../../shared/worktreeRemover';
 
 const TIMEOUT_MS = 30_000;
@@ -15,7 +16,8 @@ const TIMEOUT_MS = 30_000;
 export class GitWorktreeRemovalAdapter implements WorktreeRemovalGateway {
   public constructor(
     private readonly runGit: GitRunner,
-    private readonly remover: WorktreeRemover
+    private readonly remover: WorktreeRemover,
+    private readonly files: SharedFiles
   ) {}
 
   public async remove(directory: string, options: { readonly force: boolean }): Promise<void> {
@@ -25,7 +27,7 @@ export class GitWorktreeRemovalAdapter implements WorktreeRemovalGateway {
       await this.removeCheckout(repo, options.force);
     }
     if (checkouts.length > 0) {
-      await removeEnvironmentIfEmpty(directory);
+      await removeEnvironmentIfEmpty(this.files, directory);
     }
   }
 

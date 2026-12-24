@@ -90,6 +90,18 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     expect(other).toEqual([]);
   });
 
+  it('commitado com acento e com espaço no começo do nome aparece com o nome certo', async () => {
+    const { linked, tab1, fl1 } = await project();
+    const citedAt = Date.now() - 1000;
+    const names = ['ação/relatório é.md', ' rascunho.md'];
+    await fs.mkdir(path.join(fl1, 'ação'));
+    await Promise.all(names.map((name) => fs.writeFile(path.join(fl1, name), 'x\r\n')));
+    await git(fl1, 'add', '.');
+    await git(fl1, 'commit', '-q', '-m', 'acentos');
+    const files = await new SessionChangedFilesScanner(testGit).scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, citedAt]]) });
+    expect(files.map((file) => [file.label, file.status]).sort()).toEqual(names.map((name) => [name, 'committed']).sort());
+  });
+
   it('commit de outra pessoa (ex.: veio por merge da base) não conta como do Claude', async () => {
     const { linked, tab1, fl1 } = await project();
     await fs.writeFile(path.join(fl1, 'colega.py'), 'x = 1\n');

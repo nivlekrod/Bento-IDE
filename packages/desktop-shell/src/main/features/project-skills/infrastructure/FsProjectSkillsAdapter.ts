@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type CatalogSkill, type InstalledSkillState, isBentoSkillName, type ProjectSkillsGateway } from '@bento/core-domain';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { type SharedFiles } from '../../../shared/sharedFiles';
 import { addExcludeEntries, linkProjectSkills, removeExcludeEntries } from '../../task-tabs';
 import { readSkillMarker, SKILL_MARKER_FILE, skillFolderHash, skillMarkerContent } from './skillFolder';
 
@@ -43,7 +44,8 @@ interface SkillPaths {
 export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
   public constructor(
     private readonly source: SkillSource,
-    private readonly git: GitRunner
+    private readonly git: GitRunner,
+    private readonly files: SharedFiles
   ) {}
 
   public async inspect(projectDirectory: string, name: string): Promise<InstalledSkillState> {
@@ -96,7 +98,7 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
       const real = await fs.realpath(directory).catch(() => null);
       if (real !== null && real !== root) {
         // Melhor esforço: a worktree que não ganha o link continua funcionando, só sem a skill.
-        await linkProjectSkills(this.git, root, real).catch(() => undefined);
+        await linkProjectSkills({ git: this.git, files: this.files }, root, real).catch(() => undefined);
       }
     }
   }

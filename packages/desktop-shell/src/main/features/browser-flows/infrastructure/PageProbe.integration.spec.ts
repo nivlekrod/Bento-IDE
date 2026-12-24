@@ -5,14 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { findTestChromium, testProcessTrees } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
-import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
 import { BROWSER_CONTROL_TOOLS } from '../../ide-mcp/application/tools/BrowserControlTools';
 import { PAGE_TOOLS, type PageGateway } from '../../ide-mcp/application/tools/PageTools';
 import { type ToolContext } from '../../ide-mcp/application/ToolTypes';
 import { PageProbe } from './PageProbe';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 
 // Os três casos do relatório de QA: botão que só responde depois da animação, botão coberto por uma
 // camada transparente, botão normal; e um com animação sem fim.
@@ -58,7 +58,7 @@ describe.skipIf(!binary)('click_smart e prepare_recording no navegador da aba (C
     server = http.createServer((_req, res) => res.end(PAGE));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    chrome = new HeadlessBrowserProcess({ binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
+    chrome = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
     endpoint = (await chrome.start(() => undefined)).httpUrl;
     browser = await chromium.connectOverCDP(endpoint);
     page = browser.contexts()[0]!.pages().at(-1)!;

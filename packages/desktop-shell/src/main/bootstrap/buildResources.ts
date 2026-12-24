@@ -19,7 +19,7 @@ import {
 } from '../features/resources';
 import { DockerComposeCliAdapter, WorktreeComposeEnvAdapter } from '../features/worktree-compose';
 import { resolveEnvOrConfigFile } from './bentoPaths';
-import { systemGit, systemWorktreeRemover } from './systemGit';
+import { systemGit, systemSharedFiles, systemWorktreeRemover } from './systemGit';
 
 export interface ResourcesWiringDeps {
   readonly taskTabRepo: TaskTabRepository;
@@ -43,7 +43,7 @@ export function buildResources(deps: ResourcesWiringDeps): {
     readings: new JsonFileResourcesReadingRepository(resolveEnvOrConfigFile('BENTO_RESOURCES_READINGS_DIR', 'resources-readings')),
     directoryExists: async (directory) => (await fs.stat(directory).catch(() => null))?.isDirectory() ?? false
   });
-  const removal = new GitWorktreeRemovalAdapter(systemGit, systemWorktreeRemover);
+  const removal = new GitWorktreeRemovalAdapter(systemGit, systemWorktreeRemover, systemSharedFiles);
   const ipc = new ResourcesIpcController({
     get: useCase,
     toggleContainer: new ToggleContainerUseCase(useCase, docker),

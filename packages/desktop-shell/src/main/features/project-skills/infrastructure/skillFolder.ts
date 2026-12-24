@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { type InstalledSkillMarker } from '@bento/core-domain';
+import { comparableText } from '../../../shared/comparableText';
 
 /** Marca do Bento dentro da pasta da skill instalada: sem ela, a pasta não é do Bento. */
 export const SKILL_MARKER_FILE = '.bento-skill.json';
@@ -36,7 +37,7 @@ async function entryDigest(root: string, rel: string): Promise<string> {
   if (stat.isSymbolicLink()) {
     return `link:${await fs.readlink(full)}`;
   }
-  return crypto.createHash('sha256').update(await fs.readFile(full)).digest('hex');
+  return crypto.createHash('sha256').update(comparableText(await fs.readFile(full))).digest('hex');
 }
 
 /** Hash do conteúdo da pasta (caminhos em ordem + conteúdo), sem a marca do Bento. */

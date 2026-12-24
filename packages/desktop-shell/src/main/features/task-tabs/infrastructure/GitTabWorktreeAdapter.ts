@@ -11,6 +11,7 @@ import {
 } from '@bento/core-domain';
 import { environmentDirectoryOf } from '../../../shared/environmentDirectory';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { type SharedFiles } from '../../../shared/sharedFiles';
 import { addExcludeEntries } from './GitInfoExclude';
 import { applyWorktreeSetup } from './WorktreeSetup';
 import { hasValidGitHead, resolveCommonGitDir } from './gitRepoQueries';
@@ -28,7 +29,8 @@ export class GitTabWorktreeAdapter implements TabWorktreeGateway {
   public constructor(
     private readonly worktrees: WorktreeGateway,
     private readonly environments: EnvironmentGateway,
-    private readonly git: GitRunner
+    private readonly git: GitRunner,
+    private readonly files: SharedFiles
   ) {}
 
   public async create(request: CreateWorktreesRequest): Promise<CreatedWorktrees> {
@@ -51,7 +53,7 @@ export class GitTabWorktreeAdapter implements TabWorktreeGateway {
   }
 
   public async setup(projectRootPath: string, directory: string, sharedPaths: ReadonlyArray<string>): Promise<void> {
-    await applyWorktreeSetup(this.git, { projectRootPath, sharedPaths }, directory);
+    await applyWorktreeSetup({ git: this.git, files: this.files }, { projectRootPath, sharedPaths }, directory);
   }
 
   private async createSingle(root: string, directory: string, request: CreateWorktreesRequest): Promise<CreatedWorktrees> {

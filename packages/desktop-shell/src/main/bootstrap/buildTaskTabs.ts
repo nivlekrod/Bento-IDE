@@ -21,7 +21,7 @@ import { buildTabHandoff, type LateTabsGateway } from './buildTabHandoff';
 import { TmuxTabSessionStateAdapter } from '../features/agents';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
-import { systemGit } from './systemGit';
+import { systemGit, systemSharedFiles } from './systemGit';
 import {
   ClaudePanelWidthIpcController,
   GitCliBranchRenameAdapter,
@@ -70,9 +70,9 @@ export interface TaskTabsWiring {
 export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   const { taskTabRepo, worktreeGateway, terminalGateway, lruPolicy } = deps;
   reapOrphanSessions(deps);
-  const environment = new GitCliEnvironmentAdapter(worktreeGateway, systemGit);
+  const environment = new GitCliEnvironmentAdapter(worktreeGateway, systemGit, systemSharedFiles);
   reapOrphanEnvironments(deps, environment);
-  const worktreeSetup = new GitTabWorktreeAdapter(worktreeGateway, environment, systemGit);
+  const worktreeSetup = new GitTabWorktreeAdapter(worktreeGateway, environment, systemGit, systemSharedFiles);
   const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder(systemGit), worktreeSetup };
   const openTaskTab = new OpenTaskTabUseCase(taskTabRepo, gateways, lruPolicy, deps.idGenerator);
   deps.tabsHandoff.bind(

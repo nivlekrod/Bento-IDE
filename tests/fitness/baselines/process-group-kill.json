@@ -1,0 +1,4 @@
+[
+  "packages/desktop-shell/src/main/features/task-tabs/infrastructure/TheiaBackendProcessManager.ts",
+  "packages/desktop-shell/src/main/features/task-tabs/infrastructure/orphanTheiaBackends.ts"
+]

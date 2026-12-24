@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { PNG } from 'pngjs';
+import { type BrowserPlaces } from '../../../shared/browserPlaces';
 
 const execFileAsync = promisify(execFile);
 const MAX_FRAMES = 900;
@@ -20,15 +21,14 @@ export interface GifResult {
   readonly bytes: number;
 }
 
-/** ffmpeg que o Playwright baixa para gravar vídeo (`~/.cache/ms-playwright/ffmpeg-<rev>`), o mais novo. */
-export async function findPlaywrightFfmpeg(env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
-  const root = env['PLAYWRIGHT_BROWSERS_PATH'] || path.join(os.homedir(), '.cache', 'ms-playwright');
-  const entries = await fs.readdir(root).catch(() => [] as string[]);
+/** ffmpeg que o Playwright baixa para gravar vídeo (`ffmpeg-<rev>`), o mais novo. */
+export async function findPlaywrightFfmpeg(places: Pick<BrowserPlaces, 'playwrightRoot' | 'ffmpeg'>): Promise<string | null> {
+  const entries = await fs.readdir(places.playwrightRoot).catch(() => [] as string[]);
   const revisions = entries
     .filter((name) => /^ffmpeg-\d+$/.test(name))
     .sort((left, right) => Number(right.slice(7)) - Number(left.slice(7)));
   for (const revision of revisions) {
-    const binary = path.join(root, revision, 'ffmpeg-linux');
+    const binary = path.join(places.playwrightRoot, revision, places.ffmpeg);
     if (await fs.access(binary).then(() => true, () => false)) {
       return binary;
     }
@@ -41,7 +41,7 @@ export async function findPlaywrightFfmpeg(env: NodeJS.ProcessEnv = process.env)
  * ele tira os quadros numa pasta temporária e o `gifenc` monta o GIF com paleta por quadro.
  */
 export class FfmpegGifAdapter {
-  public constructor(private readonly ffmpeg: () => Promise<string | null> = () => findPlaywrightFfmpeg()) {}
+  public constructor(private readonly ffmpeg: () => Promise<string | null>) {}
 
   public async fromVideo(video: string, output: string, options: GifOptions): Promise<GifResult> {
     const binary = await this.ffmpeg();

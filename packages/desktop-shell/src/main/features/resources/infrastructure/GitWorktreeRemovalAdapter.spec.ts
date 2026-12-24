@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit, testWorktreeRemover } from '@bento/test-support';
+import { GIT_BINARY, testGit, testSharedFiles, testWorktreeRemover } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
 import { GitWorktreeRemovalAdapter } from './GitWorktreeRemovalAdapter';
 
@@ -23,7 +23,7 @@ const branches = () => git(repo, 'branch', '--format=%(refname:short)').trim().s
 
 describe('GitWorktreeRemovalAdapter (git de verdade)', () => {
   afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
-  const adapter = new GitWorktreeRemovalAdapter(testGit, testWorktreeRemover);
+  const adapter = new GitWorktreeRemovalAdapter(testGit, testWorktreeRemover, testSharedFiles);
 
   it('apaga worktree limpa e mantém a branch', async () => {
     const wt = path.join(base, 'limpa');

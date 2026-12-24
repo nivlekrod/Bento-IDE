@@ -6,6 +6,7 @@ import { FfmpegGifAdapter, FfmpegVideoProbeAdapter, type VideoFacts } from '../f
 import { AGENTS_IPC_CHANNELS } from '../../shared/contracts/agents-ipc';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { buildReminders } from './buildReminders';
+import { findSystemFfmpeg } from './systemBrowser';
 
 export interface RecordingsWiringDeps {
   readonly taskTabRepo: TaskTabRepository;
@@ -16,8 +17,8 @@ export interface RecordingsWiringDeps {
 
 /** Ferramentas de gravação do MCP do IDE: vídeo conferido → GIF e fluxo desenhado no Quadro do workspace. */
 export function buildRecordings(deps: RecordingsWiringDeps): RecordingsGateway & { inspectVideo(video: string): Promise<VideoFacts> } {
-  const gif = new FfmpegGifAdapter();
-  const videoProbe = new FfmpegVideoProbeAdapter();
+  const gif = new FfmpegGifAdapter(findSystemFfmpeg);
+  const videoProbe = new FfmpegVideoProbeAdapter(findSystemFfmpeg);
   // Mesmo arquivo do quadro que a Central de Agentes abre (`buildAgents`).
   const boards = new JsonFileAgentBoardRepository(resolveEnvOrConfigFile('BENTO_AGENT_BOARDS_DIR', 'agent-boards'));
   const digest = new ReadBoardDigestUseCase({ workspaces: deps.workspaceRepo, boards, tabs: deps.taskTabRepo });

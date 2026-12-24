@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit, testWorktreeRemover } from '@bento/test-support';
+import { GIT_BINARY, testGit, testSharedFiles, testWorktreeRemover } from '@bento/test-support';
 import { resolveBaseStartPoint } from './baseStartPoint';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
 
@@ -75,7 +75,7 @@ describe('resolveBaseStartPoint (base local ou do servidor, git real)', () => {
     const { project, root } = await fixture();
     await git(project, 'fetch', '--quiet', 'origin');
     await git(project, 'remote', 'set-url', 'origin', path.join(root, 'sumiu.git'));
-    const adapter = new GitCliWorktreeAdapter(path.join(root, 'gerenciadas'), testGit, testWorktreeRemover);
+    const adapter = new GitCliWorktreeAdapter(path.join(root, 'gerenciadas'), testGit, testWorktreeRemover, testSharedFiles);
     const result = await adapter.provision({
       projectRootPath: project,
       projectSlug: 'p',

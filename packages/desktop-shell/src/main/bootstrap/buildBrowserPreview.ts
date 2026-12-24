@@ -4,10 +4,10 @@ import { BROWSER_PREVIEW_IPC_CHANNELS } from '../../shared/contracts/browser-pre
 import {
   BrowserPreviewIpcController,
   BrowserPreviewRegistry,
-  findChromiumBinary,
   findLiveMcpPorts,
   reapOrphanBrowsers
 } from '../features/browser-preview';
+import { findSystemChromium, systemProcessTrees } from './systemBrowser';
 
 /** Views do Theia por aba: a aba "Navegador" vive lá dentro. */
 export interface BrowserPreviewViews {
@@ -36,12 +36,13 @@ export interface BrowserPreviewWiring {
 export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPreviewWiring {
   const { views } = deps;
   // Sobras de um Bento que morreu à força: limpas antes do primeiro navegador desta sessão subir.
-  const reaped = reapOrphanBrowsers(deps.profileRoot).catch(() => 0);
+  const reaped = reapOrphanBrowsers(deps.profileRoot, systemProcessTrees).catch(() => 0);
   const registry = new BrowserPreviewRegistry({
     findBinary: async () => {
       await reaped;
-      return findChromiumBinary();
+      return findSystemChromium();
     },
+    processes: systemProcessTrees,
     profileRoot: deps.profileRoot,
     isEnabled: deps.isEnabled,
     resolvePortOffset: async (tabId) => (await deps.taskTabRepo.findById(tabId))?.portOffset ?? null,

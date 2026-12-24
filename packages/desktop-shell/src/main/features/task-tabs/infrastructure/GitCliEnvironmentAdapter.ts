@@ -19,7 +19,8 @@ import {
   removeEnvironmentIfEmpty
 } from '../../../shared/environmentDirectory';
 import { type GitRunner } from '../../../shared/gitRunner';
-import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
+import { type SharedFiles } from '../../../shared/sharedFiles';
+import { AUTOMATIC_CLAUDE_PATHS, copiedNotices, linkProjectSharedPaths } from './SharedPathsLinker';
 
 /**
  * Ambiente da pasta mãe: `<pasta>/worktrees/<ambiente>/<repo>`, uma worktree por repositório escolhido,
@@ -28,7 +29,8 @@ import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLin
 export class GitCliEnvironmentAdapter implements EnvironmentGateway {
   public constructor(
     private readonly worktrees: WorktreeGateway,
-    private readonly git: GitRunner
+    private readonly git: GitRunner,
+    private readonly files: SharedFiles
   ) {}
 
   public async provision(request: ProvisionEnvironmentRequest): Promise<ProvisionEnvironmentResult> {
@@ -51,7 +53,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
         throw failed.reason;
       }
       const shared = [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])];
-      await linkProjectSharedPaths(root, environmentDirectory, shared);
+      notices.push(...copiedNotices((await linkProjectSharedPaths(this.files, root, environmentDirectory, shared)).copied));
     } catch (error) {
       await this.undo(checkouts, environmentDirectory);
       throw error;
@@ -103,7 +105,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     }
     // A remoção da última worktree já apaga a pasta do ambiente quando ela fica vazia.
     const stillThere = await fs.lstat(environmentDirectory).then(() => true, () => false);
-    return !stillThere || removeEnvironmentIfEmpty(environmentDirectory);
+    return !stillThere || removeEnvironmentIfEmpty(this.files, environmentDirectory);
   }
 
   private async provisionCheckout(
@@ -153,6 +155,6 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     for (const checkout of checkouts) {
       await this.worktrees.remove(checkout.directory, checkout.branchName).catch(() => undefined);
     }
-    await removeEnvironmentIfEmpty(environmentDirectory);
+    await removeEnvironmentIfEmpty(this.files, environmentDirectory);
   }
 }

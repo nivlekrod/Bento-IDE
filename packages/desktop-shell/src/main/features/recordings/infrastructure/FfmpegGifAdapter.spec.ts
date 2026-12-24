@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { windowsPending } from '@bento/test-support';
+import { findTestFfmpeg, windowsPending } from '@bento/test-support';
 import { FfmpegGifAdapter, findPlaywrightFfmpeg } from './FfmpegGifAdapter';
 import { ensureRecordingsFolder } from './RecordingsFolder';
 
@@ -16,8 +16,8 @@ describe('findPlaywrightFfmpeg', () => {
     }
     fs.writeFileSync(path.join(dir, 'pw', 'ffmpeg-1011', 'ffmpeg-linux'), '');
     fs.writeFileSync(path.join(dir, 'pw', 'ffmpeg-1013', 'ffmpeg-linux'), '');
-    expect(await findPlaywrightFfmpeg({ PLAYWRIGHT_BROWSERS_PATH: path.join(dir, 'pw') })).toBe(path.join(dir, 'pw', 'ffmpeg-1013', 'ffmpeg-linux'));
-    expect(await findPlaywrightFfmpeg({ PLAYWRIGHT_BROWSERS_PATH: path.join(dir, 'nada') })).toBeNull();
+    expect(await findPlaywrightFfmpeg({ playwrightRoot: path.join(dir, 'pw'), ffmpeg: 'ffmpeg-linux' })).toBe(path.join(dir, 'pw', 'ffmpeg-1013', 'ffmpeg-linux'));
+    expect(await findPlaywrightFfmpeg({ playwrightRoot: path.join(dir, 'nada'), ffmpeg: 'ffmpeg-linux' })).toBeNull();
   });
 });
 
@@ -47,12 +47,12 @@ describe('FfmpegGifAdapter', () => {
 
 /** ffmpeg do Playwright de verdade: converte uma gravação curta em GIF. */
 describe('FfmpegGifAdapter (ffmpeg real)', async () => {
-  const ffmpeg = await findPlaywrightFfmpeg();
+  const ffmpeg = await findTestFfmpeg();
   it.skipIf(!ffmpeg)('webm → gif animado', async () => {
     // Amostra de 1,5 s gravada pelo bento-browser (96 px de largura).
     const video = path.join(__dirname, 'fixtures', 'amostra.webm');
     const output = path.join(dir, 'v.gif');
-    const result = await new FfmpegGifAdapter().fromVideo(video, output, { fps: 6, width: 640 });
+    const result = await new FfmpegGifAdapter(async () => ffmpeg).fromVideo(video, output, { fps: 6, width: 640 });
     expect(result.frames).toBeGreaterThan(1);
     expect(fs.readFileSync(output).subarray(0, 6).toString()).toBe('GIF89a');
   }, 60_000);

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit, testWorktreeRemover } from '@bento/test-support';
+import { GIT_BINARY, testGit, testSharedFiles, testWorktreeRemover } from '@bento/test-support';
 import { GitCliEnvironmentAdapter } from './GitCliEnvironmentAdapter';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
 import { GitTabWorktreeAdapter } from './GitTabWorktreeAdapter';
@@ -37,8 +37,8 @@ async function repository(dir: string): Promise<void> {
 async function fixture() {
   const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tab-wt-')));
   tempDirs.push(base);
-  const worktrees = new GitCliWorktreeAdapter(path.join(base, 'gerenciadas'), testGit, testWorktreeRemover);
-  const adapter = new GitTabWorktreeAdapter(worktrees, new GitCliEnvironmentAdapter(worktrees, testGit), testGit);
+  const worktrees = new GitCliWorktreeAdapter(path.join(base, 'gerenciadas'), testGit, testWorktreeRemover, testSharedFiles);
+  const adapter = new GitTabWorktreeAdapter(worktrees, new GitCliEnvironmentAdapter(worktrees, testGit, testSharedFiles), testGit, testSharedFiles);
   return { base, adapter, worktrees };
 }
 

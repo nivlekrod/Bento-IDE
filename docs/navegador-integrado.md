@@ -17,7 +17,7 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 - Abre sozinha: a aba Navegador abre (sem roubar o foco) quando o MCP conecta e a cada comando que ele manda pelo proxy, no máximo um aviso a cada 3 s. Fechar a aba não impede: o próximo comando do Claude abre de novo, na aba do Bento cujo Claude pediu (o navegador é da aba, qualquer worktree que o Claude dela use).
 - Transmissão que não começa (página carregando, Chromium reiniciando) solta a página e tenta de novo a cada 1 s; um novo pedido do painel também a reanima. O painel, rodando e sem nenhuma imagem, pede de novo a cada 4 s. Antes uma única falha deixava o painel com a bolinha verde e sem imagem até a página mudar.
 - Abertura do Bento: Chromium com perfil na pasta `browser` que sobrou de um Bento morto à força é encerrado e o perfil apagado (`OrphanBrowserReaper`), antes do primeiro navegador da sessão subir.
-- Chromium: o que o Playwright já baixou em `~/.cache/ms-playwright/chromium-*` (o mais novo). `BENTO_BROWSER_PATH` sobrescreve; `PLAYWRIGHT_BROWSERS_PATH` também é respeitado.
+- Chromium: o que o Playwright já baixou em `~/.cache/ms-playwright/chromium-*` (o mais novo). No Windows: `%LOCALAPPDATA%\ms-playwright` e, sem ele, o Chrome ou o Edge instalado. `BENTO_BROWSER_PATH` sobrescreve; `PLAYWRIGHT_BROWSERS_PATH` também é respeitado.
 - Perfis: pasta `browser` da config do Bento (`BENTO_BROWSER_DIR` sobrescreve), 0700, apagada ao parar.
 - Código: `core-domain/features/browser-preview` (regras), `main/features/browser-preview` (processo, CDP, screencast, registro, IPC), `renderer/features/browser-preview` (botão do globo), `bento-theia-extension/src/browser/BentoBrowserWidget.ts` e `BentoBrowserContribution.ts` (aba do editor), `main/bootstrap/buildBrowserPreview.ts`.
 
@@ -57,7 +57,7 @@ O bento-browser sobe com `--caps devtools`, que liga as ferramentas de vídeo do
    - `browser_video_show_actions`, que marca cada ação com um círculo no ponto do clique, um contorno no elemento e um balão com o nome da ação;
    - `browser_video_chapter`, que mostra um cartão de título para cada etapa;
    - `browser_stop_video`, que salva o `.webm`.
-2. GIF, no bento-ide: `convert_video_to_gif` com o caminho do vídeo. Usa o ffmpeg que o Playwright baixa (`~/.cache/ms-playwright/ffmpeg-*`), que só gera PNG; o `gifenc` monta o GIF.
+2. GIF, no bento-ide: `convert_video_to_gif` com o caminho do vídeo. Usa o ffmpeg que o Playwright baixa (`~/.cache/ms-playwright/ffmpeg-*`; no Windows, `%LOCALAPPDATA%\ms-playwright`), que só gera PNG; o `gifenc` monta o GIF.
 3. Quadro, no bento-ide: `draw_flow_on_board` com título, passos (id, nome, descrição e print opcional) e ligações. O fluxo entra no Quadro do workspace da aba, abaixo do que já existe. Se o Quadro estiver aberto, os elementos aparecem na hora, sem recarregar. Para ideias e listas sem print, `write_on_board` recebe só o texto (e o `format`): texto e checklist vão soltos, sem caixa; lista e notas viram cartões; `A -> B` vira caixas e setas.
 
 O Claude da aba recebe essas orientações no prompt do sistema. Elas valem para um Claude aberto depois da atualização: use ↺ na aba.

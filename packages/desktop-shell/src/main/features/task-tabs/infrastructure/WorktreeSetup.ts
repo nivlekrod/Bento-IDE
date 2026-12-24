@@ -1,10 +1,17 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { type SharedFiles } from '../../../shared/sharedFiles';
 import { linkSharedDependencies } from './SharedDependencyLinker';
 import { addExcludeEntries } from './GitInfoExclude';
-import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
+import { AUTOMATIC_CLAUDE_PATHS, copiedNotices, linkProjectSharedPaths } from './SharedPathsLinker';
 import { resolveCommonGitDir, resolveDependencySource } from './gitRepoQueries';
+
+/** O git e o link de arquivo do sistema, escolhidos no bootstrap. */
+export interface WorktreeTools {
+  readonly git: GitRunner;
+  readonly files: SharedFiles;
+}
 
 export interface WorktreeSetupRequest {
   readonly projectRootPath: string;
@@ -35,14 +42,16 @@ async function copyEnvFiles(sourceDir: string, targetDir: string): Promise<void>
  * quais são: `.env` copiado, dependências (`node_modules`, `.venv`) e pastas compartilhadas por link
  * (sempre `.claude/skills` e `.claude/commands`), e os links fora do git pelo `info/exclude`. Nunca
  * sobrescreve o que a worktree já tem. `.env` antes dos links: um `.env` compartilhado vira link e a
- * cópia não pode escrever através dele.
+ * cópia não pode escrever através dele. Devolve os avisos para a pessoa.
  */
-export async function applyWorktreeSetup(git: GitRunner, request: WorktreeSetupRequest, targetDir: string): Promise<void> {
+export async function applyWorktreeSetup(tools: WorktreeTools, request: WorktreeSetupRequest, targetDir: string): Promise<string[]> {
+  const { git, files } = tools;
   await copyEnvFiles(request.projectRootPath, targetDir);
   const dependencySource = await resolveDependencySource(git, request.projectRootPath, request.baseBranch);
   const report = await linkSharedDependencies(dependencySource, targetDir);
-  const shared = await linkProjectSharedPaths(request.projectRootPath, targetDir, [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])]);
+  const shared = await linkProjectSharedPaths(files, request.projectRootPath, targetDir, [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])]);
   await excludeFromGit(git, targetDir, [...report.linked, ...shared.linked.map((item) => `/${item}`)]);
+  return copiedNotices(shared.copied);
 }
 
 async function excludeFromGit(git: GitRunner, targetDir: string, toExclude: ReadonlyArray<string>): Promise<void> {
@@ -56,7 +65,7 @@ async function excludeFromGit(git: GitRunner, targetDir: string, toExclude: Read
  * Skills instaladas depois de a worktree existir (R74): o mesmo link de `.claude/skills` da criação,
  * fora do git. Nunca sobrescreve: pasta própria da worktree ganha só os itens que faltam.
  */
-export async function linkProjectSkills(git: GitRunner, projectRootPath: string, targetDir: string): Promise<void> {
-  const shared = await linkProjectSharedPaths(projectRootPath, targetDir, ['.claude/skills']);
-  await excludeFromGit(git, targetDir, shared.linked.map((item) => `/${item}`));
+export async function linkProjectSkills(tools: WorktreeTools, projectRootPath: string, targetDir: string): Promise<void> {
+  const shared = await linkProjectSharedPaths(tools.files, projectRootPath, targetDir, ['.claude/skills']);
+  await excludeFromGit(tools.git, targetDir, shared.linked.map((item) => `/${item}`));
 }

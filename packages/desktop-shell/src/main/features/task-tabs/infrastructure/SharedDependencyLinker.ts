@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { comparableText } from '../../../shared/comparableText';
 
 interface SharingRule {
   readonly dirName: string;
@@ -41,7 +42,7 @@ export interface DependencyLinkReport {
 async function hashIfExists(filePath: string): Promise<string | null> {
   try {
     const content = await fs.readFile(filePath);
-    return createHash('sha256').update(content).digest('hex');
+    return createHash('sha256').update(comparableText(content)).digest('hex');
   } catch {
     return null;
   }

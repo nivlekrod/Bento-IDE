@@ -12,13 +12,23 @@ describe('ChromiumLocator', () => {
     ]);
   });
 
-  it('acha o executável no cache e cai fora sem cache', async () => {
+  it('do Playwright, o mais novo que tem o executável; sem nenhum, o instalado na máquina; sem nada, null', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-pw-'));
-    const dir = path.join(root, 'chromium-1300', 'chrome-linux64');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'chrome'), '#!/bin/sh\n', { mode: 0o755 });
-    expect(await findChromiumBinary({ PLAYWRIGHT_BROWSERS_PATH: root })).toBe(path.join(dir, 'chrome'));
-    expect(await findChromiumBinary({ PLAYWRIGHT_BROWSERS_PATH: path.join(root, 'nada') })).toBeNull();
+    const add = (...parts: string[]): string => {
+      const file = path.join(root, ...parts);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '', { mode: 0o755 });
+      return file;
+    };
+    const places = { chosen: null, playwrightRoot: path.join(root, 'pw'), chromium: ['novo/chrome', 'antigo/chrome'], ffmpeg: 'ffmpeg', installed: [path.join(root, 'nada'), path.join(root, 'edge')] };
+    expect(await findChromiumBinary(places)).toBeNull();
+    const edge = add('edge');
+    expect(await findChromiumBinary(places)).toBe(edge);
+    const older = add('pw', 'chromium-1300', 'antigo', 'chrome');
+    fs.mkdirSync(path.join(root, 'pw', 'chromium-1400'));
+    expect(await findChromiumBinary(places)).toBe(older);
+    expect(await findChromiumBinary({ ...places, chosen: edge })).toBe(edge);
+    expect(await findChromiumBinary({ ...places, chosen: path.join(root, 'nada') })).toBeNull();
     await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });

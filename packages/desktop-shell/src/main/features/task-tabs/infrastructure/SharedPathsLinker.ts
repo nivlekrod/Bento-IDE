@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type AutomaticShare } from '../../../../shared/contracts/task-tabs-ipc';
+import { type SharedFiles } from '../../../shared/sharedFiles';
 import { type DependencyLinkReport, DIRECTORY_LINK, type SkippedLink } from './SharedDependencyLinker';
 
 /**
@@ -21,31 +22,43 @@ async function exists(target: string): Promise<boolean> {
   );
 }
 
-async function symlinkTo(source: string, dest: string, isDirectory: boolean): Promise<void> {
+async function place(files: SharedFiles, source: string, dest: string): Promise<'linked' | 'copied'> {
   await fs.mkdir(path.dirname(dest), { recursive: true });
-  await fs.symlink(await fs.realpath(source), dest, isDirectory ? DIRECTORY_LINK : 'file');
+  const real = await fs.realpath(source);
+  if (!(await fs.stat(real)).isDirectory()) {
+    return files.share(real, dest);
+  }
+  await fs.symlink(real, dest, DIRECTORY_LINK);
+  return 'linked';
+}
+
+export interface SharedPathsReport extends DependencyLinkReport {
+  /** Entre os `linked`, os que só deu para copiar: mudança neles não volta para a raiz. */
+  readonly copied: ReadonlyArray<string>;
 }
 
 interface LinkOutcome {
   readonly linked: ReadonlyArray<string>;
+  readonly copied?: ReadonlyArray<string>;
   readonly reason: string | null;
 }
 
 /** A worktree já tem a pasta (parte dela versionada): liga só os itens que faltam dentro dela. */
-async function linkMissingChildren(source: string, dest: string, relative: string): Promise<LinkOutcome> {
+async function linkMissingChildren(files: SharedFiles, source: string, dest: string, relative: string): Promise<LinkOutcome> {
   const linked: string[] = [];
+  const copied: string[] = [];
   for (const entry of await fs.readdir(source)) {
     const childDest = path.join(dest, entry);
     if (!(await exists(childDest))) {
-      const childStat = await fs.stat(path.join(source, entry));
-      await symlinkTo(path.join(source, entry), childDest, childStat.isDirectory());
+      const how = await place(files, path.join(source, entry), childDest);
       linked.push(`${relative}/${entry}`);
+      copied.push(...(how === 'copied' ? [`${relative}/${entry}`] : []));
     }
   }
-  return { linked, reason: linked.length === 0 ? 'já existe na worktree' : null };
+  return { linked, copied, reason: linked.length === 0 ? 'já existe na worktree' : null };
 }
 
-async function linkOne(rootDir: string, targetDir: string, relative: string): Promise<LinkOutcome> {
+async function linkOne(files: SharedFiles, rootDir: string, targetDir: string, relative: string): Promise<LinkOutcome> {
   const source = path.resolve(rootDir, relative);
   const dest = path.resolve(targetDir, relative);
   if (!isInside(rootDir, source) || !isInside(targetDir, dest) || relative.split(/[\\/]/)[0] === '.git') {
@@ -56,31 +69,34 @@ async function linkOne(rootDir: string, targetDir: string, relative: string): Pr
     return { linked: [], reason: 'não existe na raiz' };
   }
   if (!(await exists(dest))) {
-    await symlinkTo(source, dest, stat.isDirectory());
-    return { linked: [relative], reason: null };
+    const how = await place(files, source, dest);
+    return { linked: [relative], copied: how === 'copied' ? [relative] : [], reason: null };
   }
   const destStat = await fs.lstat(dest);
   if (stat.isDirectory() && destStat.isDirectory() && !destStat.isSymbolicLink()) {
-    return linkMissingChildren(source, dest, relative);
+    return linkMissingChildren(files, source, dest, relative);
   }
   return { linked: [], reason: 'já existe na worktree' }; // o que a branch versiona prevalece
 }
 
 /**
- * Liga pastas/arquivos da raiz para dentro da worktree por symlink. Nunca sobrescreve nada
+ * Liga pastas/arquivos da raiz para dentro da worktree. Nunca sobrescreve nada
  * e uma falha em um item não derruba a criação da aba.
  */
 export async function linkProjectSharedPaths(
+  files: SharedFiles,
   rootDir: string,
   targetDir: string,
   relativePaths: ReadonlyArray<string>
-): Promise<DependencyLinkReport> {
+): Promise<SharedPathsReport> {
   const linked: string[] = [];
+  const copied: string[] = [];
   const skipped: SkippedLink[] = [];
   for (const relative of new Set(relativePaths)) {
     try {
-      const outcome = await linkOne(rootDir, targetDir, relative);
+      const outcome = await linkOne(files, rootDir, targetDir, relative);
       linked.push(...outcome.linked);
+      copied.push(...(outcome.copied ?? []));
       if (outcome.reason !== null) {
         skipped.push({ name: relative, reason: outcome.reason });
       }
@@ -88,13 +104,19 @@ export async function linkProjectSharedPaths(
       skipped.push({ name: relative, reason: error instanceof Error ? error.message : 'erro ao criar link' });
     }
   }
-  return { linked, skipped };
+  return { linked, copied, skipped };
 }
 
-async function isOwnedLink(dest: string, source: string): Promise<boolean> {
+/** Aviso para a pessoa sobre o que ficou como cópia; vazio quando tudo foi ligado. */
+export function copiedNotices(copied: ReadonlyArray<string>): string[] {
+  return copied.map((item) => `${item}: a worktree ficou com uma cópia (outro disco, sem link de arquivo). Mudança em um lado não chega ao outro.`);
+}
+
+async function isOwnedLink(files: SharedFiles, dest: string, source: string): Promise<boolean> {
   const stat = await fs.lstat(dest).catch(() => null);
   if (!stat?.isSymbolicLink()) {
-    return false; // pasta/arquivo real (versionado ou do usuário): nunca apagar
+    // Pasta/arquivo real (versionado ou do usuário) nunca sai; só o outro nome do arquivo da raiz.
+    return stat?.isFile() === true && files.isShared(dest, source);
   }
   const target = path.resolve(path.dirname(dest), await fs.readlink(dest));
   const sourceReal = await fs.realpath(source).catch(() => source);
@@ -117,10 +139,10 @@ async function pruneEmptyParents(workspaceDir: string, start: string): Promise<v
   }
 }
 
-async function removeOwnedChildren(dest: string, source: string): Promise<number> {
+async function removeOwnedChildren(files: SharedFiles, dest: string, source: string): Promise<number> {
   let removed = 0;
   for (const entry of await fs.readdir(dest).catch(() => [])) {
-    if (await isOwnedLink(path.join(dest, entry), path.join(source, entry))) {
+    if (await isOwnedLink(files, path.join(dest, entry), path.join(source, entry))) {
       await removeLink(path.join(dest, entry));
       removed += 1;
     }
@@ -128,25 +150,26 @@ async function removeOwnedChildren(dest: string, source: string): Promise<number
   return removed;
 }
 
-async function unlinkOne(rootDir: string, workspaceDir: string, relative: string): Promise<number> {
+async function unlinkOne(files: SharedFiles, rootDir: string, workspaceDir: string, relative: string): Promise<number> {
   const dest = path.resolve(workspaceDir, relative);
   const source = path.resolve(rootDir, relative);
   if (!isInside(workspaceDir, dest) || !isInside(rootDir, source)) {
     return 0;
   }
   let removed = 0;
-  if (await isOwnedLink(dest, source)) {
+  if (await isOwnedLink(files, dest, source)) {
     await removeLink(dest);
     removed = 1;
   } else if ((await fs.lstat(dest).catch(() => null))?.isDirectory()) {
-    removed = await removeOwnedChildren(dest, source);
+    removed = await removeOwnedChildren(files, dest, source);
   }
   await pruneEmptyParents(workspaceDir, path.dirname(dest));
   return removed;
 }
 
-/** Remove de cada worktree apenas os symlinks que apontam para a raiz. Retorna quantos saíram. */
+/** Remove de cada worktree apenas os links para a raiz. Retorna quantos saíram. */
 export async function unlinkProjectSharedPaths(
+  files: SharedFiles,
   rootDir: string,
   workspaceDirs: ReadonlyArray<string>,
   relativePaths: ReadonlyArray<string>
@@ -154,7 +177,7 @@ export async function unlinkProjectSharedPaths(
   let removed = 0;
   for (const workspaceDir of workspaceDirs) {
     for (const relative of relativePaths) {
-      removed += await unlinkOne(rootDir, workspaceDir, relative).catch(() => 0);
+      removed += await unlinkOne(files, rootDir, workspaceDir, relative).catch(() => 0);
     }
   }
   return removed;

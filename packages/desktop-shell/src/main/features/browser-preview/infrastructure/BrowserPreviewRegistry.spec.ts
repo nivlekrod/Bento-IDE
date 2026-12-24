@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 
 // Porta fixa só em 127.0.0.1, offset exclusivo deste arquivo (R12): 39300 + 2010..2014. Sem Chromium.
@@ -20,6 +21,7 @@ function connect(port: number): Promise<net.Socket> {
 describe('BrowserPreviewRegistry: porta da aba e aviso de uso pela IA', () => {
   const connected: string[] = [];
   const registry = new BrowserPreviewRegistry({
+    processes: testProcessTrees,
     findBinary: async () => '/bin/false',
     profileRoot: root,
     resolvePortOffset: async () => 2010,

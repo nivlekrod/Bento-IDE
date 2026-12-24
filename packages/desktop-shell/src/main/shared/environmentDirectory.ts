@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { type SharedFiles } from './sharedFiles';
 
 /** Marca da pasta de ambiente: só pasta com ela é apagada pelo Bento dentro da pasta vinculada. */
 export const ENVIRONMENT_MARKER = '.bento-ambiente';
@@ -48,17 +49,19 @@ export async function findEnvironmentRoot(directory: string): Promise<string | n
   return null;
 }
 
-/** Só marca, links e pastas vazias (ou só com isso): nada do usuário. */
-async function onlyBentoLeftovers(directory: string): Promise<boolean> {
+/** Só marca, links, arquivos que ainda são os da pasta vinculada (`source`) e pastas só com isso: nada do usuário. */
+async function onlyBentoLeftovers(files: SharedFiles, directory: string, source: string): Promise<boolean> {
   const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => null);
   if (!entries) {
     return false;
   }
   for (const entry of entries) {
+    const target = path.join(directory, entry.name);
+    const original = path.join(source, entry.name);
     const disposable =
       entry.isSymbolicLink() ||
-      (entry.isFile() && entry.name === ENVIRONMENT_MARKER) ||
-      (entry.isDirectory() && (await onlyBentoLeftovers(path.join(directory, entry.name))));
+      (entry.isFile() && (entry.name === ENVIRONMENT_MARKER || (await files.isShared(target, original)))) ||
+      (entry.isDirectory() && (await onlyBentoLeftovers(files, target, original)));
     if (!disposable) {
       return false;
     }
@@ -67,8 +70,9 @@ async function onlyBentoLeftovers(directory: string): Promise<boolean> {
 }
 
 /** Apaga a pasta do ambiente quando já não tem worktree nem arquivo de verdade; links saem sem seguir o alvo. */
-export async function removeEnvironmentIfEmpty(environmentDirectory: string): Promise<boolean> {
-  if (!(await onlyBentoLeftovers(environmentDirectory))) {
+export async function removeEnvironmentIfEmpty(files: SharedFiles, environmentDirectory: string): Promise<boolean> {
+  const linkedFolder = path.dirname(path.dirname(environmentDirectory));
+  if (!(await onlyBentoLeftovers(files, environmentDirectory, linkedFolder))) {
     return false;
   }
   await fs.rm(environmentDirectory, { recursive: true, force: true });

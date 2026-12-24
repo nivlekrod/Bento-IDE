@@ -6,15 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, findTestChromium, testProcessTrees } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
-import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
 import { FlowRecorder } from './FlowRecorder';
 import { FlowRunner } from './FlowRunner';
 import { FlowStore } from './FlowStore';
 import { SessionStore } from './SessionStore';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const pwTest = require.resolve('playwright/test', { paths: [path.dirname(require.resolve('@playwright/mcp/package.json'))] });
 const SENHA = 'S3nha-QA!';
 const LOGIN_PAGE =
@@ -84,7 +83,7 @@ describe.skipIf(!binary)('perfis de sessão e fluxos com parâmetros e segredos'
     server = http.createServer(handle);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    browser = new HeadlessBrowserProcess({ binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
+    browser = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
     endpoint = (await browser.start(() => undefined)).httpUrl;
   }, 30_000);
 

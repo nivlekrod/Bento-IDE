@@ -8,12 +8,12 @@ import {
   ExternalToolsCheckAdapter,
   GithubReleaseUpdateAdapter
 } from '../features/app-release';
-import { findChromiumBinary } from '../features/browser-preview';
 import { ClaudeBinaryResolver } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { JsonFileToolsSettingsRepository } from '../features/tools-settings';
 import { APP_UPDATE_IPC_CHANNELS } from '../../shared/contracts/app-update-ipc';
 import { resolveEnvOrConfigFile } from './bentoPaths';
+import { findSystemChromium } from './systemBrowser';
 
 export interface AppRelease {
   /** Começa a procurar atualização e avisa se falta algum programa na máquina. */
@@ -55,7 +55,7 @@ async function warnMissingTools(): Promise<void> {
   const checker = new ExternalToolsCheckAdapter({
     hasTmux: () => fs.access('/usr/bin/tmux', fs.constants.X_OK).then(() => true, () => false),
     findClaude: () => new ClaudeBinaryResolver().findClaudeBinary(),
-    findChromium: () => findChromiumBinary()
+    findChromium: findSystemChromium
   });
   const missing = await checker.findMissing();
   if (missing.length > 0) {

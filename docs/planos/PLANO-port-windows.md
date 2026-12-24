@@ -51,11 +51,11 @@ A porta `TerminalSessionGateway` recebe hoje `command` como script de `sh`. Vira
 Pronto: `yarn check:all` e `yarn build` verdes no Windows, com cada teste pulado listado com motivo.
 
 ### M2. Git, worktrees, junctions e revisão
-Remoção segura (`WorktreeRemover`, já entregue com o M1 porque o CI precisou dela), hardlink para arquivo compartilhado, CRLF, acentos, origem de arquivo.
+Remoção segura (`WorktreeRemover`, já entregue com o M1 porque o CI precisou dela), hardlink para arquivo compartilhado, CRLF, acentos, origem de arquivo. Adiantado do M5: achar Chrome, Edge e Chromium do Playwright no Windows e encerrar o navegador com os filhos (`ProcessTrees`), para os testes de navegador rodarem já.
 Pronto: teste com junction real prova o alvo intacto em todos os caminhos de remoção.
 
 ### M3. Claude, cofre, MCP e processos
-Localizador do Claude, login, árvore de processos, hooks HTTP, comando estruturado, cofre depois do `whenReady`, `EACCES` nas portas.
+Localizador do Claude, login, Theia pelo `ProcessTrees`, hooks HTTP, comando estruturado, cofre depois do `whenReady`, `EACCES` nas portas.
 Pronto: nenhum `spawn` dá `EINVAL`, matar o pai leva os netos, script do Linux idêntico.
 
 ### M4. Terminal e espelho de comandos
@@ -63,7 +63,7 @@ Pronto: nenhum `spawn` dá `EINVAL`, matar o pai leva os netos, script do Linux 
 Pronto: a mesma suíte de contrato passa em `tmux` e no serviço; 50 aberturas sem `conhost` sobrando; sessões sobrevivem ao app.
 
 ### M5. Navegador, Docker, pacote e CI
-Chrome/Edge/Playwright, memória e disco por aba, volumes do Docker, NSIS e Portable, ícone, `latest.yml`, release conjunta.
+Memória e disco por aba, volumes do Docker, NSIS e Portable, ícone, `latest.yml`, release conjunta.
 Pronto: instalar, atualizar e desinstalar sem matar sessões; AppImage continua saindo igual.
 
 A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada teste nasce no marco dele.

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit } from '@bento/test-support';
+import { GIT_BINARY, testGit, testSharedFiles } from '@bento/test-support';
 import { FileSkillCatalogAdapter } from './FileSkillCatalogAdapter';
 import { FsProjectSkillsAdapter } from './FsProjectSkillsAdapter';
 import { SKILL_MARKER_FILE } from './skillFolder';
@@ -29,7 +29,7 @@ async function setup() {
   if (!skill) {
     throw new Error('bento-abas fora do catálogo');
   }
-  return { adapter: new FsProjectSkillsAdapter(catalog, testGit), skill };
+  return { adapter: new FsProjectSkillsAdapter(catalog, testGit, testSharedFiles), skill };
 }
 
 beforeEach(async () => {
@@ -41,6 +41,17 @@ afterEach(async () => {
 });
 
 describe('skills do Bento em arquivos de verdade (git real)', () => {
+  it('skill versionada pelo time e baixada com CRLF continua igual à do Bento', async () => {
+    const project = await repo('crlf');
+    const { adapter, skill } = await setup();
+    await adapter.install(project, skill);
+    const file = path.join(project, '.claude/skills/bento-abas/SKILL.md');
+    await fs.writeFile(file, (await fs.readFile(file, 'utf-8')).replaceAll('\n', '\r\n'));
+    expect((await adapter.inspect(project, 'bento-abas')).hash).toBe(skill.hash);
+    await fs.appendFile(file, 'mudança do time');
+    expect((await adapter.inspect(project, 'bento-abas')).hash).not.toBe(skill.hash);
+  });
+
   it('instala em .claude/skills/bento-abas com a marca e fora do git; remover desfaz os dois', async () => {
     const project = await repo('proj');
     const { adapter, skill } = await setup();
