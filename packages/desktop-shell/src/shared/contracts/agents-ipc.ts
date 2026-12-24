@@ -1,5 +1,6 @@
 import { type AgentsOverviewDto, type BoardDigest, type TabsMemoryDto } from '@bento/core-domain';
 import { type IpcResponse } from './ipc-response';
+import { type RemindersBridgeApi } from './reminders-ipc';
 
 export const AGENTS_IPC_CHANNELS = {
   LIST: 'bento:agents:list',
@@ -17,6 +18,8 @@ export interface BoardFlowAddedDto {
   readonly elements: ReadonlyArray<unknown>;
   readonly files: Readonly<Record<string, unknown>>;
   readonly removedIds?: ReadonlyArray<string>;
+  /** Cartões dos lembretes: elemento com o mesmo id substitui o que está no quadro. */
+  readonly replace?: boolean;
 }
 
 export interface AgentsBridgeApi {
@@ -28,4 +31,6 @@ export interface AgentsBridgeApi {
   /** Quadro só em texto; com filtro, só os itens que contêm o texto (tags de lembrete). */
   boardDigest(workspaceId: string, filter?: string): Promise<IpcResponse<BoardDigest>>;
   onFlowAdded(listener: (flow: BoardFlowAddedDto) => void): () => void;
+  /** Lembretes do workspace (R79), que viram cartões na área "Lembretes" do Quadro. */
+  readonly reminders: RemindersBridgeApi;
 }

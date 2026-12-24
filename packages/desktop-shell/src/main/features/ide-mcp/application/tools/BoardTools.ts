@@ -52,7 +52,7 @@ export const BOARD_TOOLS: ReadonlyArray<McpTool> = [
     name: 'write_on_board',
     description:
       'Escreve no Quadro do workspace da aba, abaixo do que já existe. format: text (corrido) e checklist ("- [ ]", "- [x]") ' +
-      'sem caixa, use em lembrete e to-do; list, note, notes (um post-it por item) em cartões; flow só se pedirem ' +
+      'sem caixa, use em nota e to-do (pendência a lembrar: add_reminder); list, note, notes (um post-it por item) em cartões; flow só se pedirem ' +
       'fluxo ("A -> B", "A -[rótulo]-> B", "Nome: detalhe"). Sem format: seta → flow, caixinha → checklist, resto → text.',
     inputSchema: {
       type: 'object',

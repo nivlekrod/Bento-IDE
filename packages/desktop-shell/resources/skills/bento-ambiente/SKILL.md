@@ -5,6 +5,7 @@ description: Use antes de subir serviços ou escolher porta numa aba do Bento, c
 
 # Ambiente da aba: containers, portas e comandos
 
+Regra do projeto vence: se o CLAUDE.md, uma skill ou um hook do projeto define o fluxo (quando abrir aba, base, nome de branch, esperar ok, review), siga o projeto; esta skill só diz como chamar as ferramentas do Bento.
 Ferramentas do bento-ide: `mcp__bento-ide__list_environment_resources` e `mcp__bento-ide__execute_ide_command`. Terminal é o Bash do próprio Claude, que roda na pasta da aba.
 
 ## Qual usar
@@ -31,6 +32,7 @@ execute_ide_command {"command": "core.redo"}
 - Depois, `open_local_app` com essa porta (skill bento-navegador).
 - Worktree de repositório único com compose: o Bento já junta banco e afins com a pasta original (o `up` diz "Running") e o app ganha a cópia `<app>-bento-aba<n>` na porta da aba. Não mexa em `COMPOSE_PROJECT_NAME` nem `COMPOSE_FILE`.
 - Se o compose não pôde ser compartilhado, a aba fica isolada e o Bento diz o motivo.
+- Projeto com portas e comando próprios (compose, `.env`, script): suba pelo comando dele; o `BENTO_PORT_OFFSET` só soma em cima da porta do projeto (8080 vira 8080 + offset nesta aba).
 
 ## Limites
 - Containers de outra worktree são de outra aba: reaproveite pela porta; não pare nem recrie sem pedido.

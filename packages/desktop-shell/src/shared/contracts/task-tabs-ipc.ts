@@ -73,6 +73,8 @@ export interface SetClaudeTerminalResult {
   readonly browserOutdated: boolean;
   /** Versão do Claude Code mais velha que a mínima do Bento; null se está em dia. */
   readonly claudeOutdated: string | null;
+  /** O Claude aberto não vê as ferramentas novas do bento-ide: versão do Bento com que abriu ("anterior" = desconhecida). */
+  readonly toolsOutdated: string | null;
 }
 
 export interface TabsChangedEvent {

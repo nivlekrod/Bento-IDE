@@ -23,11 +23,12 @@ function memoryRepo(): TaskTabRepository {
 }
 
 const workspaceRepo = {
+  findAll: async () => [{ id: 'ws', name: { value: 'Loja' }, projects: [{ id: 'p', name: 'Loja', path: { value: '/loja' } }] }],
   findById: async (id: string) =>
     id === 'ws' ? { projects: [{ id: 'p', name: 'Loja', path: { value: '/loja' }, sharedPaths: ['dados'], mainBranches: ['main'] }] } : null
 } as unknown as WorkspaceRepository;
 
-function harness(prepareFails = false) {
+function harness(prepareFails = false, visible: string | null = null) {
   const repo = memoryRepo();
   const lru = new LruViewSlotPolicy(3);
   let seq = 0;
@@ -49,7 +50,9 @@ function harness(prepareFails = false) {
         return {} as never;
       }
     },
-    sendToHost: (channel, payload) => void events.push([channel, payload])
+    sendToHost: (channel, payload) => void events.push([channel, payload]),
+    tabSessions: { readAll: async () => (await repo.findAll()).map((tab) => ({ session: `${tab.tmuxSessionName}_claude`, alive: true, shellInFront: false })) },
+    visibleTabId: () => visible
   });
   return { repo, openTaskTab, gateway, prompts, events, lru };
 }
@@ -88,5 +91,22 @@ describe('open_tab no main', () => {
     expect(() => late.openTab('t', { title: 'x', prompt: 'p', folder: { kind: 'same' } })).toThrow('ainda está abrindo');
     late.bind(harness().gateway);
     await expect(late.openTab('nao-existe', { title: 'x', prompt: 'p', folder: { kind: 'same' } })).rejects.toThrow('não encontrado');
+  });
+
+  it('list_tabs: abas do workspace pelo registro, com a da tela e o Claude de cada uma; o tardio repassa', async () => {
+    const h = harness(false, 'tab-2-abcdef');
+    const source = await h.openTaskTab.execute({ workspaceId: 'ws', projectId: 'p', projectName: 'Loja', projectRootPath: '/loja', title: 'Origem' });
+    if (!source.ok) {
+      throw new Error('não abriu');
+    }
+    await h.gateway.openTab(source.value.activeTab.id, { title: 'Nova', prompt: 'p', folder: { kind: 'same' } });
+    const late = new LateTabsGateway();
+    late.bind(h.gateway);
+    const listed = await late.listTabs(source.value.activeTab.id, false);
+    expect(listed.workspaces.map((item) => [item.name, item.count])).toEqual([['Loja', 2]]);
+    expect(listed.workspaces[0]?.tabs.map((tab) => [tab.title, tab.current, tab.visible, tab.claude])).toEqual([
+      ['Origem', true, false, 'running'],
+      ['Nova', false, true, 'running']
+    ]);
   });
 });

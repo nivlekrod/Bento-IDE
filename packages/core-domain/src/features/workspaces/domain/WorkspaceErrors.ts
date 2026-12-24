@@ -44,3 +44,21 @@ export class InvalidWorkspaceOrderError extends DomainError {
     super('INVALID_WORKSPACE_ORDER', 'A nova ordem precisa ter todos os workspaces, cada um uma vez.');
   }
 }
+
+export class InvalidReminderError extends DomainError {
+  public constructor(message: string) {
+    super('INVALID_REMINDER', message);
+  }
+}
+
+export class ReminderNotFoundError extends DomainError {
+  public constructor(reminderId: string) {
+    super('REMINDER_NOT_FOUND', `Lembrete "${reminderId}" não encontrado neste workspace (veja list_reminders).`);
+  }
+}
+
+export class ReminderLimitError extends DomainError {
+  public constructor(limit: number) {
+    super('REMINDER_LIMIT', `O workspace já tem ${limit} lembretes: remova os concluídos antes de criar outro.`);
+  }
+}

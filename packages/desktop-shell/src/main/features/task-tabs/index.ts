@@ -11,10 +11,13 @@ export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher'
 export { readClaudeVersion } from './infrastructure/claudeCliVersion';
 export { ClaudeHibernation } from './infrastructure/ClaudeHibernation';
 export { ClaudeConversations } from './infrastructure/ClaudeConversations';
+export { JsonFileClaudeLaunchRepository } from './infrastructure/JsonFileClaudeLaunchRepository';
+export { type ClaudeLaunchStamps, launchVersionIfStale, UNKNOWN_LAUNCH_VERSION } from './infrastructure/claudeLaunchStamp';
 export { SessionSnapshots } from './infrastructure/SessionSnapshots';
 export { JsonFileTaskTabRepository } from './infrastructure/JsonFileTaskTabRepository';
 export { type MemorySource, projectRootOf, SharedProjectMemory } from './infrastructure/SharedProjectMemory';
 export { TheiaBackendProcessManager } from './infrastructure/TheiaBackendProcessManager';
+export { reapOrphanTheiaBackends } from './infrastructure/orphanTheiaBackends';
 export { LruWebContentsViewPool } from './infrastructure/LruWebContentsViewPool';
 export { TaskTabIpcController } from './ipc/TaskTabIpcController';
 export { ClaudePanelWidthIpcController } from './ipc/ClaudePanelWidthIpcController';

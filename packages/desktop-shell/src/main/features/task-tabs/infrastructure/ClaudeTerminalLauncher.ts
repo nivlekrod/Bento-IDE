@@ -8,6 +8,7 @@ import {
   type ToolsSettingsDto
 } from '@bento/core-domain';
 import { buildClaudeCommand, type ConversationFlags } from './claudeCommand';
+import { type ClaudeLaunchStamps, trackClaudeLaunch } from './claudeLaunchStamp';
 
 const SESSION_NAME_PATTERN = /^bento_[A-Za-z0-9_.-]{1,120}$/;
 
@@ -35,6 +36,8 @@ export interface ClaudeTerminalLaunch {
   readonly browserOutdated: boolean;
   /** Versão do Claude Code mais velha que a mínima (`MIN_CLAUDE_VERSION`); null se está em dia ou é desconhecida. */
   readonly claudeOutdated: string | null;
+  /** O Claude que já estava aberto nasceu com outro catálogo do bento-ide: a versão do Bento de então (R75). */
+  readonly toolsOutdated: string | null;
 }
 
 export interface ClaudeTerminalLauncherDeps {
@@ -71,6 +74,8 @@ export interface ClaudeTerminalLauncherDeps {
     readonly set: (tabId: string, sessionId: string) => Promise<void>;
   };
   readonly newSessionId?: () => string;
+  /** Com que Bento (e catálogo do MCP) o Claude de cada aba nasceu. */
+  readonly launches?: ClaudeLaunchStamps;
 }
 
 
@@ -110,6 +115,7 @@ export class ClaudeTerminalLauncher {
       ...(await this.conversationFlags(tab.tabId, sessionName, resumeNow))
     });
 
+    const born = await this.sessionBornNow(sessionName);
     await this.deps.terminalGateway.ensureSession({
       sessionName,
       workingDirectory: tab.workspaceDirectory,
@@ -127,8 +133,14 @@ export class ClaudeTerminalLauncher {
       workingDirectory: tab.workspaceDirectory,
       accountLabel: this.rememberAccount(sessionName, existed ? null : (account?.label ?? null)),
       browserOutdated: await this.browserOutdated(tab.tabId, relaunch),
-      claudeOutdated: cli.outdated
+      claudeOutdated: cli.outdated,
+      toolsOutdated: await trackClaudeLaunch(this.deps.launches, tab.tabId, born)
     };
+  }
+
+  /** A sessão ainda não existe: o Claude nasce neste `ensureSession`. */
+  private async sessionBornNow(sessionName: string): Promise<boolean> {
+    return (await this.deps.sessionExists?.(sessionName)) !== true;
   }
 
   private async cliOf(claudeBin: string): Promise<ReturnType<typeof cliCapabilities>> {

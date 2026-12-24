@@ -134,6 +134,7 @@ describe('IdeMcpHttpServer', () => {
       'list_environment_resources',
       'create_worktree',
       'open_tab',
+      'list_tabs',
       'convert_video_to_gif',
       'draw_flow_on_board',
       'finish_recording',
@@ -150,7 +151,11 @@ describe('IdeMcpHttpServer', () => {
       'scroll_page',
       'write_on_board',
       'read_board',
-      'erase_from_board'
+      'erase_from_board',
+      'add_reminder',
+      'update_reminder',
+      'list_reminders',
+      'remove_reminder'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
   });
@@ -175,7 +180,7 @@ describe('IdeMcpHttpServer', () => {
 
   it('ferramenta desconhecida e método inexistente dão erro', async () => {
     const unknownTool = await (await rpc({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'delete_everything', arguments: {} } })).json();
-    expect(unknownTool.error).toBeDefined();
+    expect(unknownTool.error.message).toContain('reinicie o Bento para usar as ferramentas novas');
     const unknownMethod = await (await rpc({ jsonrpc: '2.0', id: 7, method: 'resources/list' })).json();
     expect(unknownMethod.error.code).toBe(-32601);
   });

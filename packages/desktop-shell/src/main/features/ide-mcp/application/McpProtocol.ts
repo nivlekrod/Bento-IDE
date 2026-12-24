@@ -22,19 +22,35 @@ function failure(id: RpcId, code: number, message: string): RpcResponse {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
+/** Ferramenta fora do catálogo: quase sempre um Claude ou um Bento de outra versão (R75). */
+class UnknownToolError extends Error {
+  public constructor(name: string) {
+    super(
+      `A ferramenta "${name.slice(0, 64)}" não existe nesta versão do Bento. Se ela é nova, reinicie o Bento para usar ` +
+        'as ferramentas novas ("Reiniciar agora" na barra da janela) e reabra o Claude na mesma conversa.'
+    );
+  }
+}
+
+/** Aviso do Claude aberto com o catálogo antigo, uma vez, junto da resposta da ferramenta. */
+async function withLaunchNotice(content: ReadonlyArray<{ type: 'text'; text: string }>, context: ToolContext) {
+  const notice = await context.launchNotice?.().catch(() => null);
+  return notice ? [...content, { type: 'text' as const, text: notice }] : content;
+}
+
 async function callTool(params: unknown, context: ToolContext): Promise<unknown> {
   const parsed = callSchema.parse(params);
   const tool = IDE_MCP_TOOLS.find((candidate) => candidate.name === parsed.name);
   if (!tool) {
-    throw new Error('Ferramenta desconhecida.');
+    throw new UnknownToolError(parsed.name);
   }
   context.usage?.record(context.tabId, tool.name);
   try {
-    return { content: [{ type: 'text', text: await tool.run(parsed.arguments ?? {}, context) }] };
+    return { content: await withLaunchNotice([{ type: 'text', text: await tool.run(parsed.arguments ?? {}, context) }], context) };
   } catch (error: unknown) {
     // Erros de ferramenta voltam ao modelo (isError) sem vazar detalhes internos.
     const message = error instanceof Error ? error.message : 'Falha ao executar a ferramenta.';
-    return { content: [{ type: 'text', text: message }], isError: true };
+    return { content: await withLaunchNotice([{ type: 'text', text: message }], context), isError: true };
   }
 }
 
@@ -76,8 +92,9 @@ export async function handleRpcMessage(raw: unknown, context: ToolContext): Prom
   try {
     return { jsonrpc: '2.0', id, result: await dispatch(method, params, context) };
   } catch (error: unknown) {
-    return error instanceof MethodNotFoundError
-      ? failure(id, -32601, 'Método não encontrado.')
-      : failure(id, -32602, 'Parâmetros inválidos.');
+    if (error instanceof MethodNotFoundError) {
+      return failure(id, -32601, 'Método não encontrado.');
+    }
+    return failure(id, -32602, error instanceof UnknownToolError ? error.message : 'Parâmetros inválidos.');
   }
 }

@@ -5,21 +5,20 @@ function setup(active: boolean, check: () => Promise<unknown> = async () => null
   const updater: ReleaseUpdater = {
     isUpdaterActive: () => active,
     checkForUpdates: vi.fn(check),
-    quitAndInstall: vi.fn(),
     install: vi.fn(() => true)
   };
   let downloaded: ((version: string) => void) | null = null;
-  const notify = vi.fn();
+  const announce = vi.fn();
   const logError = vi.fn();
   const adapter = new GithubReleaseUpdateAdapter({
     updater,
     onDownloaded: (listener) => {
       downloaded = listener;
     },
-    notify,
+    announce,
     logError
   });
-  return { adapter, updater, notify, logError, emitDownloaded: (version: string) => downloaded?.(version) };
+  return { adapter, updater, announce, logError, emitDownloaded: (version: string) => downloaded?.(version) };
 }
 
 describe('GithubReleaseUpdateAdapter', () => {
@@ -39,24 +38,18 @@ describe('GithubReleaseUpdateAdapter', () => {
     expect(updater.install).not.toHaveBeenCalled();
   });
 
-  it('versão baixada: avisa, e fechar instala uma vez só', () => {
-    const { adapter, updater, notify, emitDownloaded } = setup(true);
+  it('versão baixada: avisa a janela, fica pendente, e fechar instala uma vez só', () => {
+    const { adapter, updater, announce, emitDownloaded } = setup(true);
     adapter.start();
+    expect(adapter.pendingVersion()).toBeNull();
     emitDownloaded('0.2.0');
-    expect(notify).toHaveBeenCalledWith('Versão 0.2.0 baixada. Clique para reiniciar e atualizar.', expect.any(Function));
+    expect(announce).toHaveBeenCalledWith('0.2.0');
+    expect(adapter.pendingVersion()).toBe('0.2.0');
     adapter.installPending();
+    expect(adapter.pendingVersion()).toBeNull();
     adapter.installPending();
     expect(updater.install).toHaveBeenCalledTimes(1);
     expect(updater.install).toHaveBeenCalledWith(true, false);
-  });
-
-  it('clicar no aviso reinicia já na versão nova', () => {
-    const { adapter, updater, notify, emitDownloaded } = setup(true);
-    adapter.start();
-    emitDownloaded('0.2.0');
-    (notify.mock.calls[0]?.[1] as () => void)();
-    expect(updater.quitAndInstall).toHaveBeenCalledWith(true, true);
-    adapter.installPending();
   });
 
   it('falha de rede vai para o log, sem derrubar o app', async () => {
@@ -73,8 +66,8 @@ describe('GithubReleaseUpdateAdapter', () => {
     try {
       let hot = true;
       let clock = 0;
-      const updater: ReleaseUpdater = { isUpdaterActive: () => true, checkForUpdates: vi.fn(async () => null), quitAndInstall: vi.fn(), install: vi.fn(() => true) };
-      const adapter = new GithubReleaseUpdateAdapter({ updater, onDownloaded: () => undefined, notify: vi.fn(), logError: vi.fn(), hotRelease: async () => hot, now: () => clock, intervalMs: 1000 });
+      const updater: ReleaseUpdater = { isUpdaterActive: () => true, checkForUpdates: vi.fn(async () => null), install: vi.fn(() => true) };
+      const adapter = new GithubReleaseUpdateAdapter({ updater, onDownloaded: () => undefined, announce: vi.fn(), logError: vi.fn(), hotRelease: async () => hot, now: () => clock, intervalMs: 1000 });
       adapter.start();
       expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1000);

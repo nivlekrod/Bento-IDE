@@ -32,6 +32,8 @@ export interface IdeMcpServerDeps extends BrowserGateways {
   /** Depois de cada ferramenta do bento-browser: mede a resposta e guarda o código do passo. */
   readonly browserHooks?: (tabId: string, body: unknown) => void;
   readonly usage?: { record(tabId: string, name: string): void };
+  /** Aviso para o Claude da aba aberto com o catálogo antigo de ferramentas; null = nada a dizer. */
+  readonly launchNotice?: (tabId: string) => Promise<string | null>;
 }
 
 export const COMMAND_HOOK_PATH = '/hooks/bash';
@@ -167,6 +169,7 @@ export class IdeMcpHttpServer {
   private toolContext(session: TabScope & { tabId: string }): ToolContext {
     const { bridge, fileOrigin, resources, recordings, localApp, usage, flows, sessions, page, outsideFiles, tabs } = this.deps;
     const optional = { ...(outsideFiles ? { outsideFiles } : {}), ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}), ...(sessions ? { sessions } : {}), ...(page ? { page } : {}), ...(tabs ? { tabs } : {}) };
-    return { ...session, bridge, fileOrigin, resources, recordings, ...optional };
+    const notice = this.deps.launchNotice;
+    return { ...session, bridge, fileOrigin, resources, recordings, ...optional, ...(notice ? { launchNotice: () => notice(session.tabId) } : {}) };
   }
 }

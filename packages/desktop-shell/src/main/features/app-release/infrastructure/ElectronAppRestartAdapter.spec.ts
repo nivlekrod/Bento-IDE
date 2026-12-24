@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ElectronAppRestartAdapter, relaunchOptions } from './ElectronAppRestartAdapter';
+
+function setup(env: NodeJS.ProcessEnv, installedPath: string | null = null) {
+  const calls: string[] = [];
+  const relaunch = vi.fn(() => calls.push('relaunch'));
+  const adapter = new ElectronAppRestartAdapter({
+    runningVersion: () => '0.1.44',
+    pendingVersion: () => '0.1.45',
+    installPending: () => calls.push('install'),
+    shutdown: () => calls.push('shutdown'),
+    relaunch,
+    exit: (code) => calls.push(`exit ${code}`),
+    env,
+    argv: ['/tmp/.mount_bento/bento', '--no-sandbox'],
+    installedPath: () => installedPath
+  });
+  return { adapter, calls, relaunch };
+}
+
+describe('Reiniciar agora (sem abrir janela nem reiniciar de verdade)', () => {
+  it('instala, encerra sem matar o tmux, reabre e sai, nessa ordem', () => {
+    const { adapter, calls } = setup({ APPIMAGE: '/home/h/Apps/Bento.AppImage' });
+    expect(adapter.runningVersion()).toBe('0.1.44');
+    expect(adapter.pendingVersion()).toBe('0.1.45');
+    adapter.restart();
+    expect(calls).toEqual(['install', 'shutdown', 'relaunch', 'exit 0']);
+  });
+
+  it('no AppImage reabre pelo arquivo (o novo, se o nome mudou), nunca pela montagem em /tmp', () => {
+    const same = setup({ APPIMAGE: '/home/h/Apps/Bento.AppImage' });
+    same.adapter.restart();
+    expect(same.relaunch).toHaveBeenCalledWith({ execPath: '/home/h/Apps/Bento.AppImage', args: ['--no-sandbox'] });
+    const renamed = setup({ APPIMAGE: '/home/h/Apps/Bento-0.1.44.AppImage' }, '/home/h/Apps/Bento-0.1.45.AppImage');
+    renamed.adapter.restart();
+    expect(renamed.relaunch).toHaveBeenCalledWith({ execPath: '/home/h/Apps/Bento-0.1.45.AppImage', args: ['--no-sandbox'] });
+  });
+
+  it('fora do AppImage usa o padrão do Electron', () => {
+    expect(relaunchOptions({}, ['electron', '.'], null)).toEqual({});
+  });
+});

@@ -80,7 +80,7 @@ jobs:
         # github-actions: cada teste que falha vira anotação no commit, com arquivo e linha.
         run: yarn test:unit --reporter=default --reporter=github-actions
 
-  # Etapa 3b: as mesmas checagens e o build no Windows, sem WSL. O que ainda falta lá está escrito em cada teste (FF-78).
+  # Etapa 3b: as mesmas checagens e o build no Windows, sem WSL. O que ainda falta lá está escrito em cada teste (FF-83).
   windows:
     name: 3b. Windows (checagens e build)
     if: ${{ !inputs.tested }}

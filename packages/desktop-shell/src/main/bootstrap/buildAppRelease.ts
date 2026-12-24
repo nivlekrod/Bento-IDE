@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
-import { dialog, Notification } from 'electron';
+import { app, BrowserWindow, dialog } from 'electron';
 import { autoUpdater, type BaseUpdater } from 'electron-updater';
 import {
   DesktopEntryAdapter,
@@ -12,6 +12,7 @@ import { findChromiumBinary } from '../features/browser-preview';
 import { ClaudeBinaryResolver } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { JsonFileToolsSettingsRepository } from '../features/tools-settings';
+import { APP_UPDATE_IPC_CHANNELS } from '../../shared/contracts/app-update-ipc';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 
 export interface AppRelease {
@@ -19,6 +20,18 @@ export interface AppRelease {
   readonly start: () => void;
   /** Instala a versão já baixada; chamar antes de `app.exit`. */
   readonly installPending: () => void;
+  /** Versão já baixada que entra ao reiniciar; null = em dia. */
+  readonly pendingVersion: () => string | null;
+  /** AppImage novo quando a instalação mudou o nome do arquivo (o app reabre por ele). */
+  readonly installedPath: () => string | null;
+}
+
+/** Chip "Bento atualizado · Reiniciar" em toda janela aberta. */
+function announceToWindows(version: string): void {
+  const status = { running: app.getVersion(), pending: version };
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(APP_UPDATE_IPC_CHANNELS.READY, status);
+  }
 }
 
 function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapter {
@@ -32,11 +45,7 @@ function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapte
     // No Linux todo updater (AppImage, deb, rpm) estende BaseUpdater, que tem o `install` síncrono.
     updater: autoUpdater as BaseUpdater,
     onDownloaded: (listener) => autoUpdater.on('update-downloaded', (info) => listener(info.version)),
-    notify: (body, onClick) => {
-      const notification = new Notification({ title: 'Bento IDE', body });
-      notification.on('click', onClick);
-      notification.show();
-    },
+    announce: announceToWindows,
     logError,
     hotRelease: async () => (await settings.read()).hotRelease
   });
@@ -71,6 +80,10 @@ async function syncDesktopEntry(): Promise<void> {
 /** Atualização pelo GitHub Releases, entrada no menu de apps e aviso de dependências de fora. */
 export function buildAppRelease(logger: BentoDiagnosticsLogger): AppRelease {
   const updater = buildUpdater(logger);
+  let installedPath: string | null = null;
+  autoUpdater.on('appimage-filename-updated', (newPath) => {
+    installedPath = newPath;
+  });
   return {
     start: () => {
       updater.start();
@@ -81,6 +94,8 @@ export function buildAppRelease(logger: BentoDiagnosticsLogger): AppRelease {
         logger.error({ scope: 'app-release', event: 'tools_check.failed', message: String(error) })
       );
     },
-    installPending: () => updater.installPending()
+    installPending: () => updater.installPending(),
+    pendingVersion: () => updater.pendingVersion(),
+    installedPath: () => installedPath
   };
 }

@@ -5,6 +5,7 @@ description: Use quando for salvar ou repetir um fluxo do navegador do Bento, ou
 
 # Fluxos salvos e gravação
 
+Regra do projeto vence: se o CLAUDE.md, uma skill ou um hook do projeto define o fluxo (quando abrir aba, base, nome de branch, esperar ok, review), siga o projeto; esta skill só diz como chamar as ferramentas do Bento.
 Ferramentas do bento-ide: `mcp__bento-ide__save_flow`, `mcp__bento-ide__run_saved_flow`, `mcp__bento-ide__prepare_recording`, `mcp__bento-ide__finish_recording`, `mcp__bento-ide__check_video`, `mcp__bento-ide__convert_video_to_gif`. Do bento-browser: `browser_start_video`, `browser_video_show_actions`, `browser_video_chapter`, `browser_stop_video`.
 
 ## Qual usar
@@ -45,6 +46,7 @@ convert_video_to_gif {"video": ".bento/gravacoes/fluxo.webm", "fps": 8, "width":
 ## Limites
 - Vídeo vazio volta como erro; página menor que o vídeo, imagem parada ou resolução diferente voltam em `warnings`.
 - `steps` até 24, texto (≤ 80) ou `{id, label, image}`; vídeos ficam em `.bento/gravacoes`, e `video` padrão é o mais novo de lá.
+- O projeto tem e2e próprio: o fluxo salvo é a conferência rápida da aba; a prova que o projeto pede vem do comando de teste dele.
 - `convert_video_to_gif`: `fps` 1 a 15 (padrão 8), `width` 160 a 1920 (padrão 960); vídeo e GIF dentro da pasta da aba.
 
 ## Não faça

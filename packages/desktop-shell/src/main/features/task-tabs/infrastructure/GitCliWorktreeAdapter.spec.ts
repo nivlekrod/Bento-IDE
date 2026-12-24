@@ -91,7 +91,7 @@ describe('GitCliWorktreeAdapter (worktree a partir de branch principal)', () => 
 
   it('branch base removida falha com mensagem clara e não cria pasta', async () => {
     const { repo, adapter, root } = await buildFixture(false);
-    await expect(adapter.provision(request(repo, 'sumiu'))).rejects.toThrow(/não existe mais/);
+    await expect(adapter.provision(request(repo, 'sumiu'))).rejects.toThrow(/Base "sumiu" não encontrada/);
     const created = await fs.readdir(path.join(root, 'wts', 'p')).catch(() => []);
     expect(created).toEqual([]);
   });

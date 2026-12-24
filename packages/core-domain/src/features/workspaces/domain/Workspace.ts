@@ -9,7 +9,7 @@ import {
 } from './WorkspaceErrors';
 import { type WorkspaceColor } from './WorkspaceColor';
 import { WorkspaceName } from './WorkspaceName';
-import { normalizeReminders } from './WorkspaceReminder';
+import { normalizeReminders, type StoredReminder, type WorkspaceReminder } from './WorkspaceReminder';
 
 export interface WorkspaceSnapshot {
   readonly id: string;
@@ -18,9 +18,12 @@ export interface WorkspaceSnapshot {
   readonly createdAt: string;
   /** Linha de cor escolhida pela pessoa; ausente = sem cor. */
   readonly color?: WorkspaceColor;
-  /** Tags de lembrete (algo pendente); ausente = nenhuma. */
-  readonly reminders?: ReadonlyArray<string>;
+  /** Lembretes (R79); ausente = nenhum. */
+  readonly reminders?: ReadonlyArray<WorkspaceReminder>;
 }
+
+/** Como está no registro: tag antiga (texto) ainda pode aparecer e vira item ao ler. */
+export type StoredWorkspaceSnapshot = Omit<WorkspaceSnapshot, 'reminders'> & { readonly reminders?: ReadonlyArray<StoredReminder> };
 
 export interface CreateWorkspaceParams {
   readonly id: string;
@@ -34,7 +37,7 @@ export class Workspace extends Entity<string> {
   private readonly _projects: Project[];
   private readonly _createdAt: string;
   private _color: WorkspaceColor | null = null;
-  private _reminders: string[] = [];
+  private _reminders: WorkspaceReminder[] = [];
 
   private constructor(
     id: string,
@@ -54,7 +57,7 @@ export class Workspace extends Entity<string> {
   }
 
   public static rehydrate(
-    snapshot: WorkspaceSnapshot
+    snapshot: StoredWorkspaceSnapshot
   ): Result<Workspace, InvalidWorkspaceNameError | InvalidProjectPathError> {
     const nameResult = WorkspaceName.create(snapshot.name);
     if (!nameResult.ok) {
@@ -72,7 +75,7 @@ export class Workspace extends Entity<string> {
 
     const workspace = new Workspace(snapshot.id, nameResult.value, projects, snapshot.createdAt);
     workspace._color = snapshot.color ?? null;
-    workspace._reminders = normalizeReminders(snapshot.reminders ?? []);
+    workspace._reminders = normalizeReminders(snapshot.reminders ?? [], snapshot.createdAt);
     return ok(workspace);
   }
 
@@ -96,12 +99,13 @@ export class Workspace extends Entity<string> {
     this._color = color;
   }
 
-  public get reminders(): ReadonlyArray<string> {
+  public get reminders(): ReadonlyArray<WorkspaceReminder> {
     return [...this._reminders];
   }
 
-  public setReminders(reminders: ReadonlyArray<string>): void {
-    this._reminders = normalizeReminders(reminders);
+  /** Lista já conferida pelas regras de `WorkspaceReminder` (limpa de novo por segurança). */
+  public setReminders(reminders: ReadonlyArray<WorkspaceReminder>): void {
+    this._reminders = normalizeReminders(reminders, this._createdAt);
   }
 
   public rename(newName: WorkspaceName): void {

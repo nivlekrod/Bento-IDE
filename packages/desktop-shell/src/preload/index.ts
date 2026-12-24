@@ -11,6 +11,7 @@ import {
   CLAUDE_ACCOUNT_IPC_CHANNELS
 } from '../shared/contracts/claude-accounts-ipc';
 import { agentsBridge } from './agentsBridge';
+import { appUpdateBridge } from './appUpdateBridge';
 import { projectSkillsBridge } from './projectSkillsBridge';
 import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
@@ -82,7 +83,6 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_SHARED_PATHS, { workspaceId, projectId, paths }),
     reorder: (orderedIds: ReadonlyArray<string>) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.REORDER, { orderedIds }),
     setColor: (workspaceId: string, color: string | null) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_COLOR, { workspaceId, color }),
-    setReminders: (workspaceId: string, reminders: ReadonlyArray<string>) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_REMINDERS, { workspaceId, reminders }),
     pickSharedPath: (projectPath: string) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.PICK_SHARED_PATH, { projectPath })
   },
@@ -211,6 +211,7 @@ const bentoApi: BentoApi = {
     set: (patch) => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.SET, patch)
   },
   projectSkills: projectSkillsBridge(),
+  appUpdate: appUpdateBridge(subscribe),
   browserActivity: {
     onActivity: (listener) => subscribe<BrowserActivityDto>(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, listener)
   }

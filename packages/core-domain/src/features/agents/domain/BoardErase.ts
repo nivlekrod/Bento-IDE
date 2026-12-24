@@ -1,5 +1,6 @@
 import { foldText, textsOf, boundTexts } from './BoardDigest';
 import { type SceneElement } from './FlowBoardLayout';
+import { isReminderElement } from './ReminderBoardCards';
 
 /** O que apagar: itens que contêm algum dos trechos (sem acento/maiúscula) ou tudo. */
 export type BoardEraseRequest = { readonly filters: ReadonlyArray<string> } | { readonly all: true };
@@ -12,8 +13,9 @@ export interface BoardErasePlan {
 
 const PREVIEW = 60;
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
-/** Cartões de agente da Central são do Bento: nunca saem por aqui. */
-const isAgentCard = (item: SceneElement): boolean => (item['customData'] as Record<string, unknown> | undefined)?.['bentoCard'] !== undefined;
+/** Cartões de agente e de lembrete são do Bento: nunca saem por aqui (lembrete sai por `remove_reminder`). */
+const isAgentCard = (item: SceneElement): boolean =>
+  (item['customData'] as Record<string, unknown> | undefined)?.['bentoCard'] !== undefined || isReminderElement(item);
 const boundTo = (binding: unknown): string => str((binding as { elementId?: unknown } | null | undefined)?.elementId);
 
 /** Vai junto: o print do mesmo passo, o texto preso à caixa e as setas que saem ou chegam nela. */

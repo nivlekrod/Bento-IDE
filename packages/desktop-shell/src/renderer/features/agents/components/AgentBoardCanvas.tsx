@@ -7,6 +7,7 @@ import { agentTargetOf, currentWorkspaceAgents, type OverlayShape, overlayShapes
 import { withValidOrderKeys } from '../board/sceneOrderKeys';
 import { useAgentBoardSync } from '../hooks/useAgentBoardSync';
 import { useBoardFlowArrivals } from '../hooks/useBoardFlowArrivals';
+import { useBoardFocus } from '../hooks/useBoardFocus';
 import { type ExcalidrawLib } from '../hooks/useExcalidrawLib';
 import { type AgentTarget } from '../types';
 import { AgentBoardOverlay, type BoardViewport } from './AgentBoardOverlay';
@@ -50,6 +51,7 @@ export function AgentBoardCanvas({ lib, workspaceId, scene, overview, onSelect, 
   const workspace = useMemo(() => currentWorkspaceAgents(overview, workspaceId), [overview, workspaceId]);
   useAgentBoardSync({ lib, api: ready ? api : null, workspace });
   useBoardFlowArrivals(lib, ready ? api : null, workspaceId);
+  useBoardFocus(ready ? api : null, workspaceId);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 2000);

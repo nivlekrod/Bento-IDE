@@ -2,32 +2,32 @@
   "skills": [
     {
       "name": "bento-abas",
-      "version": 1,
-      "summary": "Ensina o Claude a abrir abas e worktrees do Bento (open_tab, create_worktree) já com as chamadas prontas, sem gastar tokens descobrindo."
+      "version": 3,
+      "summary": "Ensina o Claude a ver as abas abertas e o que roda nelas (list_tabs) e a abrir abas e worktrees do Bento (open_tab, create_worktree), seguindo o fluxo do projeto (aba por tarefa, base do servidor, esperar ok), já com as chamadas prontas, sem gastar tokens descobrindo."
     },
     {
       "name": "bento-quadro",
-      "version": 1,
-      "summary": "Ensina o Claude a escrever, desenhar, ler e apagar no Quadro do workspace (formato certo para lembrete, to-do, post-its e fluxo) sem mexer no arquivo do Excalidraw."
+      "version": 3,
+      "summary": "Ensina o Claude a escrever, desenhar, ler e apagar no Quadro do workspace e a criar, concluir e listar os lembretes dele (cartões na área Lembretes), sem mexer no arquivo do Excalidraw."
     },
     {
       "name": "bento-navegador",
-      "version": 1,
+      "version": 2,
       "summary": "Ensina o Claude a testar no navegador da aba gastando pouco: código antes da página, browser_find, passos juntos, teto de ações e o que é bloqueado."
     },
     {
       "name": "bento-fluxos-e-gravacao",
-      "version": 1,
+      "version": 2,
       "summary": "Ensina o Claude a salvar fluxos e repeti-los sem IA (save_flow, run_saved_flow) e a gravar vídeo com GIF e fluxo no Quadro numa sequência certa."
     },
     {
       "name": "bento-editor",
-      "version": 1,
+      "version": 2,
       "summary": "Ensina o Claude a ver o que você está vendo no editor e a propor mudanças para aprovar (apply_edit, check_edit, show_diff, open_file, get_diagnostics)."
     },
     {
       "name": "bento-ambiente",
-      "version": 1,
+      "version": 2,
       "summary": "Ensina o Claude a reaproveitar containers que já estão de pé, usar a porta da aba (BENTO_PORT_OFFSET) e os comandos do editor (salvar, desfazer)."
     }
   ]

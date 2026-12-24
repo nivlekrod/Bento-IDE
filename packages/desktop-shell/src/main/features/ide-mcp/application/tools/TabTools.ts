@@ -22,7 +22,12 @@ const openSchema = z
   .strict();
 
 const WORKTREE_PROPERTIES = {
-  base: { type: 'string', description: 'Branch de origem (opcional): padrão a da aba ou a principal do projeto.' },
+  base: {
+    type: 'string',
+    description:
+      'Branch de origem (opcional): padrão a da aba ou a principal do projeto. Local ("develop") ou do servidor ("origin/develop", ' +
+      'atualizada antes; sem resposta do servidor, usa a cópia local e avisa em warnings).'
+  },
   repositories: {
     type: 'array',
     items: { type: 'string' },
@@ -61,6 +66,11 @@ function skippedReport(skipped: ReadonlyArray<SkippedFolder> | undefined): objec
   };
 }
 
+/** Avisos da criação (base do servidor sem atualizar...): repasse à pessoa em uma linha. */
+function noticesReport(notices: ReadonlyArray<string> | undefined): object {
+  return notices && notices.length > 0 ? { warnings: notices } : {};
+}
+
 function gatewayOf(context: ToolContext): TabsGateway {
   if (!context.tabs) {
     throw new Error('Abas e worktrees pelo MCP não estão disponíveis nesta sessão.');
@@ -75,7 +85,8 @@ async function createWorktree(args: unknown, context: ToolContext): Promise<stri
     directory: created.directory,
     worktrees: created.checkouts.map((checkout) => ({ repository: checkout.repositoryPath, directory: checkout.directory, branch: checkout.branchName, base: checkout.baseBranch })),
     note: 'Gravada nesta aba (barra, Modificados e Recursos já mostram). Links e .env do projeto já aplicados; trabalhe na pasta acima.',
-    ...skippedReport(created.skipped)
+    ...skippedReport(created.skipped),
+    ...noticesReport(created.notices)
   });
 }
 
@@ -98,8 +109,10 @@ function folderOf(input: z.infer<typeof openSchema>): OpenTabFolderChoice {
 async function openTab(args: unknown, context: ToolContext): Promise<string> {
   const input = openSchema.parse(args);
   const opened = await gatewayOf(context).openTab(context.tabId, { title: input.title, prompt: input.prompt, folder: folderOf(input) });
+  const { notices, ...rest } = opened;
   return asJson({
-    ...opened,
+    ...rest,
+    ...noticesReport(notices),
     note: opened.claudeStarted
       ? 'Aba aberta em segundo plano com o Claude já trabalhando no pedido. Não abra outra para o mesmo pedido; a pessoa acompanha entrando na aba.'
       : 'Aba aberta em segundo plano, mas o Claude dela não subiu: ele abre quando a pessoa entrar na aba (avise-a).'

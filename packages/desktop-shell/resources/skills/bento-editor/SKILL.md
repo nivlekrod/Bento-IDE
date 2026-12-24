@@ -5,6 +5,7 @@ description: Use quando a pessoa falar do que está vendo no editor do Bento ou 
 
 # Editor da aba
 
+Regra do projeto vence: se o CLAUDE.md, uma skill ou um hook do projeto define o fluxo (quando abrir aba, base, nome de branch, esperar ok, review), siga o projeto; esta skill só diz como chamar as ferramentas do Bento.
 Ferramentas do bento-ide: `mcp__bento-ide__get_workspace_context`, `apply_edit`, `check_edit`, `show_diff`, `open_file`, `open_file_at_line`, `reveal_file`, `get_diagnostics` e as avulsas `get_active_editor`, `get_active_file_content`, `get_editor_selection`, `get_cursor_position`, `get_open_files`.
 Elas agem só no editor da aba onde este Claude roda, nunca no de outra aba. Para trabalhar noutra aba, peça uma aba (skill bento-abas).
 
@@ -38,6 +39,7 @@ get_diagnostics {}
 - Só a pasta da aba é editável; o resto é só leitura.
 - A pessoa aprova cada `apply_edit`: junte as mudanças de um arquivo numa chamada.
 - `line` e `column` começam em 1.
+- O projeto define como revisar (MR, review próprio, editar direto): siga-o; `apply_edit` é para quando a pessoa quer aprovar aqui no editor.
 
 ## Não faça
 - Repetir `apply_edit` que ficou pending: é `check_edit`.

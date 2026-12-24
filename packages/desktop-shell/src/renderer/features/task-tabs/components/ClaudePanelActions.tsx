@@ -1,10 +1,11 @@
 import { AgentBoardButton, type AgentBoardButtonProps } from '../../agents';
+import { useAppUpdate } from '../../app-release';
 import { BrowserButton } from '../../browser-preview';
 import { ProjectSkillsButton } from '../../project-skills';
 import { useToolsSettings } from '../../tools-settings';
 import { type ClaudePanelState } from '../hooks/useClaudePanelLayout';
 import { ClaudeAccountIndicator } from './ClaudeAccountIndicator';
-import { ClaudeBrowserOutdatedButton, ClaudeCliOutdatedNotice } from './ClaudeBrowserOutdatedButton';
+import { ClaudeCliOutdatedNotice } from './ClaudeCliOutdatedNotice';
 import { AgentsButton } from './AgentsButton';
 import { ResourcesButton } from './ResourcesButton';
 import { ClaudeCliToggleButton } from './ClaudeCliToggleButton';
@@ -29,6 +30,8 @@ export interface ClaudePanelActionsProps {
 export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenResources, onOpenBrowser, activeTabId, board, onOverlayToggle }: ClaudePanelActionsProps) {
   // Tela "Ferramentas": navegador desligado esconde o globo.
   const browserEnabled = useToolsSettings().settings?.browserEnabled !== false;
+  // Versão nova do Bento: só o ↺ do Claude avisa (R75); reabre na aba ativa.
+  const appUpdate = useAppUpdate(activeTabId);
   const toggleChat = () => {
     if (claudeCli.terminalMode) {
       claudeCli.setTerminalMode(false);
@@ -46,9 +49,6 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         mismatch={claudeCli.accountMismatch}
         onRestart={claudeCli.restartTerminal}
       />
-      {claudeCli.terminalMode && claudeCli.browserOutdated && !claudeCli.accountMismatch ? (
-        <ClaudeBrowserOutdatedButton onReopen={claudeCli.reopenTerminalKeepingConversation} />
-      ) : null}
       <ClaudeCliOutdatedNotice terminalMode={claudeCli.terminalMode} version={claudeCli.claudeOutdated} />
       <IdeTabActionButtons
         chatOpen={chat.open && !claudeCli.terminalMode}
@@ -71,7 +71,7 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         error={claudeCli.error}
         onToggle={() => claudeCli.setTerminalMode(!claudeCli.terminalMode)}
       />
-      {claudeCli.terminalMode && !claudeCli.accountMismatch ? <ClaudeRestartButton onRestart={claudeCli.restartTerminal} /> : null}
+      {claudeCli.terminalMode && !claudeCli.accountMismatch ? <ClaudeRestartButton claudeCli={claudeCli} appUpdate={appUpdate} /> : null}
     </>
   );
 }

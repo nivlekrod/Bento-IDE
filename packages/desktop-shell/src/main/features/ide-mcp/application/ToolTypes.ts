@@ -1,4 +1,4 @@
-import { type BoardDigest, type BoardEraseRequest, type CreatedWorktrees, type FlowDiagram, type OpenTabFolderChoice, type ProjectResourcesDto, type WorktreeWish } from '@bento/core-domain';
+import { type BoardDigest, type BoardEraseRequest, type CreatedWorktrees, type FlowDiagram, type OpenTabFolderChoice, type OpenTabsDto, type ProjectResourcesDto, type ReminderPatch, type WorkspaceReminder, type WorktreeWish } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 import { type PageGateway, type VideoFacts } from './PageTypes';
 
@@ -35,6 +35,16 @@ export interface RecordingsGateway {
   /** Quadro do workspace da aba só em texto (itens e ligações), com filtro opcional. */
   eraseBoard?(tabId: string, request: BoardEraseRequest): Promise<{ readonly removed: ReadonlyArray<string> }>;
   readBoard?(tabId: string, filter?: string): Promise<BoardDigest>;
+  /** Lembretes do workspace da aba (R79), que viram cartões na área "Lembretes" do Quadro. */
+  reminders?: RemindersGateway;
+}
+
+/** Sempre o workspace da aba que chama: nunca recebe workspace nem caminho. */
+export interface RemindersGateway {
+  list(tabId: string): Promise<ReadonlyArray<WorkspaceReminder>>;
+  add(tabId: string, input: { readonly title: string; readonly text?: string | undefined }): Promise<WorkspaceReminder>;
+  update(tabId: string, id: string, patch: ReminderPatch): Promise<WorkspaceReminder>;
+  remove(tabId: string, id: string): Promise<WorkspaceReminder>;
 }
 
 /** App local da aba: confere se o servidor responde e abre no navegador da aba (aba Navegador). */
@@ -107,12 +117,16 @@ export interface OpenedTab {
   readonly worktrees: CreatedWorktrees['checkouts'];
   /** Claude da aba nova já rodando com o pedido; false = a aba abriu, mas o Claude só sobe quando a pessoa entrar. */
   readonly claudeStarted: boolean;
+  /** Avisos da criação da worktree (ex.: base do servidor sem atualizar). */
+  readonly notices?: ReadonlyArray<string>;
 }
 
 /** Worktree e aba nova pedidas pelo Claude da aba (sempre no projeto dela). */
 export interface TabsGateway {
   createWorktree(tabId: string, wish: WorktreeWish): Promise<CreatedWorktrees>;
   openTab(tabId: string, request: { readonly title: string; readonly prompt: string; readonly folder: OpenTabFolderChoice }): Promise<OpenedTab>;
+  /** Só lê: abas do registro (do workspace da aba ou, com `all`, de todos) e as sessões delas (R76). */
+  listTabs?(tabId: string, all: boolean): Promise<OpenTabsDto>;
 }
 
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
@@ -142,6 +156,8 @@ export interface ToolContext extends TabScope {
   readonly tabs?: TabsGateway;
   /** Espera antes de ler os problemas de um arquivo editado (testes usam 0). */
   readonly settleMs?: number;
+  /** Aviso (uma vez por aba) para o Claude que abriu com o catálogo antigo de ferramentas (R75). */
+  readonly launchNotice?: () => Promise<string | null>;
 }
 
 export interface McpTool {

@@ -23,6 +23,8 @@ export interface ClaudeTerminalModeState {
   readonly browserOutdated: boolean;
   /** Versão do Claude Code mais velha que a mínima do Bento; null se está em dia. */
   readonly claudeOutdated: string | null;
+  /** O Claude aberto não vê as ferramentas novas do bento-ide: versão do Bento com que abriu; null se em dia. */
+  readonly toolsOutdated: string | null;
   /** Reabre o Claude na mesma conversa (`--continue`), com a config atual. Só por ação explícita. */
   readonly reopenTerminalKeepingConversation: () => void;
 }
@@ -124,6 +126,7 @@ export function useClaudeTerminalMode(
   const [error, setError] = useState<string | null>(null);
   const [browserOutdated, setBrowserOutdated] = useState(false);
   const [claudeOutdated, setClaudeOutdated] = useState<string | null>(null);
+  const [toolsOutdated, setToolsOutdated] = useState<string | null>(null);
   const { restartCount, takeRestart, restartTerminal, reopenTerminalKeepingConversation } = useRestartRequests(setTerminalMode);
 
   const tabId = activeTab?.id ?? null;
@@ -160,6 +163,7 @@ export function useClaudeTerminalMode(
         setAccountLabel(response.data.accountLabel);
         setBrowserOutdated(response.data.browserOutdated);
         setClaudeOutdated(response.data.claudeOutdated);
+        setToolsOutdated(response.data.toolsOutdated);
         setError(null);
       })
       .catch((failure: unknown) =>
@@ -170,5 +174,5 @@ export function useClaudeTerminalMode(
     };
   }, [terminalMode, tab, requestedWidthPx, restartCount, takeRestart, setTerminalMode]);
 
-  return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, claudeOutdated, reopenTerminalKeepingConversation };
+  return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, claudeOutdated, toolsOutdated, reopenTerminalKeepingConversation };
 }

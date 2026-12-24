@@ -24,6 +24,8 @@ export interface CreatedWorktrees {
   readonly directory: string;
   readonly checkouts: ReadonlyArray<TaskTabCheckout>;
   readonly skipped?: ReadonlyArray<SkippedFolder>;
+  /** Avisos que a pessoa precisa ver (ex.: base do servidor sem atualizar porque ele não respondeu). */
+  readonly notices?: ReadonlyArray<string>;
 }
 
 /** Worktrees criadas pelo Bento (MCP `create_worktree`/`open_tab`), já com a configuração do projeto. */

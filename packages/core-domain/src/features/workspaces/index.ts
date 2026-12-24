@@ -1,4 +1,4 @@
-export { Workspace, type WorkspaceSnapshot } from './domain/Workspace';
+export { Workspace, type StoredWorkspaceSnapshot, type WorkspaceSnapshot } from './domain/Workspace';
 export {
   Project,
   type ProjectSnapshot,
@@ -15,11 +15,25 @@ export {
   DuplicateProjectPathError,
   WorkspaceNotFoundError,
   ProjectNotFoundError,
-  InvalidWorkspaceOrderError
+  InvalidWorkspaceOrderError,
+  InvalidReminderError,
+  ReminderNotFoundError,
+  ReminderLimitError
 } from './domain/WorkspaceErrors';
 export { WORKSPACE_COLORS, type WorkspaceColor, isWorkspaceColor } from './domain/WorkspaceColor';
-export { ReorderWorkspacesUseCase, SetWorkspaceColorUseCase, SetWorkspaceRemindersUseCase } from './application/OrganizeWorkspacesUseCases';
-export { MAX_REMINDER_LENGTH, MAX_REMINDERS } from './domain/WorkspaceReminder';
+export { ReorderWorkspacesUseCase, SetWorkspaceColorUseCase } from './application/OrganizeWorkspacesUseCases';
+export {
+  MAX_REMINDER_TEXT,
+  MAX_REMINDER_TITLE,
+  MAX_REMINDERS,
+  REMINDER_ID,
+  addReminder,
+  updateReminder,
+  type ReminderOrigin,
+  type ReminderPatch,
+  type StoredReminder,
+  type WorkspaceReminder
+} from './domain/WorkspaceReminder';
 export type { WorkspaceRepository } from './domain/WorkspaceRepository';
 export type { FolderPickerGateway, PickFolderOptions } from './domain/FolderPickerGateway';
 export type { BranchInfo, GitBranchGateway } from './domain/GitBranchGateway';

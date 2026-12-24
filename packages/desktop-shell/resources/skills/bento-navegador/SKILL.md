@@ -5,6 +5,7 @@ description: Use quando for abrir, testar ou explorar uma página no navegador d
 
 # Navegador da aba
 
+Regra do projeto vence: se o CLAUDE.md, uma skill ou um hook do projeto define o fluxo (quando abrir aba, base, nome de branch, esperar ok, review), siga o projeto; esta skill só diz como chamar as ferramentas do Bento.
 O navegador é da aba (a pessoa assiste na aba Navegador). Use só o bento-browser (`mcp__bento-browser__*`) e o bento-ide (`mcp__bento-ide__open_local_app`, `browser_here`, `click_smart`, `scroll_page`, `close_browser`, `save_session`, `use_session`). Nunca o MCP do playwright nem o Claude in Chrome.
 
 ## Qual usar (na ordem barata, antes da primeira ação)
@@ -13,6 +14,7 @@ O navegador é da aba (a pessoa assiste na aba Navegador). Use só o bento-brows
 3. Pergunte em vez de despejar: `browser_find` no lugar de `browser_snapshot`, também para ver o efeito de uma ação.
 4. Junte passos: `browser_fill_form` para formulário; `browser_run_code_unsafe` para vários de uma vez.
 5. Defina um teto de N ações (ex.: 15). Chegou em N sem resolver: pare e pergunte.
+- O projeto tem e2e próprio (Playwright, Cypress): a prova roda pelo comando de teste dele no terminal; o navegador da aba explora, não substitui.
 
 ## Chamadas prontas
 ```json
@@ -48,9 +50,7 @@ close_browser {}
 - `browser_network_requests` com `static: true`.
 - `browser_navigate` com URL `file://`.
 - O teto de ações vale para a tarefa toda, não por página.
-
-## Print
-Só como prova para a pessoa, salvo em arquivo (`filename`), nunca para você ver a tela. Para achar algo, `browser_find`.
+- Print só como prova para a pessoa, salvo em arquivo (`filename`), nunca para você ver a tela. Para achar algo, `browser_find`.
 
 ## Não faça
 - Snapshot depois de cada ação, ou navegar passo a passo um fluxo que já está salvo.

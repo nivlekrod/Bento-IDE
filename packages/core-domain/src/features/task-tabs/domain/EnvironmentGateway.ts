@@ -25,6 +25,8 @@ export interface ProvisionEnvironmentResult {
   readonly checkouts: ReadonlyArray<TaskTabCheckout>;
   /** Pastas que ficaram fora, com o repositório na frente do caminho. */
   readonly skipped?: ReadonlyArray<SkippedFolder>;
+  /** Avisos que a pessoa precisa ver (ex.: base do servidor sem atualizar porque ele não respondeu). */
+  readonly notices?: ReadonlyArray<string>;
 }
 
 /** Ambiente da pasta mãe: uma worktree por repositório escolhido, numa pasta só. */

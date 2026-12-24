@@ -38,18 +38,3 @@ export class SetWorkspaceColorUseCase {
     return ok(toWorkspaceDto(workspace));
   }
 }
-
-/** Tags de lembrete: a tela manda a lista inteira (pôr e tirar é a mesma chamada). */
-export class SetWorkspaceRemindersUseCase {
-  public constructor(private readonly repository: WorkspaceRepository) {}
-
-  public async execute(input: { readonly workspaceId: string; readonly reminders: ReadonlyArray<string> }): Promise<Result<WorkspaceDto, WorkspaceNotFoundError>> {
-    const workspace = await this.repository.findById(input.workspaceId);
-    if (!workspace) {
-      return err(new WorkspaceNotFoundError(input.workspaceId));
-    }
-    workspace.setReminders(input.reminders);
-    await this.repository.save(workspace);
-    return ok(toWorkspaceDto(workspace));
-  }
-}

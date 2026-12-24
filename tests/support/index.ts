@@ -7,17 +7,17 @@ import { createGitRunner } from '../../packages/desktop-shell/src/main/shared/gi
 const onWindows = process.platform === 'win32';
 const outsideWindows = { it: it.skipIf(onWindows), describe: describe.skipIf(onWindows) };
 
-/** Regra que só existe no Windows (NTFS, junction, unidade); o motivo fica no próprio teste (FF-78). */
+/** Regra que só existe no Windows (NTFS, junction, unidade); o motivo fica no próprio teste (FF-83). */
 export function windowsOnly(_reason: string): typeof outsideWindows {
   return { it: it.skipIf(!onWindows), describe: describe.skipIf(!onWindows) };
 }
 
-/** O comportamento não existe no Windows (tmux, /proc, modo 0600): o motivo fica no próprio teste (FF-78). */
+/** O comportamento não existe no Windows (tmux, /proc, modo 0600): o motivo fica no próprio teste (FF-83). */
 export function linuxOnly(_reason: string): typeof outsideWindows {
   return outsideWindows;
 }
 
-/** Vai existir no Windows, num marco do PLANO-port-windows; a contagem por marco só diminui (FF-78). */
+/** Vai existir no Windows, num marco do PLANO-port-windows; a contagem por marco só diminui (FF-83). */
 export function windowsPending(_milestone: 'M2' | 'M3' | 'M4' | 'M5', _what: string): typeof outsideWindows {
   return outsideWindows;
 }

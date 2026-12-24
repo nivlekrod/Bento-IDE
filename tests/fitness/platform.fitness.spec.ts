@@ -10,7 +10,7 @@ import { expectWithinBaseline } from './ratchet';
 const PLATFORM_HOMES = /^packages\/desktop-shell\/src\/main\/(bootstrap|platform)\//;
 const PLATFORM_CHECK = /process\.platform|os\.platform\(\)|os\.type\(\)/;
 
-describe('FF-76: o sistema só é consultado em um lugar', () => {
+describe('FF-81: o sistema só é consultado em um lugar', () => {
   it('process.platform só em main/bootstrap e main/platform', () => {
     const violations = productionSources()
       .filter((file) => !PLATFORM_HOMES.test(file.rel) && PLATFORM_CHECK.test(file.content))
@@ -19,7 +19,7 @@ describe('FF-76: o sistema só é consultado em um lugar', () => {
   });
 });
 
-describe('FF-79: worktree só é apagada por quem cuida dos links dentro dela', () => {
+describe('FF-84: worktree só é apagada por quem cuida dos links dentro dela', () => {
   it('`git worktree remove` só em main/platform/worktreeRemover.ts', () => {
     const callers = productionSources()
       .filter((file) => /['"`]worktree['"`],\s*['"`]remove['"`]/.test(file.content))
@@ -28,7 +28,7 @@ describe('FF-79: worktree só é apagada por quem cuida dos links dentro dela', 
   });
 });
 
-describe('FF-77: o repositório abre e roda no Windows e no Linux', () => {
+describe('FF-82: o repositório abre e roda no Windows e no Linux', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf-8' }).split('\0').filter(Boolean);
 
   it('nenhum par de arquivos que só difere em maiúscula, com ou sem extensão de código', () => {
@@ -58,7 +58,7 @@ describe('FF-77: o repositório abre e roda no Windows e no Linux', () => {
   });
 });
 
-describe('FF-78: teste que não roda no Windows diz o porquê', () => {
+describe('FF-83: teste que não roda no Windows diz o porquê', () => {
   const specs = collectFiles(path.join(REPO_ROOT, 'packages'), ['.spec.ts', '.spec.tsx'], false).map((abs) => ({
     rel: toRelativeRepoPath(abs),
     content: fs.readFileSync(abs, 'utf-8')

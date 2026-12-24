@@ -92,5 +92,25 @@ describe('JsonFileWorkspaceRepository (Integração em Disco)', () => {
     await fs.rename(`${filePath}.tmp`, filePath);
     expect((await repo.findAll()).map((ws) => ws.toSnapshot().name)).toEqual(['Depois']);
   });
-});
 
+  it('lembretes (R79): lê a tag antiga e o item juntos, descarta só o item ilegível e grava tudo como item', async () => {
+    const filePath = await createTempRegistryPath();
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    const item = { id: 'r1', title: 'Deploy', text: '- [ ] banco', done: true, createdAt: 't', origin: { kind: 'claude', tabName: 'Aba 2' } };
+    const legacy = { id: 'w', name: 'W', projects: [], createdAt: '2026-01-01', reminders: ['revisar PR', item, { title: 'sem id' }, { ...item, id: 'r2', origin: 'estranho' }] };
+    await fs.writeFile(filePath, JSON.stringify({ version: 1, workspaces: [legacy] }));
+    const repo = new JsonFileWorkspaceRepository(filePath);
+    const [workspace] = await repo.findAll();
+    expect(workspace?.reminders.map((reminder) => [reminder.title, reminder.done, reminder.origin.kind])).toEqual([
+      ['revisar PR', false, 'person'],
+      ['Deploy', true, 'claude'],
+      ['Deploy', true, 'person']
+    ]);
+    if (workspace) {
+      await repo.save(workspace);
+    }
+    const written = JSON.parse(await fs.readFile(filePath, 'utf8')) as { workspaces: Array<{ reminders: unknown[] }> };
+    expect(written.workspaces[0]?.reminders.every((reminder) => typeof reminder === 'object')).toBe(true);
+    expect((await new JsonFileWorkspaceRepository(filePath).findAll())[0]?.reminders).toEqual(workspace?.reminders);
+  });
+});

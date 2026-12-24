@@ -18,6 +18,7 @@ import {
   type WorktreeGateway
 } from '@bento/core-domain';
 import { buildTabHandoff, type LateTabsGateway } from './buildTabHandoff';
+import { TmuxTabSessionStateAdapter } from '../features/agents';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
 import { systemGit } from './systemGit';
@@ -27,6 +28,7 @@ import {
   GitCliEnvironmentAdapter,
   GitExistingWorktreeFinder,
   GitTabWorktreeAdapter,
+  resolveDefaultTmuxSocketPath,
   type ClaudeTerminalLauncher,
   type LruWebContentsViewPool,
   TaskTabIpcController,
@@ -74,7 +76,14 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder(systemGit), worktreeSetup };
   const openTaskTab = new OpenTaskTabUseCase(taskTabRepo, gateways, lruPolicy, deps.idGenerator);
   deps.tabsHandoff.bind(
-    buildTabHandoff({ ...deps, environment, openTaskTab, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
+    buildTabHandoff({
+      ...deps,
+      environment,
+      openTaskTab,
+      sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload),
+      tabSessions: new TmuxTabSessionStateAdapter(resolveDefaultTmuxSocketPath()),
+      visibleTabId: () => deps.viewPool.activeTab
+    })
   );
   const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);

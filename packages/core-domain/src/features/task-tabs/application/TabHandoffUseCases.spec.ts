@@ -78,12 +78,15 @@ describe('create_worktree', () => {
     expect(h.requests[1]).toMatchObject({ baseBranch: 'develop', branchName: 'fix/carrinho' });
   });
 
-  it('nome de branch inválido ou repositórios demais falham antes de criar', async () => {
+  it('nome de branch ou de base inválido, ou repositórios demais, falham antes de criar; base do servidor passa', async () => {
     const h = harness();
     const tab = await sourceTab(h);
     await expect(h.create.execute(tab.id, { task: 'x', branchName: '../fora' })).rejects.toThrow('branch inválido');
     await expect(h.create.execute(tab.id, { task: 'x', repositories: ['a', 'b', 'c', 'd'] })).rejects.toThrow('No máximo 3');
+    await expect(h.create.execute(tab.id, { task: 'x', baseBranch: '-x' })).rejects.toThrow('base inválido');
     expect(h.requests).toEqual([]);
+    await h.create.execute(tab.id, { task: 'y', baseBranch: 'origin/desenvolvimento' });
+    expect(h.requests[0]).toMatchObject({ baseBranch: 'origin/desenvolvimento' });
   });
 
   it('aba que não é de projeto conhecido não cria nada', async () => {

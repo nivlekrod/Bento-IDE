@@ -46,6 +46,8 @@ import { startTheiaEarly, theiaBackendOf } from './buildTheiaWarmup';
 
 export class MainContainer {
   public readonly logger: BentoDiagnosticsLogger;
+  /** Registro das abas (o "Reiniciar agora" acha workspace e projeto pela aba). */
+  public readonly tabs: JsonFileTaskTabRepository;
   private readonly ideMcp: IdeMcpRuntime;
   private readonly workspaceIpcController: WorkspaceIpcController;
   private readonly taskTabIpcController: TaskTabsIpc;
@@ -79,6 +81,7 @@ export class MainContainer {
 
     const tmuxSocketPath = this.terminalGateway.getSocketPath();
     const taskTabRepo = new JsonFileTaskTabRepository(paths.tabsPath);
+    this.tabs = taskTabRepo;
     this.theiaBackend = theiaBackendOf(paths, tmuxSocketPath);
     this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'), (event, ms) => this.logger.timing(event, ms));
 

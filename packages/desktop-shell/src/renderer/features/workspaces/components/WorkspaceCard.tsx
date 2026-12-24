@@ -1,10 +1,16 @@
 import { FolderPlus, Layers, Shapes } from 'lucide-react';
-import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
-import { useOpenAgentBoard } from '../../agents';
+import { type ProjectDto, reminderElementId, type WorkspaceDto } from '@bento/core-domain';
+import { requestBoardFocus, useOpenAgentBoard } from '../../agents';
 import { IconCloseButton, WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
 import { WorkspaceOrganizeMenu, type WorkspaceOrganizeMenuProps } from './WorkspaceOrganizeMenu';
 import { projectCountLabel } from '../model/workspaceCardModel';
 import { ProjectPillList } from './ProjectPillList';
+
+/** "Ver no Quadro": abre a página do Quadro do workspace já no cartão do lembrete. */
+function showReminder(workspace: WorkspaceDto, reminderId: string, openBoard: (target: WorkspaceDto) => void): void {
+  requestBoardFocus(workspace.id, reminderElementId(reminderId, 'card'));
+  openBoard(workspace);
+}
 
 export interface WorkspaceCardProps {
   readonly workspace: WorkspaceDto;
@@ -93,7 +99,7 @@ export function WorkspaceCard({
             </button>
             <IconCloseButton size="sm" label={`Excluir workspace ${workspace.name}`} testId={`delete-workspace-${workspace.name}`} onClick={onRequestDeleteWorkspace} />
           </span>
-          <WorkspaceReminders workspaceId={workspace.id} workspaceName={workspace.name} reminders={workspace.reminders} />
+          <WorkspaceReminders workspaceId={workspace.id} workspaceName={workspace.name} reminders={workspace.reminders} onShowOnBoard={(id) => showReminder(workspace, id, openBoard)} />
           <WorkspaceOrganizeMenu workspaceName={workspace.name} color={workspace.color ?? null} {...organize} />
           <button type="button" onClick={() => openBoard(workspace)} data-testid={`open-board-${workspace.name}`} className={`${ICON_BUTTON} px-1.5`}>
             <Shapes size={12} strokeWidth={1.6} />

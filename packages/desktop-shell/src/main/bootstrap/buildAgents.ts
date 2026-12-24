@@ -12,12 +12,13 @@ import { AgentsIpcController, ElectronViewMemoryAdapter, JsonFileAgentBoardRepos
 import { ProcTabMemoryAdapter } from '../features/resources';
 import { type LruWebContentsViewPool } from '../features/task-tabs';
 import { resolveBrowserProfileRoot, resolveEnvOrConfigFile } from './bentoPaths';
+import { buildReminders } from './buildReminders';
 
 export interface AgentsWiringDeps {
   readonly workspaceRepo: WorkspaceRepository;
   readonly taskTabRepo: TaskTabRepository;
   readonly tmuxSocketPath: string;
-  readonly viewPool: Pick<LruWebContentsViewPool, 'tabIdForWebContents'>;
+  readonly viewPool: Pick<LruWebContentsViewPool, 'tabIdForWebContents' | 'sendToHost'>;
 }
 
 /** Central de Agentes: sessões do Claude CLI por workspace (estado real do tmux) e o quadro de cada workspace. */
@@ -33,7 +34,8 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     {
       load: new LoadAgentBoardUseCase(deps.workspaceRepo, boards),
       save: new SaveAgentBoardUseCase(deps.workspaceRepo, boards),
-      digest: new ReadBoardDigestUseCase({ workspaces: deps.workspaceRepo, boards, tabs: deps.taskTabRepo })
+      digest: new ReadBoardDigestUseCase({ workspaces: deps.workspaceRepo, boards, tabs: deps.taskTabRepo }),
+      reminders: buildReminders({ ...deps, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
     },
     new ReadTabsMemoryUseCase(deps.taskTabRepo, {
       // O mesmo leitor da tela Recursos: um `ps` e um `list-panes -a` para todas as abas.

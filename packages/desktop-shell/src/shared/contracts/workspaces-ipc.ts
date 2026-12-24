@@ -1,3 +1,4 @@
+import { type AppUpdateBridgeApi } from './app-update-ipc';
 import { type AgentsBridgeApi } from './agents-ipc';
 import { type ProjectSkillsBridgeApi } from './project-skills-ipc';
 import { type ResourcesBridgeApi } from './resources-ipc';
@@ -31,8 +32,7 @@ export const WORKSPACE_IPC_CHANNELS = {
   SET_SHARED_PATHS: 'bento:workspaces:set-shared-paths',
   PICK_SHARED_PATH: 'bento:workspaces:pick-shared-path',
   REORDER: 'bento:workspaces:reorder',
-  SET_COLOR: 'bento:workspaces:set-color',
-  SET_REMINDERS: 'bento:workspaces:set-reminders'
+  SET_COLOR: 'bento:workspaces:set-color'
 } as const;
 
 export type { IpcErrorPayload, IpcFailure, IpcResponse, IpcSuccess } from './ipc-response';
@@ -74,8 +74,6 @@ export interface WorkspacesBridgeApi {
   reorder(orderedIds: ReadonlyArray<string>): Promise<IpcResponse<ReadonlyArray<WorkspaceDto>>>;
   /** Linha de cor do workspace; null tira a cor. */
   setColor(workspaceId: string, color: WorkspaceColor | null): Promise<IpcResponse<WorkspaceDto>>;
-  /** Tags de lembrete (lista inteira: pôr e tirar é a mesma chamada). */
-  setReminders(workspaceId: string, reminders: ReadonlyArray<string>): Promise<IpcResponse<WorkspaceDto>>;
   /** Abre o seletor dentro do projeto; devolve o caminho relativo ou null se cancelou. */
   pickSharedPath(projectPath: string): Promise<IpcResponse<string | null>>;
 }
@@ -93,6 +91,7 @@ export interface BentoApi {
   readonly toolsSettings: ToolsSettingsBridgeApi;
   readonly projectSkills: ProjectSkillsBridgeApi;
   readonly browserActivity: BrowserActivityBridgeApi;
+  readonly appUpdate: AppUpdateBridgeApi;
 }
 
 declare global {

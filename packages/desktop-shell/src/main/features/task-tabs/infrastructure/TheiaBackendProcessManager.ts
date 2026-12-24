@@ -79,15 +79,31 @@ export interface TheiaBackendFiles {
   readonly portFile: string;
 }
 
+/** SIGKILL no grupo do backend (detached: ipc-bootstrap e plugin-hosts vão junto). */
+function killBackendGroup(child: ChildProcess): void {
+  try {
+    if (child.pid) {
+      process.kill(-child.pid, 'SIGKILL');
+      return;
+    }
+  } catch {
+    // Grupo já saiu ou não existe: tenta o processo.
+  }
+  child.kill('SIGKILL');
+}
+
 export class TheiaBackendProcessManager {
   private childProcess: ChildProcess | null = null;
   private baseUrl: string | null = null;
   private startupPromise: Promise<string> | null = null;
   private lastPort: TheiaPortChoice | null = null;
+  /** Depois do `stop()` (o Bento fechando ou reiniciando) nada sobe de novo: seria um backend sem dono. */
+  private stopped = false;
 
   public constructor(
     private readonly theiaAppDir: string,
-    private readonly files: TheiaBackendFiles
+    private readonly files: TheiaBackendFiles,
+    private readonly readyTimeoutMs = 25_000
   ) {}
 
   /** Porta da última subida e se era a preferida (para o log de tempos). */
@@ -95,13 +111,20 @@ export class TheiaBackendProcessManager {
     return this.lastPort;
   }
 
+  /** Backend vivo deste Bento (o reaper de órfãos nunca toca nele). */
+  public get pid(): number | null {
+    return this.childProcess?.pid ?? null;
+  }
+
   public async ensureStarted(): Promise<string> {
     const overrideUrl = process.env['BENTO_IDE_URL']?.trim();
     if (overrideUrl && overrideUrl.length > 0) {
       return overrideUrl;
     }
-
-    if (this.baseUrl && this.childProcess && !this.childProcess.killed) {
+    if (this.stopped) {
+      throw new Error('O Bento está fechando: o Theia não sobe de novo.');
+    }
+    if (this.baseUrl && this.childProcess) {
       return this.baseUrl;
     }
 
@@ -118,14 +141,11 @@ export class TheiaBackendProcessManager {
     return tabUrl(baseUrl, workspaceDirectory);
   }
 
+  /** Encerra o backend com o grupo e não deixa subir outro (nem o que estava a caminho). */
   public stop(): void {
-    const pid = this.childProcess?.pid;
-    if (pid) {
-      try {
-        process.kill(-pid, 'SIGKILL');
-      } catch {
-        this.childProcess?.kill('SIGKILL');
-      }
+    this.stopped = true;
+    if (this.childProcess) {
+      killBackendGroup(this.childProcess);
     }
     this.childProcess = null;
     this.baseUrl = null;
@@ -134,35 +154,61 @@ export class TheiaBackendProcessManager {
   private async startInternal(): Promise<string> {
     const backendEntry = findBackendEntry(this.theiaAppDir);
     this.lastPort = await pickTheiaPort(this.files.portFile);
+    // `stop()` durante a escolha da porta: subir agora deixaria um backend órfão.
+    if (this.stopped) {
+      throw new Error('O Bento está fechando: o Theia não sobe de novo.');
+    }
     const { port } = this.lastPort;
     const url = `http://127.0.0.1:${port}`;
-    const node = resolveNodeRuntime();
-
-    this.childProcess = spawn(
-      node.command,
-      theiaBackendArgs(backendEntry, port, this.theiaAppDir),
-      {
-        cwd: this.theiaAppDir,
-        detached: true,
-        env: {
-          ...process.env,
-          ...node.env,
-          BENTO_TABS_PATH: this.files.tabsFilePath,
-          BENTO_TMUX_SOCKET: this.files.tmuxSocketPath,
-          BENTO_CLAUDE_ACCOUNTS_PATH: this.files.claudeAccountsPath
-        },
-        stdio: 'ignore'
-      }
-    );
-    const child = this.childProcess;
+    const child = this.spawnBackend(backendEntry, port);
     let exited = false;
-    child.once('exit', () => {
+    const onGone = (): void => {
       exited = true;
-    });
-    child.unref();
+      // Backend que morreu sozinho (ou nem subiu): a próxima aba sobe outro em vez de usar a URL morta.
+      if (this.childProcess === child) {
+        this.childProcess = null;
+        this.baseUrl = null;
+      }
+    };
+    child.once('exit', onGone);
+    child.once('error', onGone);
 
-    await waitForServer(url, 25_000, () => exited);
+    try {
+      await waitForServer(url, this.readyTimeoutMs, () => exited);
+    } catch (error) {
+      // Nunca deixar para trás um backend que não respondeu: a próxima tentativa perderia a referência dele.
+      if (!exited) {
+        killBackendGroup(child);
+      }
+      if (this.childProcess === child) {
+        this.childProcess = null;
+      }
+      throw error;
+    }
     this.baseUrl = url;
     return url;
+  }
+
+  private spawnBackend(backendEntry: string, port: number): ChildProcess {
+    const node = resolveNodeRuntime();
+    // Um filho por vez: o anterior (se houver) sai antes de perder a referência.
+    if (this.childProcess) {
+      killBackendGroup(this.childProcess);
+    }
+    const child = spawn(node.command, theiaBackendArgs(backendEntry, port, this.theiaAppDir), {
+      cwd: this.theiaAppDir,
+      detached: true,
+      env: {
+        ...process.env,
+        ...node.env,
+        BENTO_TABS_PATH: this.files.tabsFilePath,
+        BENTO_TMUX_SOCKET: this.files.tmuxSocketPath,
+        BENTO_CLAUDE_ACCOUNTS_PATH: this.files.claudeAccountsPath
+      },
+      stdio: 'ignore'
+    });
+    child.unref();
+    this.childProcess = child;
+    return child;
   }
 }

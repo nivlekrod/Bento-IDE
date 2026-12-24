@@ -2,6 +2,7 @@ import path from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
 import { WINDOW_CONTROLS_IPC_CHANNELS } from '../../shared/contracts/window-controls-ipc';
 import { buildAppRelease } from './buildAppRelease';
+import { buildAppUpdate } from './buildAppUpdate';
 import { MainContainer } from './MainContainer';
 
 let activeMainWindow: BrowserWindow | null = null;
@@ -92,6 +93,7 @@ void app.whenReady().then(() => {
   container.logger.timing('app.ready', process.uptime() * 1000);
   nativeTheme.themeSource = 'dark';
   container.registerIpcHandlers();
+  buildAppUpdate({ release: appRelease, shutdown: () => container.shutdown(), tabs: container.tabs }).register();
   registerWindowControlsIpc();
   createMainWindow(container);
   appRelease.start();

@@ -55,6 +55,8 @@ Não achei artigo no Medium nem resposta no Stack Overflow que trate o caso inte
 
 O que depende disso em MCPs, abas e workspaces, e o que não pode regredir, está em `PLANO-dependencias-sem-regressao.md`.
 
+Atualizar e reiniciar o Bento sem perder sessões, conversa nem o ↺ laranja (como funciona desde a v0.1.45) está em `PLANO-terminal-atualizacao-sem-regressao.md`.
+
 ### Persistência
 
 O que sobrevive a cada evento, as lacunas e os critérios de aceite estão em `PLANO-persistencia-sessoes.md`. Ele é requisito das fases 3 a 5.
@@ -113,3 +115,4 @@ Se a fase 1 falhar, avaliar psmux ou WSL2.
 
 - **Serviço em Node** (decidido em 23/12/2026): reusa `node-pty` e xterm, com o mesmo comportamento de tela do Theia. O protocolo fica independente, para trocar por Rust se vazamentos ou memória incomodarem.
 - **Pontos em aberto** não impedem o avanço por enquanto: divisão de tela e janelas no terminal comum, e os bugs de variáveis e caminhos (ver `PLANO-dependencias-sem-regressao.md`). Os bugs continuam precisando de correção antes de o gabarito da etapa 2A registrar ambiente.
+- **Entrega por PR** (só para este trabalho): a implementação fica numa branch e entra na `main` por um pull request. Sem push direto na `main` e sem tag até o merge.

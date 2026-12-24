@@ -5,6 +5,7 @@ import { type RecordingsGateway } from '../features/ide-mcp';
 import { FfmpegGifAdapter, FfmpegVideoProbeAdapter, type VideoFacts } from '../features/recordings';
 import { AGENTS_IPC_CHANNELS } from '../../shared/contracts/agents-ipc';
 import { resolveEnvOrConfigFile } from './bentoPaths';
+import { buildReminders } from './buildReminders';
 
 export interface RecordingsWiringDeps {
   readonly taskTabRepo: TaskTabRepository;
@@ -30,7 +31,14 @@ export function buildRecordings(deps: RecordingsWiringDeps): RecordingsGateway &
     notifier,
     newId: () => randomBytes(12).toString('base64url')
   });
+  const reminders = buildReminders({ workspaceRepo: deps.workspaceRepo, taskTabRepo: deps.taskTabRepo, sendToHost: deps.sendToHost });
   return {
+    reminders: {
+      list: (tabId) => reminders.list({ tabId }),
+      add: (tabId, input) => reminders.add({ tabId }, input),
+      update: (tabId, id, patch) => reminders.update({ tabId }, id, patch),
+      remove: (tabId, id) => reminders.remove({ tabId }, id)
+    },
     toGif: (video, output, options) => gif.fromVideo(video, output, options),
     inspectVideo: (video) => videoProbe.inspect(video),
     addFlow: (tabId, diagram) => addFlow.execute(tabId, diagram),

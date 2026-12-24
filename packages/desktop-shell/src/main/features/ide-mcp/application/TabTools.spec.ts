@@ -59,6 +59,24 @@ describe('create_worktree (MCP)', () => {
     expect(h.created.at(-1)).toMatchObject({ task: 'y', skipFolders: ['libs'] });
   });
 
+  it('base do servidor sem atualizar: o aviso vem em warnings no create_worktree e no open_tab', async () => {
+    const h = harness();
+    const notices = ['Base do servidor sem atualizar: origin não respondeu'];
+    const offline: ToolContext = {
+      ...h.context(false),
+      tabs: {
+        createWorktree: async () => ({ directory: '/p/worktrees/x', checkouts: [], notices }),
+        openTab: async (_tabId, request) => ({ title: request.title, directory: '/p/worktrees/x', worktrees: [], claudeStarted: true, notices })
+      }
+    };
+    const created = JSON.parse((await h.call('create_worktree', { task: 'x', base: 'origin/dev' }, offline)).text);
+    expect(created.warnings).toEqual(notices);
+    const opened = JSON.parse((await h.call('open_tab', { title: 'X', prompt: 'p', folder: 'new_worktree', branch: 'x', base: 'origin/dev' }, offline)).text);
+    expect(opened.warnings).toEqual(notices);
+    expect(opened).not.toHaveProperty('notices');
+    expect(JSON.parse((await h.call('create_worktree', { task: 'x' })).text)).not.toHaveProperty('warnings');
+  });
+
   it('mais de 3 repositórios ou sem gateway: erro para o modelo, nada criado', async () => {
     const h = harness();
     expect((await h.call('create_worktree', { task: 'x', repositories: ['a', 'b', 'c', 'd'] })).isError).toBe(true);

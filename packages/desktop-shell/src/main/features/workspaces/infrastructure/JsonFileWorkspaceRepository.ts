@@ -1,7 +1,7 @@
 import {
   Workspace,
   type WorkspaceRepository,
-  type WorkspaceSnapshot
+  type StoredWorkspaceSnapshot
 } from '@bento/core-domain';
 import {
   type WorkspaceRegistryFile,
@@ -10,7 +10,7 @@ import {
 import { isFileNotFound } from '../../../shared/fsErrors';
 import { MtimeCachedJsonFile } from '../../../shared/cachedJsonFile';
 
-function snapshotsOf(raw: unknown): ReadonlyArray<WorkspaceSnapshot> {
+function snapshotsOf(raw: unknown): ReadonlyArray<StoredWorkspaceSnapshot> {
   return workspaceRegistryFileSchema
     .parse(raw)
     .workspaces.map(({ color, reminders, ...rest }) => ({ ...rest, ...(color ? { color } : {}), ...(reminders?.length ? { reminders } : {}) }));
@@ -18,7 +18,7 @@ function snapshotsOf(raw: unknown): ReadonlyArray<WorkspaceSnapshot> {
 
 /** `registry.json` em memória, relido só quando muda no disco. */
 export class JsonFileWorkspaceRepository implements WorkspaceRepository {
-  private readonly file: MtimeCachedJsonFile<ReadonlyArray<WorkspaceSnapshot>>;
+  private readonly file: MtimeCachedJsonFile<ReadonlyArray<StoredWorkspaceSnapshot>>;
 
   public constructor(private readonly filePath: string) {
     this.file = new MtimeCachedJsonFile(filePath, snapshotsOf);
@@ -61,7 +61,7 @@ export class JsonFileWorkspaceRepository implements WorkspaceRepository {
     await this.writeAtomically({ version: 1, workspaces: ordered });
   }
 
-  private async readSnapshots(): Promise<ReadonlyArray<WorkspaceSnapshot>> {
+  private async readSnapshots(): Promise<ReadonlyArray<StoredWorkspaceSnapshot>> {
     try {
       return await this.file.read();
     } catch (error: unknown) {
@@ -76,7 +76,7 @@ export class JsonFileWorkspaceRepository implements WorkspaceRepository {
     }
   }
 
-  private rehydrateOrThrow(snapshot: WorkspaceSnapshot): Workspace {
+  private rehydrateOrThrow(snapshot: StoredWorkspaceSnapshot): Workspace {
     const result = Workspace.rehydrate(snapshot);
     if (!result.ok) {
       throw result.error;

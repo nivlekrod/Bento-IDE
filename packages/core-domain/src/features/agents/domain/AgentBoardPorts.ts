@@ -7,5 +7,5 @@ export interface AgentBoardRepository {
 
 /** Avisa a janela que um fluxo entrou no quadro do workspace (o quadro aberto junta sem recarregar). */
 export interface BoardFlowNotifier {
-  flowAdded(workspaceId: string, patch: { readonly elements: ReadonlyArray<unknown>; readonly files: Readonly<Record<string, unknown>>; readonly removedIds?: ReadonlyArray<string> }): void;
+  flowAdded(workspaceId: string, patch: { readonly elements: ReadonlyArray<unknown>; readonly files: Readonly<Record<string, unknown>>; readonly removedIds?: ReadonlyArray<string>; readonly replace?: boolean }): void;
 }

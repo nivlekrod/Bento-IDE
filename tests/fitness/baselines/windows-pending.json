@@ -1,5 +1,7 @@
 [
   "M3 claude falso é um script sh: claudeCliVersion.spec.ts › roda o binário de verdade; binário que falha dá null",
+  "M3 encerrar o Theia e os filhos sem ps nem grupo: TheiaBackendProcessManager.integration.spec.ts › TheiaBackendProcessManager com um backend falso (R78)",
+  "M3 encerrar o Theia e os filhos sem ps nem grupo: TheiaBackendProcessManager.integration.spec.ts › reapOrphanTheiaBackends com processo real (R78)",
   "M3 hook sem sh: CommandMirrorHooks.spec.ts › com o Bento fechado, o hook continua mudo, sai com 0 e não segura o comando",
   "M3 hook sem sh: CommandMirrorHooks.spec.ts › só avisa o Bento: sai com 0, sem nada no stdout ou stderr, e o token fica num arquivo 0600",
   "M3 hook sem sh: FileTouchLogAdapter.spec.ts › o hook grava só o caminho, na ordem; conteúdo do Write nunca vai para o registro",

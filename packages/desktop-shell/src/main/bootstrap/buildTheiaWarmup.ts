@@ -9,6 +9,7 @@ import {
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import {
   type LruWebContentsViewPool,
+  reapOrphanTheiaBackends,
   TabViewPreloadIpcController,
   TheiaBackendProcessManager
 } from '../features/task-tabs';
@@ -25,22 +26,39 @@ export function theiaBackendOf(paths: BentoPaths, tmuxSocketPath: string): Theia
 }
 
 /**
+ * Backends do Theia de um Bento anterior que sobraram vivos (sem o app, PPID 1) saem antes de subir o
+ * deste: seguram memória, a montagem do AppImage antigo e a porta gravada (R78). Falha só vai para o log.
+ */
+async function reapOrphanBackends(theiaBackend: TheiaBackendProcessManager, logger: BentoDiagnosticsLogger): Promise<void> {
+  try {
+    const killed = await reapOrphanTheiaBackends({ ownTheiaDir: resolveTheiaAppDir(), keepPids: theiaBackend.pid ? [theiaBackend.pid] : [] });
+    if (killed > 0) {
+      logger.warn({ scope: 'task-tabs', event: 'theia.orphans_reaped', message: `Backends do Theia órfãos encerrados: ${killed}` });
+    }
+  } catch (error: unknown) {
+    logger.warn({ scope: 'task-tabs', event: 'theia.orphans_reap_failed', message: 'Falha ao procurar backends do Theia órfãos', error });
+  }
+}
+
+/**
  * O Theia sobe junto com o app, sem esperar: o frontend fica bem mais lento quando abre logo depois
- * do backend (Theia #9868). Falha só vai para o log: a primeira aba tenta de novo.
+ * do backend (Theia #9868). Antes, os órfãos de um Bento anterior saem. Falha só vai para o log: a primeira aba tenta de novo.
  */
 export function startTheiaEarly(theiaBackend: TheiaBackendProcessManager, logger: BentoDiagnosticsLogger): void {
-  const started = Date.now();
-  theiaBackend
-    .ensureStarted()
-    .then(() => {
-      logger.timing('theia.backend_early', Date.now() - started);
-      if (theiaBackend.portChoice?.source === 'new') {
-        logger.warn({ scope: 'task-tabs', event: 'theia.port_new', message: 'Porta do Theia nova (a gravada estava ocupada ou não existia): o cache do editor recomeça.' });
-      }
-    })
-    .catch((error: unknown) => {
-      logger.error({ scope: 'task-tabs', event: 'theia.early_start_failed', message: 'Falha ao subir o Theia na abertura', error });
-    });
+  void reapOrphanBackends(theiaBackend, logger).then(() => {
+    const started = Date.now();
+    return theiaBackend
+      .ensureStarted()
+      .then(() => {
+        logger.timing('theia.backend_early', Date.now() - started);
+        if (theiaBackend.portChoice?.source === 'new') {
+          logger.warn({ scope: 'task-tabs', event: 'theia.port_new', message: 'Porta do Theia nova (a gravada estava ocupada ou não existia): o cache do editor recomeça.' });
+        }
+      })
+      .catch((error: unknown) => {
+        logger.error({ scope: 'task-tabs', event: 'theia.early_start_failed', message: 'Falha ao subir o Theia na abertura', error });
+      });
+  });
 }
 
 export interface ViewPreloadDeps {

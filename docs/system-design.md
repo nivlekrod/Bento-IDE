@@ -34,3 +34,5 @@ Regras visuais que a Heloysa aprovou. Vale para telas, modais e botões novos.
 - Chave liga/desliga pequena (`h-4 w-7`), sem texto "ligado/desligado" ao lado.
 - Indicador de novidade = bolinha de 6px no canto do ícone (ex.: globo do navegador), sem número nem texto.
 - Chip "Skills": verde (`tone: success`) com as skills do Bento em dia no projeto; bolinha violeta quando falta alguma ou há atualização. A pergunta de instalar é um popover sob o chip, que esconde a view do Theia (com foto) enquanto aberto.
+- Aviso de versão nova: só o ↺ do Claude fica laranja (`tone: warning`), com a dica "Bento vX pronto. Clique para reiniciar…"; nada de chip na barra da janela. A versão que roda vai no cabeçalho de Ferramentas.
+- Lembretes: ícone de etiqueta (bolinha violeta com algum aberto); menu com os abertos, "Concluídos (n)" recolhido e o campo "Novo lembrete"; clicar abre o lembrete inteiro (título, texto, Salvar, Concluir/Reabrir, Ver no Quadro, Remover). No Quadro, cada lembrete é um post-it amarelo na moldura "Lembretes"; concluído fica riscado e apagado.

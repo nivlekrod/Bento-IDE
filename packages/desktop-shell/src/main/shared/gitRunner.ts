@@ -8,6 +8,8 @@ const FIXED_CONFIG = ['-c', 'core.quotepath=false', '-c', 'core.longpaths=true']
 export interface GitCallOptions {
   readonly timeout?: number;
   readonly maxBuffer?: number;
+  /** Troca o ambiente inteiro do git (ex.: sem prompt de senha). */
+  readonly env?: NodeJS.ProcessEnv;
 }
 
 /** Roda o git numa pasta e devolve o stdout; falha sobe com o `stderr` no erro. */

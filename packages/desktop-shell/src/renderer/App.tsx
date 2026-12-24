@@ -7,6 +7,7 @@ import {
   useAgentBoardRoute,
   useAgentNavigation
 } from './features/agents';
+import { useRestartPlace } from './features/app-release';
 import { DiagnosticsLogsModal } from './features/diagnostics';
 import { ProjectIdeShellPage } from './features/task-tabs';
 import { WorkspacesOverviewPage } from './features/workspaces';
@@ -42,6 +43,8 @@ export function App() {
     [agentNavigation]
   );
   const clearFocus = useCallback(() => setFocusRequest(null), []);
+  // Depois do "Reiniciar agora" da versão nova, volta ao mesmo workspace, projeto e aba.
+  useRestartPlace(useCallback((place) => void openAgent(place), [openAgent]));
 
   let page: ReactNode;
   if (boardRoute.board) {

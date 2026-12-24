@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type ToolsSettingsDto } from '@bento/core-domain';
 import { useToolsSettings } from '../hooks/useToolsSettings';
+import { useAppVersionLabel } from '../../app-release';
 import { BLOCK_DESCRIPTION, BROWSER_DESCRIPTION, IDE_DESCRIPTION, LEAN_DESCRIPTION } from './toolsCatalog';
 import { BROWSER_TOOL_GROUPS, IDE_TOOL_GROUPS } from './mcpToolCatalog';
 import { CommandMirrorBlocks } from './CommandMirrorBlocks';
@@ -18,6 +19,7 @@ export interface ToolsSettingsModalProps {
 /** Ferramentas (servidores MCP) do Claude aberto pelo Bento, com o que liga e desliga. */
 export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
   const { settings, error, update } = useToolsSettings();
+  const versionLabel = useAppVersionLabel();
   const [changed, setChanged] = useState(false);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
       >
         <header className="flex h-7 shrink-0 items-stretch border-b border-white/[0.08] bg-[#1b1d23] text-[11px]">
           <span className="flex shrink-0 items-center bg-violet-300 px-2.5 font-medium text-zinc-900">Ferramentas</span>
-          <span className="flex flex-1 items-center px-2.5 text-zinc-400">Servidores MCP do Claude do Bento</span>
+          <span className="flex flex-1 items-center px-2.5 text-zinc-400">Servidores MCP do Claude do Bento{versionLabel}</span>
           <button
             type="button"
             aria-label="Fechar Ferramentas"

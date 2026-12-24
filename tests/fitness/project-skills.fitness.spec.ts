@@ -19,6 +19,8 @@ interface CatalogEntry {
 const catalog = (): CatalogEntry[] => (JSON.parse(read(path.join(CATALOG_DIR, 'catalog.json'))) as { skills: CatalogEntry[] }).skills;
 
 const skillOf = (name: string): string => read(path.join(CATALOG_DIR, name, 'SKILL.md'));
+const PROJECT_RULE_LINE =
+  'Regra do projeto vence: se o CLAUDE.md, uma skill ou um hook do projeto define o fluxo (quando abrir aba, base, nome de branch, esperar ok, review), siga o projeto; esta skill só diz como chamar as ferramentas do Bento.';
 const TOOL_WORD = /^[a-z]+(?:_[a-z]+)+$/;
 
 /** Ferramentas e palavras de esquema citadas fora das chamadas prontas que nenhum MCP do Bento conhece. */
@@ -72,6 +74,14 @@ describe('FF-73: skills do Bento instaláveis por projeto (R74)', () => {
       expect(calls.length, name).toBeGreaterThan(0);
       expect(calls.flatMap((call) => callProblems(call, browserTools)), name).toEqual([]);
       expect(unknownMentions(skill, browserTools, vocabulary), name).toEqual([]);
+    }
+  });
+
+  it('toda skill começa dizendo que a regra do projeto vence a dela (R77), e nenhuma está na versão 1 de antes dessa regra', () => {
+    for (const entry of catalog()) {
+      const body = skillOf(entry.name).split('\n').slice(0, 12).join('\n');
+      expect(body, entry.name).toContain(PROJECT_RULE_LINE);
+      expect(entry.version, entry.name).toBeGreaterThanOrEqual(2);
     }
   });
 

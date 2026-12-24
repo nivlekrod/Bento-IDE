@@ -6,6 +6,7 @@ import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
 import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter, type TabsGateway } from '../features/ide-mcp';
 import { buildBrowserFlows } from './buildBrowserFlows';
+import { buildClaudeLaunches, type ClaudeLaunchesWiring } from './buildClaudeLaunches';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase, type WorkspaceRepository } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
 import { type WorktreeComposeEnvAdapter } from '../features/worktree-compose';
@@ -53,8 +54,8 @@ export interface ClaudeTerminalWiringDeps {
   readonly tabs?: TabsGateway;
 }
 
-/** Liga o terminal do Claude Code ao servidor MCP do IDE (ferramentas que abrem arquivos etc.). */
-export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
+/** O que o `buildClaudeTerminal` entrega ao container. */
+interface ClaudeTerminalWiring {
   readonly claudeTerminal: ClaudeTerminalLauncher;
   readonly ideMcp: IdeMcpRuntime;
   readonly browserPreview: BrowserPreviewWiring;
@@ -75,7 +76,10 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly sessionSnapshots: SessionSnapshots;
   /** Ambiente do compose da sessão tmux de aba em worktree criada pelo `create_worktree` ou adotada (R69). */
   readonly worktreeCompose: WorktreeComposeEnvAdapter;
-} {
+}
+
+/** Liga o terminal do Claude Code ao servidor MCP do IDE (ferramentas que abrem arquivos etc.). */
+export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTerminalWiring {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
   const touchLog = new FileTouchLogAdapter(touchDir);
   const tabClaims = new TabClaimsLogAdapter(touchDir);
@@ -84,7 +88,8 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   linkWorktreeCompose(deps.terminalGateway, resources.worktreeCompose, deps.taskTabRepo, deps.logger);
   const commandMirror = buildCommandMirror({ ...deps, settings: () => toolsSettings.readOrDefault() });
   const conversations = buildConversations(deps);
-  const { ideMcp, browserPreview, toolsSettingsIpc, outsideFiles } = buildIdeTools(deps, toolsSettings, resources.useCase, (tabId, body) => {
+  const launches = buildClaudeLaunches(deps.taskTabRepo);
+  const { ideMcp, browserPreview, toolsSettingsIpc, outsideFiles } = buildIdeTools({ ...deps, launches }, toolsSettings, resources.useCase, (tabId, body) => {
     conversations.observe(tabId, body);
     commandMirror.mirror.handle(tabId, body);
   });
@@ -116,7 +121,8 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),
     prepareMcpConfig: mcpConfigPreparer(browser, ideMcp),
-    findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
+    findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp,
+    launches: launches.stamps
   });
   const resourcesIpc = resources.ipc;
   return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles, resources.worktreeCompose), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
@@ -145,7 +151,7 @@ function tabHooks(touchLog: FileTouchLogAdapter, tabClaims: TabClaimsLogAdapter,
 
 /** MCP do IDE, navegador da aba e tela Ferramentas (desligar o navegador fecha os abertos). */
 function buildIdeTools(
-  deps: ClaudeTerminalWiringDeps,
+  deps: ClaudeTerminalWiringDeps & { readonly launches: ClaudeLaunchesWiring },
   toolsSettings: JsonFileToolsSettingsRepository,
   resources: GetProjectResourcesUseCase,
   commandHook: (tabId: string, body: unknown) => void
@@ -166,6 +172,7 @@ function buildIdeTools(
     outsideFiles,
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
     commandHooks: commandHook,
+    launchNotice: deps.launches.notice,
     ...(deps.tabs ? { tabs: deps.tabs } : {}),
     recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, workspaceRepo: deps.workspaceRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
   });

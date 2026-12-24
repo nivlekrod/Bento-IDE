@@ -29,6 +29,8 @@ export interface IdeMcpRuntimeDeps extends BrowserGateways {
   /** Corpo do hook do Bash de cada aba (espelho de comandos). */
   readonly commandHooks?: (tabId: string, body: unknown) => void;
   readonly browserHooks?: (tabId: string, body: unknown) => void;
+  /** Aviso para o Claude da aba aberto com o catálogo antigo de ferramentas (R75). */
+  readonly launchNotice?: (tabId: string) => Promise<string | null>;
 }
 
 export const MCP_SERVER_NAME = 'bento-ide';
@@ -89,6 +91,7 @@ export class IdeMcpRuntime {
       ...(deps.sessions ? { sessions: deps.sessions } : {}),
       ...(deps.page ? { page: deps.page } : {}),
       ...(deps.tabs ? { tabs: deps.tabs } : {}),
+      ...(deps.launchNotice ? { launchNotice: deps.launchNotice } : {}),
       usage: new ToolUsageLog(path.join(deps.directory, 'tool-usage.json'))
     });
   }

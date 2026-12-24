@@ -49,6 +49,13 @@ function singleRepositorySkips(folders: ReadonlyArray<string> = []): { readonly 
   return folders.length > 0 ? { skipFolders: folders.map(normalizeSkipFolder) } : {};
 }
 
+/** A base segue a regra de nome de branch: local (`develop`) ou do servidor (`origin/develop`). */
+function checkBaseName(base: string | undefined): void {
+  if (base !== undefined && !isValidBranchName(base)) {
+    throw new Error(`Nome de base inválido: "${base}". Use a branch local ("develop") ou a do servidor ("origin/develop").`);
+  }
+}
+
 /**
  * Completa o pedido com o que a aba e o projeto já sabem: a branch de origem é a pedida, senão a da
  * aba, senão a principal do projeto; na pasta mãe, os repositórios marcados na aba.
@@ -58,6 +65,7 @@ export function worktreeRequestFor(tab: TaskTab, project: TabProject, wish: Work
   if (!isValidBranchName(branchName)) {
     throw new Error(`Nome de branch inválido: "${branchName}". Use letras, números, ".", "_", "-" e "/".`);
   }
+  checkBaseName(wish.baseBranch);
   const paths = wish.repositories ?? tab.repositories.map((item) => item.repositoryPath);
   if (paths.length > MAX_WORKTREES_PER_CALL) {
     throw new Error(`No máximo ${MAX_WORKTREES_PER_CALL} repositórios por chamada.`);

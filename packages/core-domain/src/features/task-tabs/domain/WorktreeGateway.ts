@@ -24,6 +24,8 @@ export interface ProvisionWorktreeResult {
   readonly baseBranch?: string | null;
   /** Pastas que ficaram fora (`skipFolders`), com o tamanho no commit de origem. */
   readonly skipped?: ReadonlyArray<SkippedFolder>;
+  /** Avisos que a pessoa precisa ver (ex.: base do servidor sem atualizar porque ele não respondeu). */
+  readonly notices?: ReadonlyArray<string>;
 }
 
 export interface WorktreeGateway {

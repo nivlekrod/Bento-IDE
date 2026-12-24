@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Workspace } from '../domain/Workspace';
 import { WorkspaceName } from '../domain/WorkspaceName';
 import { type WorkspaceRepository } from '../domain/WorkspaceRepository';
-import { ReorderWorkspacesUseCase, SetWorkspaceColorUseCase, SetWorkspaceRemindersUseCase } from './OrganizeWorkspacesUseCases';
+import { ReorderWorkspacesUseCase, SetWorkspaceColorUseCase } from './OrganizeWorkspacesUseCases';
 
 function repo(names: ReadonlyArray<string>): WorkspaceRepository & { order: () => string[] } {
   let items = names.map((name) => {
@@ -45,18 +45,5 @@ describe('organizar workspaces', () => {
     expect((await setColor.execute({ workspaceId: 'nada', color: 'azul' })).ok).toBe(false);
     const rehydrated = Workspace.rehydrate({ id: 'x', name: 'x', projects: [], createdAt: 'c', color: 'rosa' });
     expect(rehydrated.ok && rehydrated.value.color).toBe('rosa');
-  });
-
-  it('lembretes: limpa, tira repetidos, corta e limita; lista vazia some do snapshot', async () => {
-    const repository = repo(['boss']);
-    const setReminders = new SetWorkspaceRemindersUseCase(repository);
-    const long = 'x'.repeat(50);
-    const result = await setReminders.execute({ workspaceId: 'boss', reminders: ['  revisar   PR ', 'Revisar pr', '', long] });
-    expect(result.ok && result.value.reminders).toEqual(['revisar PR', 'x'.repeat(30)]);
-    const many = await setReminders.execute({ workspaceId: 'boss', reminders: Array.from({ length: 12 }, (_, i) => `t${i}`) });
-    expect(many.ok && many.value.reminders?.length).toBe(8);
-    const cleared = await setReminders.execute({ workspaceId: 'boss', reminders: [] });
-    expect(cleared.ok && 'reminders' in cleared.value).toBe(false);
-    expect((await setReminders.execute({ workspaceId: 'nada', reminders: ['a'] })).ok).toBe(false);
   });
 });

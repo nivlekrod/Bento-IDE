@@ -4,7 +4,7 @@ import { ToolBlock } from './ToolsSettingsParts';
 
 const HOT_RELEASE_DESCRIPTION =
   'Para dias de muitos fixes seguidos: o Bento procura versão nova a cada 3 min (desligada, a cada 6 h). ' +
-  'A versão baixada instala ao fechar o Bento ou pelo clique no aviso.';
+  'A versão baixada instala ao fechar o Bento ou pelo "Reiniciar agora" da barra da janela.';
 
 /** Release rápida: o app instalado acompanha as releases do dia. */
 export function HotReleaseBlock({

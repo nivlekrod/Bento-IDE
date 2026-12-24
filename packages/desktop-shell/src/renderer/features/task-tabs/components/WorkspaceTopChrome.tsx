@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { type ProjectDto } from '@bento/core-domain';
+import { type ProjectDto, reminderElementId, type WorkspaceReminder } from '@bento/core-domain';
+import { requestBoardFocus } from '../../agents';
 import { WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
 import { type IdeMenuActions, IdeMenuBar } from './IdeMenuBar';
 
@@ -12,8 +13,23 @@ export interface WorkspaceTopChromeProps {
   readonly rightSlot?: ReactNode;
   /** Linha de cor do workspace, fina no topo da barra. */
   readonly workspaceColor?: string | null | undefined;
-  /** Lembretes do workspace (ícone com bolinha à direita). */
-  readonly reminders?: { readonly workspaceId: string; readonly workspaceName: string; readonly list: ReadonlyArray<string> | undefined } | undefined;
+  /** Lembretes do workspace (ícone com bolinha à direita); `openBoard` abre o Quadro ("Ver no Quadro"). */
+  readonly reminders?: RemindersSlot | undefined;
+}
+
+export interface RemindersSlot {
+  readonly workspaceId: string;
+  readonly workspaceName: string;
+  readonly list: ReadonlyArray<WorkspaceReminder> | undefined;
+  readonly openBoard: () => void;
+}
+
+function RemindersIcon({ slot }: { readonly slot: RemindersSlot }) {
+  const show = (reminderId: string) => {
+    requestBoardFocus(slot.workspaceId, reminderElementId(reminderId, 'card'));
+    slot.openBoard();
+  };
+  return <WorkspaceReminders workspaceId={slot.workspaceId} workspaceName={slot.workspaceName} reminders={slot.list} onShowOnBoard={show} />;
 }
 
 export function WorkspaceTopChrome({
@@ -54,7 +70,7 @@ export function WorkspaceTopChrome({
       </div>
 
       <div className="bento-no-drag ml-auto flex items-center gap-2">
-        {reminders ? <WorkspaceReminders workspaceId={reminders.workspaceId} workspaceName={reminders.workspaceName} reminders={reminders.list} /> : null}
+        {reminders ? <RemindersIcon slot={reminders} /> : null}
         {rightSlot}
       </div>
     </header>

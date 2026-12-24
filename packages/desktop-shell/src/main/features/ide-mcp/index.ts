@@ -5,3 +5,4 @@ export { OutsideFilesAdapter } from './infrastructure/OutsideFilesAdapter';
 export type { OpenedTab, RecordingsGateway, TabsGateway } from './application/ToolTypes';
 export { probeLocalUrl } from './infrastructure/LocalAppProbe';
 export { ToolUsageLog } from './infrastructure/ToolUsageLog';
+export { toolCatalogStamp } from './infrastructure/toolCatalogStamp';

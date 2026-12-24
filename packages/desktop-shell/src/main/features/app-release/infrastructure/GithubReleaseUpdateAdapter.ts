@@ -2,7 +2,6 @@
 export interface ReleaseUpdater {
   isUpdaterActive(): boolean;
   checkForUpdates(): Promise<unknown>;
-  quitAndInstall(isSilent: boolean, isForceRunAfter: boolean): void;
   install(isSilent: boolean, isForceRunAfter: boolean): boolean;
 }
 
@@ -10,8 +9,8 @@ export interface GithubReleaseUpdateDeps {
   readonly updater: ReleaseUpdater;
   /** Liga o aviso de "versão baixada" do updater. */
   readonly onDownloaded: (listener: (version: string) => void) => void;
-  /** Notificação do sistema; o clique chama `onClick`. */
-  readonly notify: (body: string, onClick: () => void) => void;
+  /** Avisa a janela (chip "Bento atualizado · Reiniciar" da barra) que a versão nova está pronta. */
+  readonly announce: (version: string) => void;
   readonly logError: (message: string) => void;
   /** Release rápida ligada em Ferramentas (lida a cada volta, sem reiniciar). */
   readonly hotRelease?: () => Promise<boolean>;
@@ -26,10 +25,10 @@ const HOT_MS = 3 * 60 * 1000;
 
 /**
  * Atualização pelas Releases do GitHub: procura ao abrir e a cada 6 h (3 min com a release rápida), baixa em segundo plano e
- * instala ao fechar o Bento (ou na hora, pelo clique na notificação). Só age no AppImage.
+ * instala ao fechar o Bento (ou na hora, pelo "Reiniciar agora" da barra). Só age no AppImage.
  */
 export class GithubReleaseUpdateAdapter {
-  private downloaded = false;
+  private downloaded: string | null = null;
   private lastCheck = 0;
   private timer: NodeJS.Timeout | null = null;
 
@@ -40,14 +39,17 @@ export class GithubReleaseUpdateAdapter {
       return;
     }
     this.deps.onDownloaded((version) => {
-      this.downloaded = true;
-      this.deps.notify(`Versão ${version} baixada. Clique para reiniciar e atualizar.`, () => {
-        this.deps.updater.quitAndInstall(true, true);
-      });
+      this.downloaded = version;
+      this.deps.announce(version);
     });
     this.check();
     this.timer = setInterval(() => void this.tick(), this.deps.intervalMs ?? HOT_MS);
     this.timer.unref();
+  }
+
+  /** Versão já baixada que entra ao reiniciar; null = nada pendente. */
+  public pendingVersion(): string | null {
+    return this.downloaded;
   }
 
   /**
@@ -59,8 +61,8 @@ export class GithubReleaseUpdateAdapter {
       clearInterval(this.timer);
       this.timer = null;
     }
-    if (this.downloaded) {
-      this.downloaded = false;
+    if (this.downloaded !== null) {
+      this.downloaded = null;
       this.deps.updater.install(true, false);
     }
   }

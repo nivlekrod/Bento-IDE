@@ -11,7 +11,8 @@ const IDE_PART =
 
 const EFFICIENCY_PART =
   'Para gastar menos chamadas: as ferramentas mais usadas do bento-ide já vêm carregadas; as outras, carregue ' +
-  'numa busca só as que for usar. Prefira as que fazem várias etapas numa chamada e faça em paralelo o que não depende de outra.';
+  'numa busca só as que for usar. Prefira as que fazem várias etapas numa chamada e faça em paralelo o que não depende de outra. ' +
+  'Ferramenta do bento-ide ausente: Claude aberto antes do Bento que a traz; peça para reiniciar o Bento ou reabrir o Claude.';
 
 const BROWSER_PART =
   'Páginas: só o bento-browser (a pessoa assiste na aba Navegador), nunca o MCP do playwright nem o Claude in Chrome. ' +
@@ -33,16 +34,16 @@ const RECORDING_PART =
   'browser_stop_video e finish_recording (GIF e fluxo no Quadro). Detalhes na skill bento-fluxos-e-gravacao.';
 
 const FLOW_PART =
-  'Quadro do workspace: write_on_board (lembrete e to-do: format text ou checklist), draw_flow_on_board (fluxo com ' +
-  'prints), read_board e erase_from_board, nunca pelo arquivo .excalidraw. Detalhes na skill bento-quadro.';
+  'Quadro: write_on_board (nota e to-do: format text ou checklist), draw_flow_on_board (fluxo com prints), ' +
+  'read_board e erase_from_board, nunca pelo .excalidraw; lembretes: add_reminder. Detalhes na skill bento-quadro.';
 
 const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources e prefira ' +
   'reaproveitar os que já estão up no projeto; crie novos quando necessário. Detalhes na skill bento-ambiente.';
 
 const TABS_PART =
-  'Worktree só por create_worktree (git worktree add pelo Bash é negado); aba nova só quando a pessoa pedir: open_tab; ' +
-  'pesquisa rápida que só devolve texto vai num subagente. Detalhes na skill bento-abas.';
+  'Worktree só por create_worktree (git worktree add pelo Bash é negado); aba nova só quando a pessoa pedir: open_tab (antes, list_tabs mostra as abertas); ' +
+  'pesquisa rápida que só devolve texto vai num subagente. Regra do projeto vence a do Bento. Detalhes na skill bento-abas.';
 
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {
