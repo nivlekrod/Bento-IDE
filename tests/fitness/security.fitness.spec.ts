@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { collectFiles, REPO_ROOT, toRelativeRepoPath } from './fitness-helpers';
+import { collectFiles, extractImportSpecifiers, REPO_ROOT, toRelativeRepoPath } from './fitness-helpers';
+import { resolveRelative } from './fitness-sources';
 
 const MAIN_DIR = path.join(REPO_ROOT, 'packages/desktop-shell/src/main');
 const PRODUCTION_DIRS = [
@@ -43,7 +44,9 @@ describe('FF-08: nada escuta fora da máquina', () => {
     for (const file of collectFiles(MAIN_DIR, ['.ts'])) {
       const content = read(file);
       content.split('\n').forEach((line, index) => {
-        if (/\.listen\(\s*[^)\s]/.test(line) && !line.includes("'127.0.0.1'")) {
+        // O serviço de sessões do Windows atende num named pipe (a prova está no teste de baixo).
+        const sessionPipe = /\.listen\(address\b/.test(line) && /\/(SessionServer|sessionService)\.ts$/.test(toRelativeRepoPath(file));
+        if (/\.listen\(\s*[^)\s]/.test(line) && !line.includes("'127.0.0.1'") && !sessionPipe) {
           violations.push(`${toRelativeRepoPath(file)}:${index + 1} listen sem 127.0.0.1`);
         }
       });
@@ -55,9 +58,46 @@ describe('FF-08: nada escuta fora da máquina', () => {
   });
 });
 
+describe('FF-89: sessões de terminal do Windows só para o próprio Bento da pessoa (R82)', () => {
+  const folder = path.join(MAIN_DIR, 'features/session-service/infrastructure');
+
+  it('o serviço recusa endereço que não seja pipe desta máquina e só atende quem prova ter o segredo', () => {
+    const server = read(path.join(folder, 'SessionServer.ts'));
+    expect(server).toMatch(/const LOCAL_PIPE = '\\\\\\\\\.\\\\pipe\\\\';/);
+    expect(server).toMatch(/if \(!address\.startsWith\(LOCAL_PIPE\)\) \{\s*throw/);
+    expect(server).toMatch(/if \(!trusted\) \{\s*greet\(message as object\);\s*return;/);
+  });
+
+  it('o app nunca carrega o que só o serviço usa: o node-pty não vai no AppImage, e o Bento nem abriria', () => {
+    const TYPE_ONLY = /import (?:type )?\{(?:\s*(?:type )?[\w$]+,?)+\s*\} from '[^']+';/g;
+    const packages = new Set<string>();
+    const visited = new Set([path.join(MAIN_DIR, 'bootstrap/index.ts')]);
+    for (const file of visited) {
+      const loaded = read(file).replace(TYPE_ONLY, (line) => (line.startsWith('import type') || !/[{,]\s*(?!type )[\w$]/.test(line) ? '' : line));
+      for (const spec of extractImportSpecifiers(loaded)) {
+        const target = spec.startsWith('.') ? resolveRelative(file, spec) : null;
+        if (target) {
+          visited.add(target);
+        } else {
+          packages.add(spec);
+        }
+      }
+    }
+    expect(visited.size).toBeGreaterThan(200);
+    expect([...packages]).toContain('electron');
+    expect([...packages].filter((name) => name === 'node-pty' || name.startsWith('@xterm/'))).toEqual([]);
+  });
+
+  it('o Theia fala a mesma versão do protocolo que o serviço', () => {
+    const versionIn = (file: string) => /PROTOCOL_VERSION = (\d+)/.exec(read(file))?.[1];
+    const theia = path.join(REPO_ROOT, 'packages/ide-workbench/bento-theia-extension/src/node/session-service/sessionView.ts');
+    expect(versionIn(theia)).toBe(versionIn(path.join(folder, 'sessionProtocol.ts')));
+  });
+});
+
 describe('FF-09: config e segredos só legíveis pela própria pessoa', () => {
   it('repositórios JSON, cofre e identidade do MCP gravam 0600 em pasta 0700', () => {
-    const sensitive = /(JsonFile\w*Repository|Vault\w*|McpIdentity|IdeMcpRuntime)\.ts$/;
+    const sensitive = /(JsonFile\w*Repository|Vault\w*|McpIdentity|IdeMcpRuntime|sessionAddress)\.ts$/;
     const files = collectFiles(MAIN_DIR, ['.ts']).filter((file) => sensitive.test(file));
     const violations: string[] = [];
     for (const file of files) {

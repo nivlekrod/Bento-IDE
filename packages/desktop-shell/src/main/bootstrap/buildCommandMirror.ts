@@ -1,16 +1,16 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type ToolsSettingsDto } from '@bento/core-domain';
 import { COMMAND_MIRROR_IPC_CHANNELS } from '../../shared/contracts/command-mirror-ipc';
 import { readSecrets, scrubSecrets } from '../features/browser-flows';
-import { ClaudeTaskOutputs, CommandHistory, CommandMirror, CommandMirrorIpcController, installShellHistoryHooks, MIRROR_TERMINAL_SCRIPT, pruneMirrorFiles, ShellCommandSpool, shellHistoryPaths } from '../features/command-mirror';
+import { ClaudeTaskOutputs, CommandHistory, CommandMirror, CommandMirrorIpcController, installShellHistoryHooks, pruneMirrorFiles, ShellCommandSpool } from '../features/command-mirror';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { buildSessionRestore } from './buildSessionRestore';
+import { systemFileWriters, systemSessions } from './systemSessions';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
-import { type JsonFileTaskTabRepository, type LruWebContentsViewPool, type SessionSnapshots, type TmuxCliSessionAdapter } from '../features/task-tabs';
+import { type JsonFileTaskTabRepository, type LruWebContentsViewPool, type SessionSnapshots, type SessionTerminals } from '../features/task-tabs';
 
 export interface CommandMirrorWiringDeps {
-  readonly terminalGateway: TmuxCliSessionAdapter;
+  readonly terminalGateway: SessionTerminals;
   readonly tmuxSocketPath: string;
   readonly taskTabRepo: JsonFileTaskTabRepository;
   readonly viewPool: LruWebContentsViewPool;
@@ -19,8 +19,8 @@ export interface CommandMirrorWiringDeps {
 }
 
 /**
- * Espelho dos comandos do Claude: arquivos de espelho e o roteiro do terminal ficam ao lado do
- * socket do tmux (pasta 0700 em XDG_RUNTIME_DIR, que some ao desligar o PC).
+ * Espelho dos comandos do Claude: os arquivos de espelho ficam ao lado do endereço das sessões (no
+ * Linux, pasta 0700 em XDG_RUNTIME_DIR, que some ao desligar o PC).
  */
 export function buildCommandMirror(deps: CommandMirrorWiringDeps): {
   readonly mirror: CommandMirror;
@@ -30,17 +30,14 @@ export function buildCommandMirror(deps: CommandMirrorWiringDeps): {
   readonly snapshots: SessionSnapshots;
 } {
   const history = buildCommandHistory(deps);
-  const runtimeDir = path.dirname(deps.tmuxSocketPath);
-  const scriptPath = path.join(runtimeDir, 'command-terminal.sh');
-  const directory = path.join(runtimeDir, 'commands');
+  const directory = path.join(path.dirname(deps.tmuxSocketPath), 'commands');
   const recorded = (tabId: string): void => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.HISTORY_EVENT, null);
   const mirror = new CommandMirror({
     settings: deps.settings,
     tabOf: (tabId) => deps.taskTabRepo.findById(tabId),
-    outputs: new ClaudeTaskOutputs(),
+    outputs: new ClaudeTaskOutputs(systemFileWriters),
     terminals: deps.terminalGateway,
     directory,
-    scriptPath,
     opened: (tabId, session) => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.OPENED_EVENT, session),
     closed: (tabId, sessionName) => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.CLOSED_EVENT, sessionName),
     history,
@@ -48,7 +45,7 @@ export function buildCommandMirror(deps: CommandMirrorWiringDeps): {
   });
   startShellHistory(deps, history, recorded);
   const { snapshots, rerun } = buildSessionRestore({ ...deps, mirror, history, recorded });
-  void prepare(runtimeDir, scriptPath, () => pruneMirrorFiles(directory, deps.terminalGateway));
+  void pruneMirrorFiles(directory, deps.terminalGateway).catch(() => undefined);
   const ipc = new CommandMirrorIpcController({
     mirror,
     tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
@@ -80,25 +77,14 @@ function buildCommandHistory(deps: CommandMirrorWiringDeps): CommandHistory {
 
 /**
  * Comandos digitados no terminal comum da aba (R71): os hooks vão antes de a restauração abrir
- * terminais, e a fila que eles escrevem vira histórico da aba (dona pela sessão tmux).
+ * terminais, e a fila que eles escrevem vira histórico da aba (dona pela sessão).
  */
 function startShellHistory(deps: CommandMirrorWiringDeps, history: CommandHistory, recorded: (tabId: string) => void): void {
-  const paths = shellHistoryPaths(path.dirname(deps.tmuxSocketPath));
-  if (!installShellHistoryHooks(paths)) {
+  if (!installShellHistoryHooks(systemSessions.shellHistory)) {
     deps.logger?.error({ scope: 'command-mirror', event: 'shell_history.install_failed', message: 'Hooks do terminal comum não gravados: o terminal abre sem gravar comandos' });
     return;
   }
   const tabOfSession = async (sessionName: string): Promise<string | null> =>
     (await deps.taskTabRepo.findAll()).find((tab) => tab.tmuxSessionName === sessionName)?.id ?? null;
-  new ShellCommandSpool({ directory: paths.spoolDir, history, tabOfSession, recorded }).start();
-}
-
-async function prepare(runtimeDir: string, scriptPath: string, prune: () => Promise<void>): Promise<void> {
-  try {
-    await fs.mkdir(runtimeDir, { recursive: true, mode: 0o700 });
-    await fs.writeFile(scriptPath, MIRROR_TERMINAL_SCRIPT, { mode: 0o700 });
-    await prune();
-  } catch {
-    // Sem a pasta, o espelho só não abre terminais; o Claude segue normal.
-  }
+  new ShellCommandSpool({ directory: systemSessions.shellHistory.spoolDir, history, tabOfSession, recorded }).start();
 }

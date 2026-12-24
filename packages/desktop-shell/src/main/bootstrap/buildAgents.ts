@@ -8,11 +8,12 @@ import {
   type TaskTabRepository,
   type WorkspaceRepository
 } from '@bento/core-domain';
-import { AgentsIpcController, ElectronViewMemoryAdapter, JsonFileAgentBoardRepository, TmuxAgentProbe } from '../features/agents';
+import { AgentsIpcController, ElectronViewMemoryAdapter, JsonFileAgentBoardRepository } from '../features/agents';
 import { ProcTabMemoryAdapter } from '../features/resources';
 import { type LruWebContentsViewPool } from '../features/task-tabs';
 import { resolveBrowserProfileRoot, resolveEnvOrConfigFile } from './bentoPaths';
 import { buildReminders } from './buildReminders';
+import { systemSessions } from './systemSessions';
 
 export interface AgentsWiringDeps {
   readonly workspaceRepo: WorkspaceRepository;
@@ -29,7 +30,7 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     new ListAgentsOverviewUseCase(
       deps.workspaceRepo,
       deps.taskTabRepo,
-      new TmuxAgentProbe(deps.tmuxSocketPath)
+      systemSessions.agentProbe
     ),
     {
       load: new LoadAgentBoardUseCase(deps.workspaceRepo, boards),

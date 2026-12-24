@@ -1,5 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { DEFAULT_TOOLS_SETTINGS, type SessionCommand } from '@bento/core-domain';
 import { describe, expect, it } from 'vitest';
+import { linuxOnly } from '@bento/test-support';
 import { buildClaudeCommand } from './claudeCommand';
 import { posixScript } from './posixSessionScript';
 
@@ -14,6 +16,14 @@ describe('comando da sessão em sh (o texto que o tmux sempre recebeu)', () => {
     const command = (notice: string | null): SessionCommand => ({ kind: 'program', run: run('claude', '--resume', 'id'), fallback: { run: run('claude'), notice } });
     expect(posixScript(command(null))).toBe(`'claude' '--resume' 'id' || 'claude'; exec "\${SHELL:-sh}" -l`);
     expect(posixScript(command('sumiu'))).toBe(`'claude' '--resume' 'id' || { printf '\\n%s\\n\\n' 'sumiu'; 'claude'; }; exec "\${SHELL:-sh}" -l`);
+  });
+
+  linuxOnly('o sh de verdade; o equivalente do Windows está no contrato das sessões').it('rodar de novo: o comando roda como está (aspas e $ intactos), com a pasta no topo e o código de saída no fim', () => {
+    const command = `printf '%s\\n' "it's $HOME" && exit 3`;
+    const out = execFileSync('/bin/sh', ['-c', posixScript({ kind: 'rerun', cwd: "/pasta d'ela", command, typedIn: 'claude' })], { encoding: 'utf8', env: { ...process.env, HOME: '/casa' } });
+    expect(out).toContain("/pasta d'ela");
+    expect(out).toContain("it's /casa");
+    expect(out).toContain('● fim (código 3)');
   });
 
   it('roteiro pronto passa sem mudar', () => {

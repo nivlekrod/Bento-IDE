@@ -29,7 +29,7 @@ describe('FF-38: terminal de projeto Python já nasce com o virtualenv (R52)', (
   });
 
   it('o shell do Theia sem sessão tmux também recebe o ambiente', () => {
-    expect(read(THEIA_BACKEND)).toMatch(/env: withPythonEnv\(cwd, routedEnv\)/);
+    expect(read(THEIA_BACKEND)).toMatch(/: \{ \.\.\.options, env: withPythonEnv\(/);
   });
 
   it('as duas detecções (main e Theia) procuram os mesmos venvs e marcadores', () => {

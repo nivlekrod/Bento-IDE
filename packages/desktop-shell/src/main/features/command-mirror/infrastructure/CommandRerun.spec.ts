@@ -1,11 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { windowsPending } from '@bento/test-support';
 import { type EnsureTerminalSessionRequest } from '@bento/core-domain';
-import { CommandRerun, rerunScript } from './CommandRerun';
+import { CommandRerun } from './CommandRerun';
 
 let dir: string;
 
@@ -36,7 +34,7 @@ describe('CommandRerun ("Rodar de novo")', () => {
     const { rerun, sessions, adopted, begin, settle } = harness();
     const ok = await rerun.rerun('tab-1', { id: 'velho', command: 'npm run dev', cwd: dir, status: 'desligado', autoRestart: true });
     expect(ok).toBe(true);
-    expect(sessions).toMatchObject([{ sessionName: 'bento_p_1_ab12_cmd4', workingDirectory: dir, keepOutputOnExit: true }]);
+    expect(sessions).toMatchObject([{ sessionName: 'bento_p_1_ab12_cmd4', workingDirectory: dir, keepOutputOnExit: true, command: { kind: 'rerun', cwd: dir, command: 'npm run dev', typedIn: 'claude' } }]);
     expect(begin).toHaveBeenCalledWith('tab-1', { startedAt: 99, command: 'npm run dev', cwd: dir, autoRestart: true });
     expect(settle).toHaveBeenCalledWith('tab-1', ['velho'], 'interrompido');
     expect(adopted).toEqual(['npm run']);
@@ -49,13 +47,5 @@ describe('CommandRerun ("Rodar de novo")', () => {
     expect(await rerun.rerun('outra', { id: 'b', command: 'yarn watch', cwd: dir, status: 'desligado' })).toBe(false);
     expect(await rerun.rerun('tab-1', { id: 'c', command: 'curl -H "x: <segredo:TOKEN>" api', cwd: dir, status: 'desligado' })).toBe(false);
     expect(sessions).toHaveLength(1);
-  });
-
-  windowsPending('M4', 'roteiro do comando em PowerShell').it('o roteiro roda o comando como está (aspas e $ intactos) e mostra o código de saída', () => {
-    const command = `printf '%s\\n' "it's $HOME" && exit 3`;
-    const out = execFileSync('/bin/sh', ['-c', rerunScript("/pasta d'ela", command)], { encoding: 'utf8', env: { ...process.env, HOME: '/casa' } });
-    expect(out).toContain("/pasta d'ela");
-    expect(out).toContain("it's /casa");
-    expect(out).toContain('● fim (código 3)');
   });
 });

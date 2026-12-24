@@ -1,19 +1,19 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-
-const SHELLS = new Set(['bash', 'zsh', 'sh', 'dash']);
+import { type FileWriters } from '../../../shared/fileWriters';
 
 /**
- * Onde o Claude Code grava, ao vivo, a saída de cada comando: `<tmp>/claude-<uid>/<projeto>/<sessão>/tasks/<id>.output`.
+ * Onde o Claude Code grava, ao vivo, a saída de cada comando: `<tmp>/claude-<uid>/<projeto>/<sessão>/tasks/<id>.output`
+ * (`<tmp>\claude\...` no Windows).
  * Só leitura: o Bento nunca escreve, move nem apaga nada ali.
  */
 export class ClaudeTaskOutputs {
   private readonly dirs = new Map<string, string>();
 
   public constructor(
-    private readonly tmpRoots: () => ReadonlyArray<string> = defaultTmpRoots,
-    private readonly procDir: string = '/proc'
+    private readonly fileWriters: FileWriters,
+    private readonly tmpRoots: () => ReadonlyArray<string> = defaultTmpRoots
   ) {}
 
   /** Pasta `tasks` da sessão do Claude; null enquanto ela não existe. */
@@ -50,33 +50,17 @@ export class ClaudeTaskOutputs {
     return found.sort((a, b) => a.born - b.born).map((entry) => entry.file);
   }
 
-  /** Linha de comando do shell que escreve em `file` (só Linux, via /proc); null se não achar. */
-  public async writerCommandLine(file: string): Promise<string | null> {
-    const pids = (await fs.readdir(this.procDir).catch(() => [])).filter((name) => /^\d+$/.test(name));
-    for (const pid of pids) {
-      const comm = (await fs.readFile(path.join(this.procDir, pid, 'comm'), 'utf8').catch(() => '')).trim();
-      if (SHELLS.has(comm) && (await this.holds(pid, file))) {
-        return (await fs.readFile(path.join(this.procDir, pid, 'cmdline'), 'utf8').catch(() => '')).replace(/\0/g, ' ');
-      }
-    }
-    return null;
-  }
-
-  private async holds(pid: string, file: string): Promise<boolean> {
-    const fdDir = path.join(this.procDir, pid, 'fd');
-    for (const fd of await fs.readdir(fdDir).catch(() => [])) {
-      if ((await fs.readlink(path.join(fdDir, fd)).catch(() => '')).startsWith(file)) {
-        return true;
-      }
-    }
-    return false;
+  /** Linha de comando do shell que escreve em cada arquivo; sem dono conhecido, o arquivo fica de fora. */
+  public writers(files: ReadonlyArray<string>): Promise<ReadonlyMap<string, string>> {
+    return this.fileWriters.shellsOf(files);
   }
 }
 
+/** No Windows o Claude não separa por usuário: a pasta temporária já é de cada um. */
 function defaultTmpRoots(): ReadonlyArray<string> {
-  const uid = process.getuid?.() ?? 0;
-  const bases = [process.env['CLAUDE_CODE_TMPDIR'], os.tmpdir(), '/tmp'].filter((base): base is string => Boolean(base?.trim()));
-  return bases.map((base) => path.join(base, `claude-${uid}`));
+  const uid = process.getuid?.();
+  const bases = [process.env['CLAUDE_CODE_TMPDIR'], os.tmpdir(), uid === undefined ? '' : '/tmp'].filter((base): base is string => Boolean(base?.trim()));
+  return bases.map((base) => path.join(base, uid === undefined ? 'claude' : `claude-${uid}`));
 }
 
 /** Compara comando e linha de comando sem aspas, barras e espaços (o Claude cita o comando no `eval`). */
@@ -84,4 +68,19 @@ export function commandLineRuns(commandLine: string, command: string): boolean {
   const squash = (text: string) => text.replace(/['"\\\s]/g, '');
   const wanted = squash(command);
   return wanted.length > 0 && squash(commandLine).includes(wanted);
+}
+
+/** A ferramenta PowerShell do Claude leva o comando por esta variável: a linha não diz qual é. */
+const COMMAND_IN_VARIABLE = 'CLAUDE_CODE_SHELL_LAUNCHER_SCRIPT';
+
+/**
+ * Quais dos comandos à espera podem ser os donos da saída que `commandLine` escreve; mais de um = ainda
+ * não dá para saber. shortcut: PowerShell sem o nome na linha vale quando só há um à espera; trocar se o
+ * Claude passar a dizer o arquivo no hook.
+ */
+export function ownersOf<T extends { readonly event: { readonly command: string; readonly shell: string } }>(commandLine: string, waiting: ReadonlyArray<T>): T[] {
+  if (commandLine.includes(COMMAND_IN_VARIABLE)) {
+    return waiting.filter(({ event }) => event.shell === 'PowerShell');
+  }
+  return waiting.filter(({ event }) => commandLineRuns(commandLine, event.command)).slice(0, 1);
 }

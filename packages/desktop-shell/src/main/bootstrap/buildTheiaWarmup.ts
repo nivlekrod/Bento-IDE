@@ -15,12 +15,13 @@ import {
 } from '../features/task-tabs';
 import { type BentoPaths, resolveEnvOrConfigFile, resolveTheiaAppDir } from './bentoPaths';
 import { systemProcessTrees } from './systemBrowser';
+import { systemSessions } from './systemSessions';
 
 /** Backend do Theia com porta preferida gravada na config (mesma origem = cache do `bundle.js` e layout). */
-export function theiaBackendOf(paths: BentoPaths, tmuxSocketPath: string): TheiaBackendProcessManager {
+export function theiaBackendOf(paths: BentoPaths): TheiaBackendProcessManager {
   const files = {
     tabsFilePath: paths.tabsPath,
-    tmuxSocketPath,
+    sessionEnvironment: systemSessions.viewerEnvironment,
     claudeAccountsPath: paths.claudeAccountsPath,
     portFile: resolveEnvOrConfigFile('BENTO_THEIA_PORT_PATH', 'theia-port.json')
   };

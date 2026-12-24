@@ -12,8 +12,10 @@ export type SessionCommand =
       readonly run: ProgramCall;
       readonly fallback?: { readonly run: ProgramCall; readonly notice: string | null };
     }
-  /** Roteiro de `sh`: só existe no Linux. */
-  | { readonly kind: 'posix'; readonly script: string };
+  /** Mostra o arquivo enquanto ele cresce; quando `<arquivo>.done` aparece, mostra o fim, apaga os dois e termina. */
+  | { readonly kind: 'follow'; readonly file: string }
+  /** Comando de texto rodado de novo: pasta e comando no topo, código de saída no fim. */
+  | { readonly kind: 'rerun'; readonly cwd: string; readonly command: string; readonly typedIn: 'claude' | 'terminal' };
 
 export interface EnsureTerminalSessionRequest {
   readonly sessionName: string;

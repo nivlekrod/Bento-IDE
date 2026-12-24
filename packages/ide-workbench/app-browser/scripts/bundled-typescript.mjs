@@ -13,5 +13,5 @@ if (!fs.existsSync(path.join(source, 'lib/typescript.js'))) {
   throw new Error(`TypeScript da extensão não encontrado em ${source}. Rode o download:plugins.`);
 }
 fs.mkdirSync(path.dirname(target), { recursive: true });
-fs.rmSync(target, { recursive: true, force: true });
+await fs.promises.rm(target, { recursive: true, force: true });
 fs.symlinkSync(source, target, 'dir');

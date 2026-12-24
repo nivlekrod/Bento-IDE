@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type LoginTerminal } from '../shared/loginTerminal';
 import { programCall } from '../shared/programCall';
 import { type ProgramLookup } from '../shared/programLookup';
-import { powerShellText } from './powerShell';
+import { powerShellText } from '../shared/powerShell';
 import { type Env, windowsPowerShell, windowsSystemProgram } from './windowsFolders';
 
 export type OpenWindow = (command: string, args: ReadonlyArray<string>, options: SpawnOptions) => void;

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { baseSessionName, sameDirectory } from '@bento/core-domain';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
-import { type JsonFileTaskTabRepository, type TmuxCliSessionAdapter } from '../features/task-tabs';
+import { type JsonFileTaskTabRepository, type SessionTerminals } from '../features/task-tabs';
 import { type WorktreeComposeEnvAdapter } from '../features/worktree-compose';
 
 /**
@@ -11,7 +11,7 @@ import { type WorktreeComposeEnvAdapter } from '../features/worktree-compose';
  * da aba (terminal, `_claude`, `_cmd<n>`) nascem com o mesmo ambiente; pasta normal não muda nada.
  */
 export function linkWorktreeCompose(
-  terminal: TmuxCliSessionAdapter,
+  terminal: Pick<SessionTerminals, 'setSessionEnvironment'>,
   compose: WorktreeComposeEnvAdapter,
   tabs: JsonFileTaskTabRepository,
   logger?: Pick<BentoDiagnosticsLogger, 'info'>

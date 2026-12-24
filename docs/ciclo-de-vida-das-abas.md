@@ -1,6 +1,6 @@
 # Ciclo de vida das abas (processos e memória)
 
-Cada aba tem uma pasta, duas sessões tmux fixas, os terminais de comando e um navegador headless. Esta página diz o que nasce e morre com ela.
+Cada aba tem uma pasta, duas sessões tmux fixas, os terminais de comando e um navegador headless. Esta página diz o que nasce e morre com ela. No Windows, onde se lê tmux, leia o serviço de sessões do Bento (R82).
 
 ## Pasta da aba e worktrees (R66)
 - A aba não tem mais uma worktree própria. O "+" abre na pasta do projeto (repositório único) ou na pasta mãe, em menos de 1 s, e grava na aba a branch base escolhida e, na pasta mãe, os repositórios marcados. Várias abas podem ficar na mesma pasta: mexem nos mesmos arquivos e na mesma branch (o "+" avisa). Abrir numa worktree que já existe ("Entrar" em Recursos) continua igual.

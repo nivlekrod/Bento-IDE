@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { windowsPending } from '@bento/test-support';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { findTestBash, testFileWriters } from '@bento/test-support';
 import { DEFAULT_TOOLS_SETTINGS, type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
 import { ClaudeTaskOutputs } from './ClaudeTaskOutputs';
 import { CommandHistory } from './CommandHistory';
@@ -19,13 +19,15 @@ const SESSION = '5f0c3c1e-0000-4000-8000-000000000001';
 const TAB = { tmuxSessionName: 'bento_proj_1_ab12', index: 1, portOffset: 0 };
 
 let root: string;
+let bash: string;
 let tasks: string;
 let tabDir: string;
 let mirrorDir: string;
 let counter = 0;
 
-beforeAll(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-mirror-'));
+beforeAll(async () => {
+  bash = (await findTestBash()) ?? '';
+  root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-mirror-')));
   tasks = path.join(root, 'tmp', 'claude-test', '-proj', SESSION, 'tasks');
   tabDir = path.join(root, 'aba');
   fs.mkdirSync(tasks, { recursive: true });
@@ -46,14 +48,13 @@ function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands:
   const mirror = new CommandMirror({
     settings: async () => ({ ...DEFAULT_TOOLS_SETTINGS, ...settings }),
     tabOf: async () => ({ ...TAB, workspaceDirectory: tabDir }),
-    outputs: new ClaudeTaskOutputs(() => [path.join(root, 'tmp', 'claude-test')]),
+    outputs: new ClaudeTaskOutputs(testFileWriters, () => [path.join(root, 'tmp', 'claude-test')]),
     terminals: {
       ensureSession: async (request) => void sessions.push(request),
       killSession: async (name) => void killed.push(name),
       listSessions: async () => sessions.map((session) => session.sessionName).filter((name) => !killed.includes(name))
     },
     directory: mirrorDir,
-    scriptPath: '/nao/usado.sh',
     opened: () => undefined,
     closed: (_tabId, name) => void closed.push(name),
     // A matriz abre 100 terminais de uma vez; o limite por aba tem teste próprio.
@@ -74,12 +75,12 @@ function runLikeClaude(command: string, cwd: string, holdMs = 400): Promise<{ re
   const file = path.join(tasks, `t${counter}x.output`);
   const fd = fs.openSync(file, 'w');
   // A pausa no começo é o tempo de o Bento achar o arquivo (comandos longos), como num npm install.
-  const child = spawn('/bin/bash', ['-c', `sleep ${holdMs / 1000}; eval ${quote(command)}`], { cwd, stdio: ['ignore', fd, fd] });
+  const child = spawn(bash, ['-c', `sleep ${holdMs / 1000}; eval ${quote(command)}`], { cwd, stdio: ['ignore', fd, fd], windowsHide: true });
   return new Promise((resolve) => {
     child.on('exit', (code) => {
       fs.closeSync(fd);
       const output = fs.readFileSync(file, 'utf8');
-      fs.rmSync(file);
+      fs.unlinkSync(file);
       resolve({ code: code ?? -1, output });
     });
   });
@@ -139,7 +140,7 @@ const OUTPUTS: ReadonlyArray<(marker: string) => string> = [
   (m) => `seq 1 20000 | sed 's/$/ ${m}/'`
 ];
 
-windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo', () => {
+describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo', () => {
   it('cada terminal recebe a saída do seu comando, na pasta onde ele rodou', async () => {
     const { mirror, sessions } = harness();
     const cases = FOLDERS.flatMap((folder) =>
@@ -163,7 +164,7 @@ windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describ
   }, 60_000);
 });
 
-windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describe('espelho de comandos: casos de borda', () => {
+describe('espelho de comandos: casos de borda', () => {
   it('comando rápido demais (arquivo some antes de ser lido) mostra o que o Claude recebeu', async () => {
     const { mirror, sessions } = harness();
     await simulate(mirror, 'echo rapidinho', tabDir, 0);
@@ -235,7 +236,7 @@ windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describ
   });
 });
 
-windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describe('espelho de comandos: limite por aba e histórico', () => {
+describe('espelho de comandos: limite por aba e histórico', () => {
   it('passou do limite: o terminal terminado mais antigo fecha e sai da view; todos ficam no histórico', async () => {
     const history = new CommandHistory({ root: path.join(root, `historico-${counter}`), scrub: async (_tab, text) => text });
     const { mirror, sessions, killed, closed } = harness({ mirrorReadOnlyCommands: true }, { limit: 2, history });
@@ -256,7 +257,8 @@ windowsPending('M4', 'saída dos comandos do Claude sem /proc nem bash').describ
     expect(entries.map((entry) => entry.command)).toEqual(['echo saida-3', 'echo saida-2', 'echo saida-1']);
     expect(entries.every((entry) => entry.status === 'ok' && entry.cwd === tabDir)).toBe(true);
     expect(await history.output('tab-1', entries[2]?.id ?? '')).toContain('saida-1');
-  });
+    // Três comandos de verdade em sequência: abrir processo no Windows com a máquina cheia demora.
+  }, 20_000);
 
   it('o comando entra no histórico como rodando já no começo; o fim troca o mesmo registro', async () => {
     const history = new CommandHistory({ root: path.join(root, `historico-${counter}`), scrub: async (_tab, text) => text });

@@ -1,7 +1,9 @@
+import { isNativeAbsolute } from './nativePaths.js';
+
 /** Tira `./`, `../` iniciais e barras finais; recusa caminhos absolutos ou com `..`. */
 export function normalizeRelativeTerm(raw: string): string | undefined {
   const term = raw.replace(/^(\.+[\\/])+/, '').replace(/\/+$/, '');
-  if (!term || term.startsWith('/') || term.startsWith('~') || term.split('/').includes('..')) {
+  if (!term || isNativeAbsolute(term) || term.startsWith('~') || term.split('/').includes('..')) {
     return undefined;
   }
   return term;

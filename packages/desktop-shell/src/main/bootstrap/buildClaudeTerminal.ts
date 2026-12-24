@@ -1,7 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
 import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from '../features/claude-accounts';
-import { TmuxAgentProbe } from '../features/agents';
 import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
 import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter, type TabsGateway } from '../features/ide-mcp';
@@ -21,8 +20,8 @@ import {
   projectRootOf,
   type SessionSnapshots,
   readClaudeVersion,
-  SharedProjectMemory,
-  type TmuxCliSessionAdapter
+  type SessionTerminals,
+  SharedProjectMemory
 } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
@@ -35,9 +34,10 @@ import { linkWorktreeCompose } from './linkWorktreeCompose';
 import { systemRunningProcesses } from './systemBrowser';
 import { systemGit } from './systemGit';
 import { systemClaudeHooks } from './systemPrograms';
+import { systemSessions } from './systemSessions';
 
 export interface ClaudeTerminalWiringDeps {
-  readonly terminalGateway: TmuxCliSessionAdapter;
+  readonly terminalGateway: SessionTerminals;
   readonly tmuxSocketPath: string;
   readonly binaryResolver: ClaudeBinaryResolver;
   readonly claudeRepo: JsonFileClaudeAccountRepository;
@@ -96,7 +96,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     commandMirror.mirror.handle(tabId, body);
   });
   const browser = browserPreview.registry;
-  const probe = new TmuxAgentProbe(deps.tmuxSocketPath);
+  const probe = systemSessions.agentProbe;
   const claudeHibernation = new ClaudeHibernation({
     listTabs: () => deps.taskTabRepo.findAll(),
     probe,

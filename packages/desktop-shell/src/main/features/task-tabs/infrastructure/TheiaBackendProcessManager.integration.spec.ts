@@ -39,7 +39,7 @@ function theiaApp(options: { readonly mute?: boolean } = {}): string {
 }
 
 function manager(dir: string, readyTimeoutMs?: number): TheiaBackendProcessManager {
-  const files = { tabsFilePath: '', tmuxSocketPath: '', claudeAccountsPath: '', portFile: path.join(dir, 'theia-port.json') };
+  const files = { tabsFilePath: '', sessionEnvironment: async () => ({}), claudeAccountsPath: '', portFile: path.join(dir, 'theia-port.json') };
   const created = new TheiaBackendProcessManager(dir, files, testProcessTrees, readyTimeoutMs);
   managers.push(created);
   return created;

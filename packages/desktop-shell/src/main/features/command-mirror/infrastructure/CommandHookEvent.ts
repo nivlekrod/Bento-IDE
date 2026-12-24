@@ -22,6 +22,8 @@ export interface CommandHookEvent {
   readonly toolUseId: string;
   readonly cwd: string;
   readonly command: string;
+  /** Ferramenta do Claude que rodou o comando. */
+  readonly shell: 'Bash' | 'PowerShell';
   readonly background: boolean;
   /** Só no fim: o que o Claude recebeu, para comando rápido demais para ser lido ao vivo. */
   readonly output: string | null;
@@ -50,6 +52,7 @@ export function parseCommandHookEvent(raw: unknown): CommandHookEvent | null {
     toolUseId: event.tool_use_id,
     cwd: event.cwd,
     command: event.tool_input.command,
+    shell: event.tool_name,
     background: event.tool_input.run_in_background === true || response.backgroundTaskId !== null,
     ...response
   };

@@ -1,6 +1,6 @@
 import os from 'node:os';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
-import { type SessionSnapshots, type TmuxCliSessionAdapter } from '../features/task-tabs';
+import { type SessionSnapshots, type SessionTerminals } from '../features/task-tabs';
 
 const SNAPSHOT_INTERVAL_MS = 15 * 60 * 1000;
 /** Abas e segredos atualizados para a foto síncrona do fechamento (aba nova também entra). */
@@ -12,7 +12,7 @@ const TABS_REFRESH_MS = 60 * 1000;
  */
 export function startMemorySnapshots(
   logger: BentoDiagnosticsLogger,
-  terminals: Pick<TmuxCliSessionAdapter, 'listSessions'>,
+  terminals: Pick<SessionTerminals, 'listSessions'>,
   screens: Pick<SessionSnapshots, 'capture' | 'refresh'>
 ): () => void {
   const stopScreens = startScreenSnapshots(screens);

@@ -18,17 +18,16 @@ import {
   type WorktreeGateway
 } from '@bento/core-domain';
 import { buildTabHandoff, type LateTabsGateway } from './buildTabHandoff';
-import { TmuxTabSessionStateAdapter } from '../features/agents';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
 import { systemGit, systemSharedFiles } from './systemGit';
+import { systemSessions } from './systemSessions';
 import {
   ClaudePanelWidthIpcController,
   GitCliBranchRenameAdapter,
   GitCliEnvironmentAdapter,
   GitExistingWorktreeFinder,
   GitTabWorktreeAdapter,
-  resolveDefaultTmuxSocketPath,
   type ClaudeTerminalLauncher,
   type LruWebContentsViewPool,
   TaskTabIpcController,
@@ -81,7 +80,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
       environment,
       openTaskTab,
       sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload),
-      tabSessions: new TmuxTabSessionStateAdapter(resolveDefaultTmuxSocketPath()),
+      tabSessions: systemSessions.tabStates,
       visibleTabId: () => deps.viewPool.activeTab
     })
   );

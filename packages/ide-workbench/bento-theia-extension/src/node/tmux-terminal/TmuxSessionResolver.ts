@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 interface PersistedTabRecord {
   readonly workspaceDirectory: string;
@@ -12,10 +13,10 @@ interface PersistedTabsFile {
   readonly tabs: ReadonlyArray<PersistedTabRecord>;
 }
 
-function normalizeDir(raw: string): string {
-  const cleaned = raw.replace(/^file:\/\//, '').trim();
-  return path.resolve(cleaned);
-}
+const nativeDir = (raw: string): string => path.resolve(raw.startsWith('file:') ? fileURLToPath(raw) : raw.trim());
+
+/** A mesma pasta, do jeito do sistema (no Windows, sem diferença de caixa). */
+const sameDir = (left: string, right: string): boolean => path.relative(left, right) === '';
 
 export class TmuxSessionResolver {
   public constructor(
@@ -62,12 +63,12 @@ export class TmuxSessionResolver {
         return null;
       }
 
-      const targetDir = normalizeDir(workingDirectory);
+      const targetDir = nativeDir(workingDirectory);
       const match = parsed.tabs.find(
         (tab) =>
           typeof tab.workspaceDirectory === 'string' &&
           typeof tab.tmuxSessionName === 'string' &&
-          normalizeDir(tab.workspaceDirectory) === targetDir
+          sameDir(nativeDir(tab.workspaceDirectory), targetDir)
       );
       return match?.tmuxSessionName ?? null;
     } catch {

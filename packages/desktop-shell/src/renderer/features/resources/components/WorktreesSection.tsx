@@ -1,4 +1,4 @@
-import { type WorktreeResourceDto } from '@bento/core-domain';
+import { isAbsolutePath, type WorktreeResourceDto } from '@bento/core-domain';
 import { LogIn, Trash2 } from 'lucide-react';
 import { formatBytes, memoryPartsTitle } from './resourceFormat';
 import { ResourceIconButton } from './ResourceIconButton';
@@ -9,7 +9,7 @@ function shortLabel(worktree: WorktreeResourceDto): string {
   if (worktree.isRoot) {
     return 'Raiz';
   }
-  return worktree.label.startsWith('/') ? worktree.label.split('/').slice(-2).join('/') : worktree.label;
+  return isAbsolutePath(worktree.label) ? worktree.label.split(/[\\/]/).slice(-2).join('/') : worktree.label;
 }
 
 /** Pela tela só sai worktree sem aba (com aba, o caminho é o X) e nunca a raiz. */

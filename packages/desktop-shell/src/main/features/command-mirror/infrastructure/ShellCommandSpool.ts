@@ -3,10 +3,11 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { RUNNING_STATUS } from '@bento/core-domain';
 import { type CommandHistoryStatus } from '../../../../shared/contracts/command-mirror-ipc';
+import { renameWithRetry } from '../../../shared/renameWithRetry';
 import { type CommandHistory } from './CommandHistory';
 import { parseShellSpool, type ShellCommandEnd, type ShellCommandStart } from './ShellSpoolRecords';
 
-/** Arquivo de um shell: `<sessão tmux da aba>.<pid>`; o Bento renomeia para `.lendo-<n>` antes de ler. */
+/** Arquivo de um shell: `<sessão da aba>.<pid>`; o Bento renomeia para `.lendo-<n>` antes de ler. */
 const SHELL_FILE = /^([A-Za-z0-9_-]{1,200})\.(\d{1,10})$/;
 const CLAIMED_FILE = /^([A-Za-z0-9_-]{1,200})\.\d{1,10}\.lendo-(\d{19})$/;
 /** Com o Bento fechado a fila cresce; acima disso o arquivo sai sem ler (o resto do histórico fica). */
@@ -32,10 +33,10 @@ function statusOf(exitCode: number): CommandHistoryStatus {
 }
 
 /**
- * Leva os comandos do terminal comum (fila escrita pelos hooks do fish e do bash) para o histórico
+ * Leva os comandos do terminal comum (fila escrita pelos hooks do fish, do bash e do PowerShell) para o histórico
  * da aba (R71), com os mesmos segredos trocados, limites e 0600 do `CommandHistory`. Entram como
  * `rodando` e nunca com "Religar sozinho": depois de reiniciar, viram "desligado" e só voltam pelo
- * clique. A fila (texto cru) vive em XDG_RUNTIME_DIR e cada arquivo sai logo depois de lido.
+ * clique. A fila (texto cru) fica ao lado do endereço das sessões e cada arquivo sai logo depois de lido.
  */
 export class ShellCommandSpool {
   private draining: Promise<void> = Promise.resolve();
@@ -79,7 +80,7 @@ export class ShellCommandSpool {
       this.claims = (this.claims + 1) % 10_000;
       // Ordem de leitura = ordem em que foi pego (o mesmo shell pode ter começo e fim em arquivos seguidos).
       const claimed = `${name}.lendo-${String(this.now()).padStart(15, '0')}${String(this.claims).padStart(4, '0')}`;
-      await fsp.rename(path.join(this.deps.directory, name), path.join(this.deps.directory, claimed)).catch(() => undefined);
+      await renameWithRetry(path.join(this.deps.directory, name), path.join(this.deps.directory, claimed)).catch(() => undefined);
     }
     const claimedFiles = (await fsp.readdir(this.deps.directory).catch(() => [] as string[]))
       .map((item) => ({ item, match: CLAIMED_FILE.exec(item) }))

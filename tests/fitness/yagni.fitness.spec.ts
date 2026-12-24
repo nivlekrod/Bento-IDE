@@ -7,7 +7,7 @@ import { expectWithinBaseline } from './ratchet';
 /** Pontos de entrada: carregados pelo Electron, pelo Vite, pelo Theia ou pelo pacote. */
 const ENTRY_POINTS = [
   /core-domain\/src\/index\.ts$/,
-  /main\/bootstrap\/index\.ts$/,
+  /main\/bootstrap\/(index|sessionService)\.ts$/,
   /preload\/(index|ideView)\.ts$/,
   /renderer\/main\.tsx$/,
   /bento-theia-extension\/src\/(browser|node)\/[\w-]+-(frontend|backend)-module\.ts$/,

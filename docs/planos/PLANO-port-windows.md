@@ -42,7 +42,7 @@ Electron main ─ BrokerSessionAdapter ─────────┴─ \\.\pip
 
 Dentro do app seria menos código, mas fechar ou atualizar o Bento mataria os Claudes (`PLANO-terminal-proprio.md`, `PLANO-persistencia-sessoes.md`). O serviço roda de uma cópia na pasta de dados para não travar o instalador.
 
-A porta `TerminalSessionGateway` recebe `command` como descrição estruturada (`SessionCommand`: programa, argumentos, alternativa; no fim a sessão continua num shell), e cada adaptador traduz. No Linux o script gerado saiu idêntico ao anterior (1024 combinações comparadas). Espelho, "Rodar de novo" e histórico ainda pedem roteiro de `sh` (`kind: 'posix'`, FF-87) e mudam no M4.
+A porta `TerminalSessionGateway` recebe `command` como descrição estruturada (`SessionCommand`: programa, argumentos, alternativa; no fim a sessão continua num shell), e cada adaptador traduz. No Linux o script gerado saiu idêntico ao anterior (1024 combinações comparadas). Desde o M4, espelho (`follow`), "Rodar de novo" (`rerun`) e histórico também são descritos assim; roteiro de `sh` só dentro do adaptador do tmux (FF-87).
 
 ## 4. Marcos
 
@@ -68,6 +68,15 @@ Como ficou:
 `bento-mux`, adaptadores, Theia, hooks de PowerShell, `@xterm/headless`.
 Pronto: a mesma suíte de contrato passa em `tmux` e no serviço; 50 aberturas sem `conhost` sobrando; sessões sobrevivem ao app.
 
+Como ficou:
+- Serviço em `features/session-service` (R82), com serializador de tela próprio: o `@xterm/addon-serialize` não foi preciso.
+- O Theia lê a sessão direto do serviço, sem abrir programa; o frontend pede o mesmo `tmux attach` nos dois sistemas e o backend da extensão decide.
+- Comando do Claude é ligado ao arquivo de saída pela linha de comando de quem o grava, achado pelo Restart Manager do Windows. Na ferramenta PowerShell a linha não traz o comando: só casa quando há um único à espera.
+- O `conhost` que o Windows deixa para trás na saída natural é encerrado pela hora em que o console abriu; o `conpty.dll` não foi preciso.
+- Linha de comando do Claude medida em cerca de 8,6 mil caracteres, e abaixo do limite com o maior pedido inicial (teste): `--settings` por arquivo não foi preciso.
+- `FORCE_COLOR` ficou de fora: os programas já veem um terminal de verdade, e a variável poria códigos de cor no que o Claude lê. Vai `COLORTERM=truecolor`.
+- Quando a versão do protocolo mudar, o serviço antigo aberto precisa ser trocado (M5, junto com o instalador).
+
 ### M5. Navegador, Docker, pacote e CI
 Memória e disco por aba, volumes do Docker, NSIS e Portable, ícone, `latest.yml`, release conjunta.
 Pronto: instalar, atualizar e desinstalar sem matar sessões; AppImage continua saindo igual.
@@ -83,6 +92,5 @@ A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada 
 
 ## 6. Pontos incertos
 
-- Parear comando do Claude com o arquivo de saída sem `/proc` (M4).
-- Encerrar o `conhost` que sobra na saída natural (M4); reserva: `conpty.dll`.
-- Linha de comando do Claude da aba (guia, hooks e pedido do `open_tab`) contra o limite de 32 mil caracteres (M4); reserva: `--settings` por arquivo.
+- Os três do terminal (saída dos comandos sem `/proc`, `conhost` que sobra, limite da linha de comando) foram resolvidos no M4.
+- Falta ver o terminal com o app aberto no Windows: até aqui só testes automáticos, sem janela.

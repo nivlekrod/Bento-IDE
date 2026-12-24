@@ -111,3 +111,27 @@ describe('ajudantes', () => {
     expect(endsWithTerm('/r/backend/xapp/x.ts', 'app/x.ts')).toBe(false);
   });
 });
+
+describe('resolveTerminalFile no Windows', () => {
+  const ROOT = '/c:/dev/boss';
+  const WT = '/c:/dev/boss-wt/tarefa';
+  const files = {
+    [`${ROOT}/.git/worktrees/tarefa/gitdir`]: 'C:/dev/boss-wt/tarefa/.git\n',
+    [`${WT}/.git`]: 'gitdir: C:/dev/boss/.git/worktrees/tarefa\n',
+    [`${ROOT}/src/App.vue`]: 1,
+    [`${WT}/api/rota nova.ts`]: 2
+  };
+  const open = (path: string, cwd = ROOT) => resolveTerminalFile({ path, cwd, workspaceRoots: [cwd], home: '/c:/Users/dev' }, memoryFs(files));
+
+  it('caminho inteiro com \\, com / e no formato do Git Bash', async () => {
+    for (const path of ['C:\\dev\\boss\\src\\App.vue', 'c:/dev/boss/src/App.vue', '/c/dev/boss/src/App.vue']) {
+      expect(await open(path), path).toEqual([`${ROOT}/src/App.vue`]);
+    }
+  });
+
+  it('relativo com \\, na pasta da aba e nas outras worktrees (ponteiros do git com C:/)', async () => {
+    expect(await open('src\\App.vue')).toEqual([`${ROOT}/src/App.vue`]);
+    expect(await open('.\\api\\rota nova.ts')).toEqual([`${WT}/api/rota nova.ts`]);
+    expect(await open('src\\App.vue', WT)).toEqual([`${ROOT}/src/App.vue`]);
+  });
+});

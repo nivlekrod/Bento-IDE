@@ -41,7 +41,7 @@ import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
 import { systemGit, systemSharedFiles, systemWorktreeRemover } from './systemGit';
 import { systemPrograms } from './systemPrograms';
-import { createTerminalGateway } from './terminalGateway';
+import { systemSessions } from './systemSessions';
 import { startMemorySnapshots } from './memorySnapshots';
 import { startTheiaEarly, theiaBackendOf } from './buildTheiaWarmup';
 
@@ -66,7 +66,7 @@ export class MainContainer {
   private readonly theiaBackend: TheiaBackendProcessManager;
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
-  private readonly terminalGateway = createTerminalGateway();
+  private readonly terminalGateway = systemSessions.terminals;
   private readonly binaryResolver = new ClaudeBinaryResolver(systemPrograms);
   private readonly sessionSnapshots: SessionSnapshots;
   private readonly tabsHandoff = new LateTabsGateway();
@@ -80,10 +80,10 @@ export class MainContainer {
 
     const workspaceRepo = new JsonFileWorkspaceRepository(paths.registryPath);
 
-    const tmuxSocketPath = this.terminalGateway.getSocketPath();
+    const tmuxSocketPath = systemSessions.socketPath;
     const taskTabRepo = new JsonFileTaskTabRepository(paths.tabsPath);
     this.tabs = taskTabRepo;
-    this.theiaBackend = theiaBackendOf(paths, tmuxSocketPath);
+    this.theiaBackend = theiaBackendOf(paths);
     this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'), (event, ms) => this.logger.timing(event, ms));
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);

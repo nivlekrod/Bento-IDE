@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { windowsPending } from '@bento/test-support';
 import { pythonShellEnv } from './PythonShellEnv';
 
 let tmp: string;
@@ -15,9 +14,11 @@ function write(rel: string, content = ''): string {
   return file;
 }
 
-function venvAt(rel: string): string {
+const joined = (...folders: string[]): string => folders.join(path.delimiter);
+
+function venvAt(rel: string, python = 'bin/python'): string {
   write(`${rel}/pyvenv.cfg`, 'home = /usr/bin\n');
-  write(`${rel}/bin/python`);
+  write(`${rel}/${python}`);
   return path.join(tmp, rel);
 }
 
@@ -38,17 +39,24 @@ afterEach(async () => {
 });
 
 describe('pythonShellEnv (shell do Theia sem sessão tmux)', () => {
-  windowsPending('M4', 'venv com Scripts e PATH com ;').it('aceita rootURI file:// e ativa o .venv, tirando o PYTHONHOME', () => {
+  it('aceita rootURI file:// e ativa o .venv, tirando o PYTHONHOME', () => {
     fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
     const venv = venvAt('proj/.venv');
     const env = pythonShellEnv(pathToFileURL(path.join(tmp, 'proj')).href, { PATH: '/bin' });
-    expect(env).toEqual({ VIRTUAL_ENV: venv, PATH: `${venv}/bin:/bin`, PYTHONHOME: null });
+    expect(env).toEqual({ VIRTUAL_ENV: venv, PATH: joined(path.join(venv, 'bin'), '/bin'), PYTHONHOME: null });
   });
 
-  windowsPending('M4', 'venv com Scripts e PATH com ;').it('worktree com .venv da raiz por symlink: segue o link e põe a src da worktree no PYTHONPATH', () => {
+  it('venv feito no Windows: a pasta é Scripts, e o PATH mantém o nome que já tinha', () => {
+    fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
+    const venv = venvAt('proj/.venv', 'Scripts/python.exe');
+    const env = pythonShellEnv(path.join(tmp, 'proj'), { Path: joined(path.join('/old', 'Scripts'), '/bin'), VIRTUAL_ENV: '/old' });
+    expect(env).toEqual({ VIRTUAL_ENV: venv, Path: joined(path.join(venv, 'Scripts'), '/bin'), PYTHONHOME: null });
+  });
+
+  it('worktree com .venv da raiz por symlink: segue o link e põe a src da worktree no PYTHONPATH', () => {
     checkoutWithWorktree();
     const rootVenv = venvAt('root/.venv');
-    fs.symlinkSync(rootVenv, path.join(tmp, 'wt/.venv'), 'dir');
+    fs.symlinkSync(rootVenv, path.join(tmp, 'wt/.venv'), 'junction');
     fs.mkdirSync(path.join(tmp, 'wt/src'));
     const env = pythonShellEnv(path.join(tmp, 'wt'), { PATH: '/bin' });
     expect(env['VIRTUAL_ENV']).toBe(rootVenv);
@@ -63,19 +71,19 @@ describe('pythonShellEnv (shell do Theia sem sessão tmux)', () => {
     expect(pythonShellEnv(path.join(tmp, 'wt'), {})['VIRTUAL_ENV']).toBe(own);
   });
 
-  windowsPending('M4', 'venv com Scripts e PATH com ;').it('sobe de uma subpasta e troca o venv antigo do PATH', () => {
+  it('sobe de uma subpasta e troca o venv antigo do PATH', () => {
     fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
     const venv = venvAt('proj/.venv');
     fs.mkdirSync(path.join(tmp, 'proj/a/b'), { recursive: true });
-    const env = pythonShellEnv(path.join(tmp, 'proj/a/b'), { PATH: '/velho/bin:/bin', VIRTUAL_ENV: '/velho' });
-    expect(env['PATH']).toBe(`${venv}/bin:/bin`);
+    const env = pythonShellEnv(path.join(tmp, 'proj/a/b'), { PATH: joined(path.join('/velho', 'bin'), '/bin'), VIRTUAL_ENV: '/velho' });
+    expect(env['PATH']).toBe(joined(path.join(venv, 'bin'), '/bin'));
   });
 
-  windowsPending('M4', 'venv com Scripts e PATH com ;').it('fora de projeto Python, symlink quebrado ou pasta inexistente: nada muda', () => {
+  it('fora de projeto Python, symlink quebrado ou pasta inexistente: nada muda', () => {
     write('js/package.json', '{}');
     expect(pythonShellEnv(path.join(tmp, 'js'), {})).toEqual({});
     write('py/requirements.txt');
-    fs.symlinkSync(path.join(tmp, 'nada'), path.join(tmp, 'py/.venv'));
+    fs.symlinkSync(path.join(tmp, 'nada'), path.join(tmp, 'py/.venv'), 'junction');
     expect(pythonShellEnv(path.join(tmp, 'py'), {})).toEqual({});
     expect(pythonShellEnv(path.join(tmp, 'sumiu'), {})).toEqual({});
   });

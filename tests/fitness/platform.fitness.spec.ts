@@ -30,7 +30,9 @@ describe('FF-84: worktree só é apagada por quem cuida dos links dentro dela', 
 
 describe('FF-85: programa com filhos só é encerrado por quem conhece o sistema', () => {
   it('sinal para o grupo de processos e `taskkill` só em main/platform/processTrees.ts', () => {
+    // O core não abre programa (FF-01); lá o nome é só um comando que não religa sozinho.
     const callers = productionSources()
+      .filter((file) => !file.rel.startsWith('packages/core-domain/'))
       .filter((file) => /\bkill\(\s*-|taskkill/.test(file.content))
       .map((file) => file.rel);
     expect(callers).toContain('packages/desktop-shell/src/main/platform/processTrees.ts');
@@ -55,6 +57,16 @@ describe('FF-86: programa de fundo abre direto, sem shell e sem janela piscando'
       'visible-programs',
       visible.map((file) => file.rel)
     );
+  });
+});
+
+describe('FF-88: apagar síncrono funciona em pasta com acento', () => {
+  it('nunca `rmSync`: no Windows ele não apaga nem avisa; arquivo sai com `unlinkSync`, pasta com `removeFolderNow`', () => {
+    expect(
+      productionSources()
+        .filter((file) => /\brmSync\(/.test(file.content))
+        .map((file) => file.rel)
+    ).toEqual([]);
   });
 });
 

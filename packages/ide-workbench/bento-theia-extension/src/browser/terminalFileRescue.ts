@@ -3,7 +3,7 @@
  * com o mesmo nome está em outra worktree (ou na raiz do repositório), copia para a pasta da aba
  * mantendo o caminho relativo à worktree de origem. Puro: o disco vem pela porta `TerminalFileSystem`.
  */
-import { gitWorktreeRoots, joinPath, type ResolveInput, type TerminalFileSystem } from './terminalFileResolution.js';
+import { gitWorktreeRoots, joinPath, type ResolveInput, type TerminalFileSystem, writtenPath } from './terminalFileResolution.js';
 
 export interface RescueSource {
   readonly source: string;
@@ -21,12 +21,12 @@ function owningRoot(file: string, roots: ReadonlyArray<string>): string | undefi
 
 /** Só caminho que parece arquivo (com extensão) ganha o botão. */
 export function looksLikeFile(path: string): boolean {
-  return /\.[A-Za-z0-9]+$/.test(baseName(path));
+  return /\.[A-Za-z0-9]+$/.test(path.split(/[\\/]/).pop() ?? '');
 }
 
 /** Origens possíveis, da mais recente para a mais antiga; nunca sobrescreve o que já existe na aba. */
 export async function findRescueSources(input: ResolveInput, fs: TerminalFileSystem): Promise<RescueSource[]> {
-  const name = baseName(input.path);
+  const name = baseName(writtenPath(input));
   const cwd = joinPath(input.cwd, '.');
   if (!name) {
     return [];

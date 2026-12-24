@@ -1,10 +1,11 @@
-import URI from '@theia/core/lib/common/uri';
+import type URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { EditorManager } from '@theia/editor/lib/browser/editor-manager';
 import type { EditorWidget } from '@theia/editor/lib/browser/editor-widget';
 import { FileService } from '@theia/filesystem/lib/browser/file-service';
 import { showInlineProposal } from './BentoInlineProposal.js';
 import { askInlineApproval, summarizeChange } from './BentoProposalBar.js';
+import { fileUri } from './nativePaths.js';
 
 export interface ProposeEditParams {
   readonly absolutePath: string;
@@ -43,7 +44,7 @@ export class BentoIdeEditProposal {
 
   /** Só mostra a mudança (sem aplicar); a pessoa fecha pela barra. Não espera resposta. */
   public async showDiff(absolutePath: string, proposedContent: string): Promise<null> {
-    const uri = this.fileUri(absolutePath);
+    const uri = fileUri(absolutePath);
     const original = (await this.files.read(uri)).value;
     const widget = await this.editors.open(uri, { mode: 'activate' });
     const { host, clear } = showInlineProposal(widget, original, proposedContent);
@@ -99,7 +100,7 @@ export class BentoIdeEditProposal {
   }
 
   private async review(params: ProposeEditParams): Promise<ProposeEditResult> {
-    const uri = this.fileUri(params.absolutePath);
+    const uri = fileUri(params.absolutePath);
     const blocked = await this.blockingReason(uri, params.original);
     if (blocked) {
       return { applied: false, reason: blocked };
@@ -138,10 +139,6 @@ export class BentoIdeEditProposal {
   }
 
   private fileName(absolutePath: string): string {
-    return absolutePath.split('/').pop() ?? absolutePath;
-  }
-
-  private fileUri(absolutePath: string): URI {
-    return new URI().withScheme('file').withPath(absolutePath);
+    return absolutePath.split(/[\\/]/).pop() ?? absolutePath;
   }
 }

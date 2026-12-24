@@ -1,7 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { promises as fs, rmSync } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { type ProcessTrees } from '../../../shared/processTrees';
+import { removeFolderNow } from '../../../shared/removeFolderNow';
 
 export interface BrowserEndpoint {
   /** Para o `--cdp-endpoint` do MCP. */
@@ -59,14 +60,14 @@ async function readActivePort(profileDir: string): Promise<number | null> {
 const REMOVE_PROFILE = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 } as const;
 
 /**
- * A mesma espera, síncrona (medido: até ~100 ms; o `maxRetries` do `rmSync` desiste na hora). Se nem
+ * A mesma espera, síncrona (medido: até ~100 ms). Se nem
  * assim sair, a próxima abertura do Bento apaga: o fechamento do app nunca falha por isso.
  */
 function removeProfileNow(profileDir: string): void {
   const deadline = Date.now() + 500;
   do {
     try {
-      rmSync(profileDir, { recursive: true, force: true });
+      removeFolderNow(profileDir);
       return;
     } catch {
       // arquivo ainda preso

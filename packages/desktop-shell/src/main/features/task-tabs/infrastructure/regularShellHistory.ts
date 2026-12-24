@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { type EnsureTerminalSessionRequest } from '@bento/core-domain';
 import { singleQuote } from '../../../shared/posixShell';
+import { type PosixSessionRequest } from './posixSessionScript';
 
 /** Onde estão o roteiro que abre o shell com o hook e a fila dos comandos (R71). */
 export interface ShellHistoryLaunch {
@@ -16,7 +16,7 @@ const NOT_REGULAR = /_(claude|cmd\d+)$/;
  * do hook e diz a ele o arquivo da aba. Sem o roteiro (pasta sumiu), abre o shell de login como
  * antes: o terminal nunca quebra por causa da gravação (R55).
  */
-export function withShellHistory(request: EnsureTerminalSessionRequest, launch: ShellHistoryLaunch | undefined): EnsureTerminalSessionRequest {
+export function withShellHistory(request: PosixSessionRequest, launch: ShellHistoryLaunch | undefined): PosixSessionRequest {
   if (!launch || request.command !== undefined || request.keepOutputOnExit === true || NOT_REGULAR.test(request.sessionName)) {
     return request;
   }

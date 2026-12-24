@@ -8,11 +8,12 @@ import { IconThemeService } from '@theia/core/lib/browser/icon-theme-service';
 import { ThemeService } from '@theia/core/lib/browser/theming';
 import { CommandRegistry } from '@theia/core/lib/common/command';
 import { PreferenceService } from '@theia/core/lib/common/preferences';
-import URI from '@theia/core/lib/common/uri';
+import type URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { BentoBottomTerminal } from './BentoBottomTerminal.js';
 import { BentoClaudeTerminalState } from './BentoClaudeTerminalState.js';
 import { BentoTerminalCommandRunner } from './BentoTerminalCommandRunner.js';
+import { fileUri } from './nativePaths.js';
 
 const COLOR_THEME_KEY = 'workbench.colorTheme';
 const ICON_THEME_ID = 'theia-file-icons';
@@ -202,7 +203,7 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
   }
 
   private async revealFolderInExplorer(absolutePath: string): Promise<void> {
-    const uri = new URI().withPath(absolutePath).withScheme('file');
+    const uri = fileUri(absolutePath);
     const widget = (await this.shell.revealWidget('files')) as unknown as ExplorerWidget | undefined;
     this.shell.expandPanel('left');
     const model = widget?.model;
@@ -217,7 +218,7 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
   }
 
   private async openFileInEditor(absolutePath: string, line?: number): Promise<void> {
-    const uri = new URI().withPath(absolutePath).withScheme('file');
+    const uri = fileUri(absolutePath);
     const options =
       typeof line === 'number' && line > 0
         ? { selection: { start: { line: line - 1, character: 0 } } }

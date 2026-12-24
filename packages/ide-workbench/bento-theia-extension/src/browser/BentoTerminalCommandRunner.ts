@@ -1,12 +1,13 @@
 import { ApplicationShell } from '@theia/core/lib/browser';
 import { CommandRegistry } from '@theia/core/lib/common/command';
+import { OS } from '@theia/core/lib/common/os';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
 import { CLAUDE_TERMINAL_ID } from './BentoClaudeTerminalState.js';
+import { CLEAR_LINE } from './clearLine.js';
 
 const TERMINAL_READY_DELAY_MS = 500;
-const CLEAR_LINE = '\u0015';
 
 /**
  * Recebe comandos clicados no chat e os digita no terminal integrado da aba (que já abre na
@@ -53,9 +54,9 @@ export class BentoTerminalCommandRunner {
     await this.shell.revealWidget(terminal.id);
     this.shell.expandPanel('bottom');
     this.shell.activateWidget(terminal.id);
-    // Ctrl+U limpa o que já estava digitado: clicar em outro comando substitui o anterior, não concatena.
+    // Limpa o que já estava digitado: clicar em outro comando substitui o anterior, não concatena.
     // Linhas múltiplas viram Enter entre elas; no fim, Enter só quando o usuário pediu para executar.
     const text = command.replace(/\n/g, '\r');
-    terminal.sendText(`${CLEAR_LINE}${text}${execute ? '\r' : ''}`);
+    terminal.sendText(`${OS.backend.isWindows ? CLEAR_LINE.windows : CLEAR_LINE.posix}${text}${execute ? '\r' : ''}`);
   }
 }

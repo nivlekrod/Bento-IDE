@@ -23,6 +23,19 @@ describe('RestorePolicy', () => {
     }
   });
 
+  it('PowerShell e cmd: as mesmas recusas, sem diferença de caixa nem de extensão', () => {
+    for (const ok of ['npm.cmd run dev', '$env:PORT=3000; npm run dev', 'dotnet watch run 2>$null', '& "C:\\ferramentas\\vite.exe"', 'node C:\\proj\\server.js']) {
+      expect(canAutoRestart(ok), ok).toBe(true);
+    }
+    const refused = [
+      'Remove-Item -Recurse dist', 'del /s /q dist', 'rd /s dist', 'DEL x', 'taskkill /F /IM node.exe', 'Stop-Process -Name node', 'Restart-Computer', 'cmd /c algo',
+      'pwsh -c algo', 'C:\\Windows\\System32\\cmd.exe /c algo', 'iex $texto', 'Get-ChildItem | % { algo }', 'Start-Process algo -Verb RunAs', 'reg add HKCU\\x', 'Set-Content a.txt b'
+    ];
+    for (const bad of refused) {
+      expect(canAutoRestart(bad), bad).toBe(false);
+    }
+  });
+
   it('rodar de novo com clique: qualquer comando, menos o que teve segredo trocado', () => {
     expect(canRerun('npx prisma migrate dev')).toBe(true);
     expect(canRerun('curl -H "x: <segredo:TOKEN>" api')).toBe(false);

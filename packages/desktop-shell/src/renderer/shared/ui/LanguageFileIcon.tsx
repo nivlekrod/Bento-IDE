@@ -25,7 +25,7 @@ const EXTENSION_SPECS: Readonly<Record<string, LanguageBadgeSpec>> = {
 
 function getExtension(name: string): string {
   const clean = name.split(':')[0]?.split('#')[0] ?? name;
-  const base = clean.split('/').pop() ?? clean;
+  const base = clean.split(/[\\/]/).pop() ?? clean;
   const parts = base.toLowerCase().split('.');
   return parts.length > 1 ? (parts[parts.length - 1] ?? '') : '';
 }

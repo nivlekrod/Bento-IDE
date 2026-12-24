@@ -1,3 +1,5 @@
+import { isNativeAbsolute } from './nativePaths.js';
+
 /** Lista "Modificados" do Code: o que o main manda (`window.bentoChangedFiles`) e o que abrir sozinho. */
 
 export interface ChangedFile {
@@ -56,7 +58,7 @@ export function isChangedFileList(value: unknown): value is ChangedFile[] {
         typeof item === 'object' &&
         item !== null &&
         typeof (item as ChangedFile).path === 'string' &&
-        (item as ChangedFile).path.startsWith('/') &&
+        isNativeAbsolute((item as ChangedFile).path) &&
         typeof (item as ChangedFile).label === 'string' &&
         typeof (item as ChangedFile).group === 'string' &&
         ['created', 'modified', 'deleted', 'committed'].includes((item as ChangedFile).status)

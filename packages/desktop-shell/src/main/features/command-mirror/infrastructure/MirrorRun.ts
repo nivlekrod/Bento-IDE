@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type TerminalSessionGateway } from '@bento/core-domain';
-import { singleQuote } from '../../../shared/posixShell';
 import { type CommandHookEvent } from './CommandHookEvent';
 import { type CommandRecord } from './CommandHistory';
 import { OutputPump } from './OutputPump';
@@ -20,7 +19,6 @@ export interface MirrorRunOptions {
   /** Arquivo de saída do Claude; null quando ele já sumiu (o fim usa o que o Claude recebeu). */
   readonly claudeFile: string | null;
   readonly file: string;
-  readonly scriptPath: string;
   readonly terminals: Pick<TerminalSessionGateway, 'ensureSession'>;
   readonly onFinished: () => void;
   /** Comando terminado vai para o histórico da aba (saída sem o cabeçalho). */
@@ -94,7 +92,7 @@ export class MirrorRun {
       workingDirectory: cwdExists ? event.cwd : tab.workspaceDirectory,
       tabIndex: tab.index,
       portOffset: tab.portOffset,
-      command: { kind: 'posix', script: `sh ${singleQuote(options.scriptPath)} ${singleQuote(file)}` },
+      command: { kind: 'follow', file },
       keepOutputOnExit: true
     });
     return run;

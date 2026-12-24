@@ -1,63 +1,55 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expectMode, windowsPending } from '@bento/test-support';
-import { RestoreAfterRebootUseCase, type TaskTab, type TaskTabRepository } from '@bento/core-domain';
+import { expectMode, openTestSessions, type TestSessions } from '@bento/test-support';
+import { type EnsureTerminalSessionRequest, RestoreAfterRebootUseCase, type SessionCommand, type TaskTab, type TaskTabRepository } from '@bento/core-domain';
 import { photoText, SessionSnapshots } from './SessionSnapshots';
-import { buildNewSessionArgs, TmuxCliSessionAdapter } from './TmuxCliSessionAdapter';
+import { buildNewSessionArgs } from './TmuxCliSessionAdapter';
 
-const dirs: string[] = [];
+const opened: TestSessions[] = [];
 
 afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    try {
-      execFileSync('/usr/bin/tmux', ['-S', path.join(dir, 'bento.sock'), 'kill-server'], { stdio: 'ignore' });
-    } catch {
-      // Servidor já morto (o teste mata de propósito).
-    }
-    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  }
+  await Promise.all(opened.splice(0).map((sessions) => sessions.stop()));
 });
 
 const TAB_SESSION = 'bento_snap_1_ab12';
+const WAIT = { timeout: 20_000, interval: 100 };
 
-function setup() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-snap-'));
-  dirs.push(dir);
-  const socket = path.join(dir, 'bento.sock');
+/** Sessões de verdade desta máquina (tmux ou serviço do Windows), num endereço só do teste. */
+async function setup() {
+  const sessions = await openTestSessions();
+  opened.push(sessions);
+  const { dir, terminals: adapter } = sessions;
   const tab = { id: 'tab-1', tmuxSessionName: TAB_SESSION, workspaceDirectory: dir, index: 1, portOffset: 0 };
-  const adapter = new TmuxCliSessionAdapter(socket, '/usr/bin/tmux', async () => ({}));
   const snapshots = new SessionSnapshots({
     root: path.join(dir, 'session-snapshots'),
-    socketPath: socket,
+    screens: sessions.screens,
     tabs: async () => [tab],
     secrets: async () => ({ SENHA_QA: 'hunter2-qa' }),
     scrub: (text, secrets) => Object.entries(secrets).reduce((out, [key, value]) => out.split(value).join(`<segredo:${key}>`), text)
   });
-  const tmux = (...args: string[]): string => execFileSync('/usr/bin/tmux', ['-S', socket, ...args], { encoding: 'utf8' });
-  return { dir, socket, tab, adapter, snapshots, tmux };
+  const open = (sessionName: string, command: SessionCommand, extra: Partial<EnsureTerminalSessionRequest> = {}): Promise<void> =>
+    adapter.ensureSession({ workingDirectory: dir, tabIndex: 1, portOffset: 0, sessionName, command, ...extra });
+  const alive = async (name: string): Promise<boolean | undefined> => (await sessions.tabStates.readAll()).find((state) => state.session === name)?.alive;
+  /** A tela com o texto, depois de parar de mudar (runner lento: a saída chega aos poucos). */
+  const settled = async (name: string, text: string): Promise<void> => {
+    let last = '';
+    await vi.waitFor(async () => {
+      const before = last;
+      last = await sessions.screen(name);
+      expect(last).toContain(text);
+      expect(last).toBe(before);
+    }, { timeout: 20_000, interval: 300 });
+  };
+  return { dir, tab, adapter, snapshots, sessions, open, alive, settled };
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const says = (text: string, stays: boolean): SessionCommand => ({
+  kind: 'program',
+  run: { program: process.execPath, args: ['-e', `console.log(${JSON.stringify(text)});${stays ? 'setInterval(() => {}, 1000)' : ''}`] }
+});
 
-/** Espera as telas pararem de mudar (runner lento: a saída ou o painel morto chega depois). */
-async function settled(tmux: (...args: string[]) => string, sessions: ReadonlyArray<string>): Promise<void> {
-  const screens = () => sessions.map((name) => tmux('capture-pane', '-p', '-e', '-t', name)).join('\0');
-  let last = '';
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await wait(200);
-    const now = screens();
-    if (now === last) {
-      return;
-    }
-    last = now;
-  }
-}
-
-// tmux real no runner do CI passa dos 5 s padrão.
-describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, () => {
+describe('SessionSnapshots (sessões reais, endereço isolado)', { timeout: 60_000 }, () => {
   it('foto sem o vazio do fim; grande guarda só o fim, começando numa linha inteira', () => {
     expect(photoText('a\nb\n\n   \n\x1b[0m\n')).toBe('a\nb\x1b[0m\n');
     expect(photoText('\n  \n')).toBe('');
@@ -65,16 +57,17 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
     expect(photoText('linha-1\nlinha-2\nlinha-3', 12)).toBe('linha-3\x1b[0m\n');
   });
 
-  windowsPending('M4', 'foto da tela pelo serviço de terminal').it('grava a tela (sem o Claude, segredo trocado, 0600/0700), mata o tmux e a tela volta; sessão viva nunca é tocada', async () => {
-    const { dir, socket, tab, adapter, snapshots, tmux } = setup();
-    const base = { workingDirectory: dir, tabIndex: 1, portOffset: 0 };
-    await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: { kind: 'posix', script: "printf 'tela-antes-6070 hunter2-qa\\n'; exec sleep 600" } });
-    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd1`, command: { kind: 'posix', script: 'echo saida-cmd-6070' }, keepOutputOnExit: true });
-    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_claude`, command: { kind: 'posix', script: 'echo claude-6070; exec sleep 600' } });
-    // O comando termina um pouco depois de escrever; a tela só para de mudar com o painel já morto.
-    const dead = () => tmux('list-panes', '-t', `${TAB_SESSION}_cmd1`, '-F', '#{pane_dead}').trim();
-    await vi.waitFor(() => expect(dead()).toBe('1'), { timeout: 10_000, interval: 100 });
-    await settled(tmux, [TAB_SESSION, `${TAB_SESSION}_cmd1`]);
+  it('grava a tela (sem o Claude, segredo trocado, 0600/0700), desliga tudo e a tela volta; sessão viva nunca é tocada', async () => {
+    const { dir, tab, adapter, snapshots, sessions, open, alive, settled } = await setup();
+    const log = path.join(dir, 'espelho.log');
+    fs.writeFileSync(log, 'saida-cmd-6070\n');
+    fs.writeFileSync(`${log}.done`, '');
+    await open(TAB_SESSION, says('tela-antes-6070 hunter2-qa', true));
+    await open(`${TAB_SESSION}_cmd1`, { kind: 'follow', file: log }, { keepOutputOnExit: true });
+    await open(`${TAB_SESSION}_claude`, says('claude-6070', true));
+    await vi.waitFor(async () => expect(await alive(`${TAB_SESSION}_cmd1`)).toBe(false), WAIT);
+    await settled(TAB_SESSION, 'tela-antes-6070');
+    await settled(`${TAB_SESSION}_cmd1`, 'saida-cmd-6070');
 
     expect(await snapshots.capture()).toBe(2);
     const photoDir = path.join(dir, 'session-snapshots', 'tab-1');
@@ -87,32 +80,28 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
     expect(await snapshots.capture()).toBe(0);
     expect(snapshots.captureSync()).toBe(0);
 
-    tmux('kill-server');
+    await sessions.powerOff();
     expect(await adapter.listSessions()).toEqual([]);
     const settle = vi.fn(async () => undefined);
     const repo = { findAll: async () => [tab as unknown as TaskTab] } as unknown as TaskTabRepository;
     const restore = new RestoreAfterRebootUseCase(repo, { terminal: adapter, snapshots, commands: { list: async () => [], settle }, rerunner: { rerun: async () => false } });
     expect(await restore.execute({ enabled: true })).toMatchObject({ rebooted: true, screens: 2 });
-    await vi.waitFor(() => expect(dead()).toBe('1'), { timeout: 10_000, interval: 100 });
-    await settled(tmux, [TAB_SESSION, `${TAB_SESSION}_cmd1`]);
-
-    expect(tmux('capture-pane', '-p', '-S', '-', '-t', TAB_SESSION)).toContain('tela-antes-6070 <segredo:SENHA_QA>');
-    expect(tmux('list-panes', '-t', TAB_SESSION, '-F', '#{pane_dead}').trim()).toBe('0');
-    expect(tmux('capture-pane', '-p', '-S', '-', '-t', `${TAB_SESSION}_cmd1`)).toContain('saida-cmd-6070');
-    expect(tmux('list-panes', '-t', `${TAB_SESSION}_cmd1`, '-F', '#{pane_dead}').trim()).toBe('1');
-    expect((await adapter.listSessions()).sort()).toEqual([TAB_SESSION, `${TAB_SESSION}_cmd1`]);
+    await vi.waitFor(async () => expect(await alive(`${TAB_SESSION}_cmd1`)).toBe(false), WAIT);
+    await settled(TAB_SESSION, 'tela-antes-6070 <segredo:SENHA_QA>');
+    await settled(`${TAB_SESSION}_cmd1`, 'saida-cmd-6070');
+    expect(await alive(TAB_SESSION)).toBe(true);
+    expect([...(await adapter.listSessions())].sort()).toEqual([TAB_SESSION, `${TAB_SESSION}_cmd1`]);
 
     const again = await restore.execute({ enabled: true });
     expect(again).toMatchObject({ rebooted: false, screens: 0 });
-    expect(socket).toBeTruthy();
   });
 
-  windowsPending('M4', 'foto da tela pelo serviço de terminal').it('terminal fechado perde a foto; fechar a aba e a limpeza da abertura apagam a pasta', async () => {
-    const { dir, adapter, snapshots } = setup();
-    const base = { workingDirectory: dir, tabIndex: 1, portOffset: 0 };
-    await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: { kind: 'posix', script: "echo base-6071; exec sleep 600" } });
-    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd2`, command: { kind: 'posix', script: 'echo cmd-6071' }, keepOutputOnExit: true });
-    await wait(400);
+  it('terminal fechado perde a foto; fechar a aba e a limpeza da abertura apagam a pasta', async () => {
+    const { adapter, snapshots, open, settled } = await setup();
+    await open(TAB_SESSION, says('base-6071', true));
+    await open(`${TAB_SESSION}_cmd2`, says('cmd-6071', true), { keepOutputOnExit: true });
+    await settled(TAB_SESSION, 'base-6071');
+    await settled(`${TAB_SESSION}_cmd2`, 'cmd-6071');
     expect(await snapshots.capture()).toBe(2);
     await adapter.killSession(`${TAB_SESSION}_cmd2`);
     expect(snapshots.captureSync()).toBe(1);

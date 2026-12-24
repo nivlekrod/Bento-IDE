@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import { canRerun, type CommandRerunner, commandTitle, type RestorableCommand, type TerminalSessionGateway } from '@bento/core-domain';
-import { singleQuote } from '../../../shared/posixShell';
 import { type CommandStart } from './CommandHistory';
 import { type CommandNumbers } from './CommandNumbers';
 import { type MirrorTab } from './MirrorRun';
@@ -21,15 +20,6 @@ export interface CommandRerunDeps {
 
 /** Quem ainda aparece como pendente sai da lista de interrompidos quando roda de novo. */
 const PENDING = new Set(['rodando', 'desligado']);
-
-/**
- * Roteiro do terminal: a pasta e o comando no topo (como o espelho), o comando no bash (o mesmo do
- * Claude) e, no fim, o código de saída. A tela fica com a saída depois que o comando termina.
- */
-export function rerunScript(cwd: string, command: string): string {
-  const header = `printf '\\033[2m%s\\033[0m\\n\\033[1;35m❯\\033[0m %s\\n\\n' ${singleQuote(cwd)} ${singleQuote(command)}`;
-  return `${header}; bash -c ${singleQuote(command)}; printf '\\n\\033[2m● fim (código %s)\\033[0m\\n' "$?"`;
-}
 
 /**
  * "Rodar de novo" (clique no painel "Comandos" ou "Religar sozinho" depois de reiniciar): abre um
@@ -56,7 +46,7 @@ export class CommandRerun implements CommandRerunner {
       workingDirectory: cwd,
       tabIndex: tab.index,
       portOffset: tab.portOffset,
-      command: { kind: 'posix', script: rerunScript(cwd, command.command) },
+      command: { kind: 'rerun', cwd, command: command.command, typedIn: command.origin === 'terminal' ? 'terminal' : 'claude' },
       keepOutputOnExit: true
     });
     await this.deps.adopt(tabId, { tabSessionName: tab.tmuxSessionName, sessionName, title: commandTitle(command.command) });

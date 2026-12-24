@@ -1,17 +1,12 @@
-import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { type ScreenSnapshotSource, snapshotSessionsOfTab } from '@bento/core-domain';
-
-const execFileAsync = promisify(execFile);
+import { type SessionScreens } from './SessionTerminals';
 
 /** Foto guardada por sessão: o fim da tela (com cores), que é o que importa ao voltar. */
 const MAX_PHOTO_BYTES = 200 * 1024;
 const TAB_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const PHOTO_FILE = /^(bento_[A-Za-z0-9_.-]{1,160})\.txt$/;
-/** Separa as fotos na saída de uma chamada só do tmux (sem `#`, não vira formato). */
-const MARK = '@@bento-session-snapshot@@';
 const ESC = String.fromCharCode(27);
 /** Linhas do fim que são só espaço ou reset de cor (a parte vazia da tela). */
 const TRAILING_BLANK = new RegExp(`(?:\\n(?:\\s|${ESC}\\[[0-9;]*m)*)+$`);
@@ -25,8 +20,7 @@ export interface SnapshotTab {
 export interface SessionSnapshotsDeps {
   /** `<config do Bento>/session-snapshots` (pasta 0700, arquivos 0600). */
   readonly root: string;
-  readonly socketPath: string;
-  readonly tmuxBinary?: string;
+  readonly screens: SessionScreens;
   readonly tabs: () => Promise<ReadonlyArray<SnapshotTab>>;
   /** Segredos de `<aba>/.bento/segredos.env` e a troca por `<segredo:CHAVE>` (como no histórico). */
   readonly secrets: (workspaceDirectory: string) => Promise<Readonly<Record<string, string>>>;
@@ -37,11 +31,6 @@ export interface SessionSnapshotsDeps {
 interface KnownTab {
   readonly tab: SnapshotTab;
   readonly secrets: Readonly<Record<string, string>>;
-}
-
-interface Target {
-  readonly known: KnownTab;
-  readonly sessionName: string;
 }
 
 /** Texto da tela pronto para guardar: sem o vazio do fim, só o fim se for grande, reset de cor no final. */
@@ -79,17 +68,13 @@ export class SessionSnapshots implements ScreenSnapshotSource {
   /** Foto de todas as abas (timer de 15 min); devolve quantos arquivos mudaram. */
   public async capture(): Promise<number> {
     await this.refresh();
-    const names = await this.tmux(['list-sessions', '-F', '#{session_name}']).catch(() => '');
-    const targets = this.targetsOf(names);
-    const raw = targets.length > 0 ? await this.tmux(captureArgs(targets)).catch(() => null) : null;
-    return raw === null ? 0 : this.save(targets, raw);
+    return this.deps.screens.read((names) => this.wanted(names)).then((screens) => this.save(screens), () => 0);
   }
 
-  /** Ao fechar o app: o processo sai logo depois, então tudo é síncrono (uma chamada só do tmux). */
+  /** Ao fechar o app: o processo sai logo depois, então tudo é síncrono. */
   public captureSync(): number {
     try {
-      const targets = this.targetsOf(this.tmuxSync(['list-sessions', '-F', '#{session_name}']));
-      return targets.length > 0 ? this.save(targets, this.tmuxSync(captureArgs(targets))) : 0;
+      return this.save(this.deps.screens.readSync((names) => this.wanted(names)));
     } catch {
       return 0;
     }
@@ -124,27 +109,22 @@ export class SessionSnapshots implements ScreenSnapshotSource {
     return TAB_ID.test(tabId) ? path.join(this.deps.root, tabId) : null;
   }
 
-  /** Sem nenhuma sessão do Bento (tmux morto), nada é tocado: as fotos antigas são o que vai voltar. */
-  private targetsOf(listed: string): Target[] {
-    const names = listed.split('\n').filter((name) => name.startsWith('bento_'));
-    return this.known.flatMap((known) => snapshotSessionsOfTab(known.tab.tmuxSessionName, names).map((sessionName) => ({ known, sessionName })));
+  private wanted(names: ReadonlyArray<string>): string[] {
+    return this.known.flatMap(({ tab }) => snapshotSessionsOfTab(tab.tmuxSessionName, names));
   }
 
-  /** Grava (0600, pasta 0700) só a foto que mudou e apaga a de sessão que não existe mais. */
-  private save(targets: ReadonlyArray<Target>, raw: string): number {
-    const parts = raw.split(`${MARK}\n`);
-    if (parts.length !== targets.length) {
-      return 0;
-    }
-    const byTab = new Map<KnownTab, Map<string, string>>();
-    targets.forEach((target, index) => {
-      const photos = byTab.get(target.known) ?? new Map<string, string>();
-      photos.set(`${target.sessionName}.txt`, photoText(this.deps.scrub(parts[index] ?? '', target.known.secrets), this.deps.maxBytes));
-      byTab.set(target.known, photos);
-    });
+  /**
+   * Grava (0600, pasta 0700) só a foto que mudou e apaga a de sessão que não existe mais. Aba sem
+   * nenhuma sessão (tmux morto) não é tocada: as fotos antigas são o que vai voltar.
+   */
+  private save(screens: ReadonlyMap<string, string>): number {
     let changed = 0;
-    for (const [known, photos] of byTab) {
-      changed += this.writeTab(known.tab.id, photos);
+    for (const { tab, secrets } of this.known) {
+      const names = snapshotSessionsOfTab(tab.tmuxSessionName, [...screens.keys()]);
+      if (names.length > 0) {
+        const photos = names.map((name) => [`${name}.txt`, photoText(this.deps.scrub(screens.get(name) ?? '', secrets), this.deps.maxBytes)] as const);
+        changed += this.writeTab(tab.id, new Map(photos));
+      }
     }
     return changed;
   }
@@ -157,7 +137,7 @@ export class SessionSnapshots implements ScreenSnapshotSource {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     let changed = 0;
     for (const name of fs.readdirSync(dir).filter((file) => PHOTO_FILE.test(file) && !photos.get(file))) {
-      fs.rmSync(path.join(dir, name), { force: true });
+      fs.unlinkSync(path.join(dir, name));
       changed += 1;
     }
     for (const [name, text] of photos) {
@@ -169,21 +149,4 @@ export class SessionSnapshots implements ScreenSnapshotSource {
     }
     return changed;
   }
-
-  private async tmux(args: ReadonlyArray<string>): Promise<string> {
-    const { stdout } = await execFileAsync(this.deps.tmuxBinary ?? '/usr/bin/tmux', ['-S', this.deps.socketPath, ...args], { maxBuffer: 64 * 1024 * 1024 });
-    return stdout;
-  }
-
-  private tmuxSync(args: ReadonlyArray<string>): string {
-    return execFileSync(this.deps.tmuxBinary ?? '/usr/bin/tmux', ['-S', this.deps.socketPath, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 5000 });
-  }
-}
-
-/** Uma chamada do tmux para todas as fotos: `capture-pane` de cada sessão, separadas pela marca. */
-function captureArgs(targets: ReadonlyArray<Target>): string[] {
-  return targets.flatMap((target, index) => [
-    ...(index > 0 ? [';', 'display-message', '-p', MARK, ';'] : []),
-    'capture-pane', '-epJ', '-S', '-', '-t', target.sessionName
-  ]);
 }

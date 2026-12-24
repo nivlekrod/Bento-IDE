@@ -3,7 +3,6 @@
   "packages/desktop-shell/src/main/features/agents/infrastructure/TmuxTabSessionStateAdapter.ts",
   "packages/desktop-shell/src/main/features/resources/infrastructure/DuDiskUsageAdapter.ts",
   "packages/desktop-shell/src/main/features/resources/infrastructure/ProcTabMemoryAdapter.ts",
-  "packages/desktop-shell/src/main/features/task-tabs/infrastructure/SessionSnapshots.ts",
   "packages/desktop-shell/src/main/features/task-tabs/infrastructure/TmuxCliSessionAdapter.ts",
   "packages/desktop-shell/src/main/features/task-tabs/infrastructure/orphanTheiaBackends.ts",
   "packages/desktop-shell/src/main/platform/programLookup.ts"

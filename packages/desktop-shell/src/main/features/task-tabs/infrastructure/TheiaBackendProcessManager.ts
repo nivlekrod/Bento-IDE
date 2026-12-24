@@ -72,10 +72,10 @@ export function tabUrl(baseUrl: string, workspaceDirectory: string): string {
   return `${normalizedBase}/#${encodeURI(folder)}`;
 }
 
-/** Arquivos que o backend do Theia lê (abas, socket do tmux, contas) e onde a porta preferida fica gravada. */
+/** O que o backend do Theia lê (abas, contas, onde estão as sessões) e onde a porta preferida fica gravada. */
 export interface TheiaBackendFiles {
   readonly tabsFilePath: string;
-  readonly tmuxSocketPath: string;
+  readonly sessionEnvironment: () => Promise<Readonly<Record<string, string>>>;
   readonly claudeAccountsPath: string;
   readonly portFile: string;
 }
@@ -149,14 +149,15 @@ export class TheiaBackendProcessManager {
 
   private async startInternal(): Promise<string> {
     const backendEntry = findBackendEntry(this.theiaAppDir);
+    const sessionEnvironment = await this.files.sessionEnvironment();
     this.lastPort = await pickTheiaPort(this.files.portFile);
-    // `stop()` durante a escolha da porta: subir agora deixaria um backend órfão.
+    // `stop()` até aqui: subir agora deixaria um backend órfão.
     if (this.stopped) {
       throw new Error('O Bento está fechando: o Theia não sobe de novo.');
     }
     const { port } = this.lastPort;
     const url = `http://127.0.0.1:${port}`;
-    const child = this.spawnBackend(backendEntry, port);
+    const child = this.spawnBackend(backendEntry, port, sessionEnvironment);
     let exited = false;
     const onGone = (): void => {
       exited = true;
@@ -185,7 +186,7 @@ export class TheiaBackendProcessManager {
     return url;
   }
 
-  private spawnBackend(backendEntry: string, port: number): ChildProcess {
+  private spawnBackend(backendEntry: string, port: number, sessionEnvironment: Readonly<Record<string, string>>): ChildProcess {
     const node = resolveNodeRuntime();
     // Um filho por vez: o anterior (se houver) sai antes de perder a referência.
     if (this.childProcess) {
@@ -198,7 +199,7 @@ export class TheiaBackendProcessManager {
         ...process.env,
         ...node.env,
         BENTO_TABS_PATH: this.files.tabsFilePath,
-        BENTO_TMUX_SOCKET: this.files.tmuxSocketPath,
+        ...sessionEnvironment,
         BENTO_CLAUDE_ACCOUNTS_PATH: this.files.claudeAccountsPath
       },
       stdio: 'ignore'

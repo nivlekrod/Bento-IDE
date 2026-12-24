@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { singleQuote } from '../../../shared/posixShell';
+import { POWERSHELL_HISTORY_HOOK } from './powerShellHistoryHook';
 
 /**
  * Hooks do terminal comum da aba (R71): gravam comando, pasta e código de saída num arquivo da aba
@@ -9,7 +10,7 @@ import { singleQuote } from '../../../shared/posixShell';
  * `-C` depois da config dele, o bash com `--rcfile` (que lê os mesmos arquivos de um login).
  * Registro: 5 campos terminados em NUL — `S id início pasta comando` e `E id código duração ''`.
  */
-export const FISH_HISTORY_HOOK = `# Bento: grava cada comando do terminal comum da aba (R71). Só escreve no arquivo da aba, nunca muda o comando.
+const FISH_HISTORY_HOOK = `# Bento: grava cada comando do terminal comum da aba (R71). Só escreve no arquivo da aba, nunca muda o comando.
 if status is-interactive; and set -q BENTO_SHELL_HISTORY[1]
     function __bento_write
         set -l mask (umask)
@@ -37,7 +38,7 @@ end
 `;
 
 /** Bash: lê /etc/profile e o primeiro de ~/.bash_profile, ~/.bash_login, ~/.profile (como um login). */
-export const BASH_HISTORY_HOOK = `# Bento: abre o bash como um shell de login (mesmos arquivos) e grava cada comando do terminal
+const BASH_HISTORY_HOOK = `# Bento: abre o bash como um shell de login (mesmos arquivos) e grava cada comando do terminal
 # comum da aba (R71). Só escreve no arquivo da aba, nunca muda o comando.
 if [ -f /etc/profile ]; then . /etc/profile; fi
 for __bento_rc in ~/.bash_profile ~/.bash_login ~/.profile; do
@@ -94,24 +95,38 @@ fi
 export interface ShellHistoryPaths {
   /** Pasta 0700 dos hooks e da fila. */
   readonly directory: string;
-  /** Roteiro POSIX que a sessão nova carrega (`.`) para abrir o shell da pessoa com o hook. */
+  /** O que a sessão nova carrega: no POSIX, o roteiro que abre o shell da pessoa com o hook; no PowerShell, o hook. */
   readonly launcher: string;
   /** Fila: um arquivo por shell (`<sessão>.<pid>`), lido e apagado pelo Bento. */
   readonly spoolDir: string;
+  /** Conteúdo de cada arquivo da pasta. */
+  readonly files: Readonly<Record<string, string>>;
+}
+
+function pathsWith(runtimeDir: string, launcher: string, filesOf: (directory: string) => ShellHistoryPaths['files']): ShellHistoryPaths {
+  const directory = path.join(runtimeDir, 'shell-history');
+  return { directory, launcher: path.join(directory, launcher), spoolDir: path.join(directory, 'spool'), files: filesOf(directory) };
 }
 
 export function shellHistoryPaths(runtimeDir: string): ShellHistoryPaths {
-  const directory = path.join(runtimeDir, 'shell-history');
-  return { directory, launcher: path.join(directory, 'launch.sh'), spoolDir: path.join(directory, 'spool') };
+  return pathsWith(runtimeDir, 'launch.sh', (directory) => ({
+    'hook.fish': FISH_HISTORY_HOOK,
+    'hook.bash': BASH_HISTORY_HOOK,
+    'launch.sh': shellLaunchScript(directory)
+  }));
+}
+
+export function powerShellHistoryPaths(runtimeDir: string): ShellHistoryPaths {
+  return pathsWith(runtimeDir, 'hook.ps1', () => ({ 'hook.ps1': POWERSHELL_HISTORY_HOOK }));
 }
 
 /**
  * Abre o shell que o tmux abriria (`default-shell`, senão `$SHELL`): fish e bash com o hook; outro
  * shell (zsh...) abre como sempre, sem gravação (R55).
  */
-export function shellLaunchScript(paths: ShellHistoryPaths): string {
-  const fishHook = singleQuote(path.join(paths.directory, 'hook.fish'));
-  const bashHook = singleQuote(path.join(paths.directory, 'hook.bash'));
+function shellLaunchScript(directory: string): string {
+  const fishHook = singleQuote(path.join(directory, 'hook.fish'));
+  const bashHook = singleQuote(path.join(directory, 'hook.bash'));
   return [
     'shell=$(tmux show-options -gv default-shell 2>/dev/null)',
     '[ -x "$shell" ] || shell="${SHELL:-/bin/sh}"',
@@ -133,9 +148,9 @@ export function installShellHistoryHooks(paths: ShellHistoryPaths): boolean {
     fs.mkdirSync(paths.spoolDir, { recursive: true, mode: 0o700 });
     fs.chmodSync(paths.directory, 0o700);
     fs.chmodSync(paths.spoolDir, 0o700);
-    fs.writeFileSync(path.join(paths.directory, 'hook.fish'), FISH_HISTORY_HOOK, { mode: 0o600 });
-    fs.writeFileSync(path.join(paths.directory, 'hook.bash'), BASH_HISTORY_HOOK, { mode: 0o600 });
-    fs.writeFileSync(paths.launcher, shellLaunchScript(paths), { mode: 0o600 });
+    for (const [name, content] of Object.entries(paths.files)) {
+      fs.writeFileSync(path.join(paths.directory, name), content, { mode: 0o600 });
+    }
     return true;
   } catch {
     return false;

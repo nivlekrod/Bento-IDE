@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import os from 'node:os';
 import { app, BrowserWindow, dialog } from 'electron';
 import { autoUpdater, type BaseUpdater } from 'electron-updater';
@@ -15,6 +14,7 @@ import { APP_UPDATE_IPC_CHANNELS } from '../../shared/contracts/app-update-ipc';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { findSystemChromium } from './systemBrowser';
 import { systemPrograms } from './systemPrograms';
+import { systemSessions } from './systemSessions';
 
 export interface AppRelease {
   /** Começa a procurar atualização e avisa se falta algum programa na máquina. */
@@ -54,7 +54,8 @@ function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapte
 
 async function warnMissingTools(): Promise<void> {
   const checker = new ExternalToolsCheckAdapter({
-    hasTmux: () => fs.access('/usr/bin/tmux', fs.constants.X_OK).then(() => true, () => false),
+    installClaude: process.platform === 'win32' ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash',
+    hasTerminals: systemSessions.isInstalled,
     findClaude: () => new ClaudeBinaryResolver(systemPrograms).findClaudeBinary(),
     findChromium: findSystemChromium
   });

@@ -51,3 +51,16 @@ describe('looksLikeFile', () => {
     expect(looksLikeFile('POC/flake/worktrees')).toBe(false);
   });
 });
+
+describe('findRescueSources no Windows', () => {
+  it('nome escrito com \\ e ponteiros do git com C:/', async () => {
+    const files = {
+      '/c:/wt/aba/.git': 'gitdir: C:/proj/.git/worktrees/aba\n',
+      '/c:/proj/.git/worktrees/aba/gitdir': 'C:/wt/aba/.git\n',
+      '/c:/proj/docs/plan.md': 1
+    };
+    const found = await findRescueSources({ path: 'docs\\plan.md', cwd: '/c:/wt/aba', workspaceRoots: ['/c:/wt/aba'], home: '/c:/Users/dev' }, memoryFs(files));
+    expect(found).toEqual([{ source: '/c:/proj/docs/plan.md', destination: '/c:/wt/aba/docs/plan.md' }]);
+    expect(looksLikeFile('docs.d\\plano')).toBe(false);
+  });
+});

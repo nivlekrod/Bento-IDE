@@ -3,15 +3,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import {
-  type EnsureTerminalSessionRequest,
-  type TerminalSessionGateway
-} from '@bento/core-domain';
 import { singleQuote } from '../../../shared/posixShell';
-import { posixScript } from './posixSessionScript';
+import { posixScript, type PosixSessionRequest } from './posixSessionScript';
 import { descendantsOf, terminateProcesses } from './processTree';
 import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 import { type ShellHistoryLaunch, withShellHistory } from './regularShellHistory';
+import { type SessionTerminals } from './SessionTerminals';
 
 const execFileAsync = promisify(execFile);
 
@@ -37,7 +34,7 @@ export function resolveDefaultTmuxSocketPath(): string {
  */
 export function buildNewSessionArgs(
   socketPath: string,
-  request: EnsureTerminalSessionRequest
+  request: PosixSessionRequest
 ): string[] {
   const args = ['-S', socketPath, 'new-session', '-d', '-s', request.sessionName, '-c', request.workingDirectory];
   for (const [key, value] of Object.entries(request.environment ?? {})) {
@@ -61,7 +58,7 @@ export function buildNewSessionArgs(
  * tela guardada e então o comando; sem comando, abre o shell da pessoa como o tmux abriria (login);
  * terminal de comando (`keepOutputOnExit`) fica só com a tela.
  */
-function initialScript(request: EnsureTerminalSessionRequest): string | null {
+function initialScript(request: PosixSessionRequest): string | null {
   const replay = request.replayFile ? `cat ${singleQuote(request.replayFile)} 2>/dev/null` : null;
   const shell = replay && !request.keepOutputOnExit ? 'exec "${SHELL:-/bin/sh}" -l' : null;
   const main = request.command ? posixScript(request.command) : shell;
@@ -76,7 +73,7 @@ function initialScript(request: EnsureTerminalSessionRequest): string | null {
   return [...unsets, ...steps].join('; ');
 }
 
-export class TmuxCliSessionAdapter implements TerminalSessionGateway {
+export class TmuxCliSessionAdapter implements SessionTerminals {
   public constructor(
     private readonly socketPath: string = resolveDefaultTmuxSocketPath(),
     private readonly tmuxBinary: string = '/usr/bin/tmux',
@@ -100,13 +97,13 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
   }
 
   /** Ambiente extra da aba, só ao criar a sessão (compose compartilhado da worktree, R69); o da chamada vence. */
-  private sessionEnvironment: (request: EnsureTerminalSessionRequest) => Promise<Record<string, string>> = async () => ({});
+  private sessionEnvironment: Parameters<SessionTerminals['setSessionEnvironment']>[0] = async () => ({});
 
-  public setSessionEnvironment(resolve: (request: EnsureTerminalSessionRequest) => Promise<Record<string, string>>): void {
+  public setSessionEnvironment(resolve: Parameters<SessionTerminals['setSessionEnvironment']>[0]): void {
     this.sessionEnvironment = resolve;
   }
 
-  public async ensureSession(request: EnsureTerminalSessionRequest): Promise<void> {
+  public async ensureSession(request: PosixSessionRequest): Promise<void> {
     if (await this.hasSession(request.sessionName)) {
       return;
     }
@@ -115,7 +112,7 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     await this.createSession(withShellHistory(request, this.shellHistory));
   }
 
-  private async createSession(request: EnsureTerminalSessionRequest): Promise<void> {
+  private async createSession(request: PosixSessionRequest): Promise<void> {
     const extra = await this.sessionEnvironment(request).catch(() => ({}));
     const environment = { ...(await this.projectEnvironment(request.workingDirectory)), ...extra, ...request.environment };
     // Por `-e`: o ambiente do processo `tmux` só vale para quem sobe o servidor, e as abas seguintes

@@ -5,11 +5,17 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin({ exclude: ['@bento/core-domain'] })],
+    // O `module` do package.json dele (6.0.0) aponta para um arquivo que não vem no pacote.
+    resolve: { alias: { '@xterm/headless': '@xterm/headless/lib-headless/xterm-headless.mjs' } },
     build: {
       rollupOptions: {
         input: {
-          index: path.resolve(__dirname, 'src/main/bootstrap/index.ts')
-        }
+          index: path.resolve(__dirname, 'src/main/bootstrap/index.ts'),
+          // Processo à parte que guarda os terminais no Windows (roda só com o Node, sem o Electron).
+          sessionService: path.resolve(__dirname, 'src/main/bootstrap/sessionService.ts')
+        },
+        // Tem binário por sistema: fica em node_modules.
+        external: ['node-pty']
       }
     }
   },

@@ -1,11 +1,11 @@
 import { ApplicationShell, type FrontendApplicationContribution } from '@theia/core/lib/browser';
-import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 import { BentoClaudeTerminalState, CLAUDE_TERMINAL_ID } from './BentoClaudeTerminalState.js';
 import { CLAUDE_IMAGE_PASTE_KEY, shouldForwardImagePaste } from './claudeImagePaste.js';
 import { resolveClaudePanelWidth, widthWorthReporting } from './claudePanelWidth.js';
+import { fileUri } from './nativePaths.js';
 import { relayoutShellNow, relayoutWhenSettled, type SidePanelLike } from './luminoRelayout.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
@@ -115,7 +115,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       kind: 'bento-claude',
       shellPath: TMUX_BINARY,
       shellArgs: ['-S', launch.socketPath, 'attach-session', '-t', launch.sessionName],
-      cwd: new URI().withPath(launch.workingDirectory).withScheme('file'),
+      cwd: fileUri(launch.workingDirectory),
       destroyTermOnClose: true,
       useServerTitle: false,
       isTransient: true

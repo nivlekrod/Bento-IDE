@@ -12,13 +12,19 @@ export interface WindowsProcess {
   readonly ParentProcessId: number;
   readonly CommandLine: string | null;
   readonly ExecutablePath: string | null;
+  /** Quando abriu (ms desde a época); null nos do sistema. */
+  readonly Created: number | null;
 }
 
 const FIELDS = 'ProcessId,ParentProcessId,CommandLine,ExecutablePath';
+const CREATED = "@{ n = 'Created'; e = { if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } } }";
 // UTF-8 na saída: sem isso, pasta de usuário com acento chega trocada e não casa com a do Bento.
 const LIST_SCRIPT =
   '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); ' +
-  `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Property ${FIELDS} | Select-Object ${FIELDS})`;
+  `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Property ${FIELDS},CreationDate | Select-Object ${FIELDS},${CREATED})`;
+
+/** O pid de quem abriu pode já ser de outro programa: só vale se ele é mais antigo que o filho. */
+export const isParentOf = (parent: WindowsProcess, child: WindowsProcess): boolean => parent.ProcessId === child.ParentProcessId && (parent.Created ?? 0) <= (child.Created ?? 0);
 
 /** Todos os processos numa leitura só (cerca de 1 s: abre um PowerShell). */
 export async function listWindowsProcesses(env: Env): Promise<WindowsProcess[]> {

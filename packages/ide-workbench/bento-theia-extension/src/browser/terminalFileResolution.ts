@@ -1,3 +1,5 @@
+import { uriPath } from './nativePaths.js';
+
 /**
  * Resolve o caminho que o Claude escreve no terminal (Ctrl+click) para arquivos de verdade.
  * Puro: o acesso ao disco vem pela porta `TerminalFileSystem` (no Theia, `FileService` + busca).
@@ -56,6 +58,17 @@ export function joinPath(base: string, relative: string): string {
   return `/${parts.join('/')}`;
 }
 
+/**
+ * O caminho escrito no terminal, com `/`. Numa pasta do Windows (`/c:/...`) o Claude também escreve
+ * `C:\\x`, `src\\x` e, no Git Bash, `/c/x`. shortcut: caminho de rede (`\\\\servidor\\x`) não abre; ver se alguém usar.
+ */
+export function writtenPath({ path, cwd }: Pick<ResolveInput, 'path' | 'cwd'>): string {
+  if (!/^\/[a-z]:/.test(cwd)) {
+    return path;
+  }
+  return uriPath(path).replaceAll('\\', '/').replace(/^\/([a-zA-Z])\//, (_, drive: string) => `/${drive.toLowerCase()}:/`);
+}
+
 function parentOf(path: string): string {
   return joinPath(path, '..');
 }
@@ -70,7 +83,7 @@ async function mainGitDir(cwd: string, fs: TerminalFileSystem): Promise<string> 
   const dotGit = await fs.readText(joinPath(cwd, '.git'));
   const pointer = dotGit ? /^gitdir:\s*(.+)$/m.exec(dotGit)?.[1]?.trim() : undefined;
   // `<repo>/.git/worktrees/<nome>` → `<repo>/.git`
-  return pointer ? parentOf(parentOf(pointer)) : joinPath(cwd, '.git');
+  return pointer ? parentOf(parentOf(uriPath(pointer))) : joinPath(cwd, '.git');
 }
 
 /**
@@ -83,7 +96,7 @@ export async function gitWorktreeRoots(cwd: string, fs: TerminalFileSystem): Pro
   const roots = await Promise.all(
     names.map(async (name) => (await fs.readText(`${gitDir}/worktrees/${name}/gitdir`))?.trim())
   );
-  const worktrees = roots.filter((root): root is string => !!root).map(parentOf);
+  const worktrees = roots.filter((root): root is string => !!root).map((root) => parentOf(uriPath(root)));
   return [parentOf(gitDir), ...worktrees];
 }
 
@@ -118,7 +131,8 @@ async function search(term: string, roots: ReadonlyArray<string>, fs: TerminalFi
  * 4. a mesma busca nas outras worktrees git do repositório.
  */
 export async function resolveTerminalFile(input: ResolveInput, fs: TerminalFileSystem): Promise<string[]> {
-  const { path, cwd, workspaceRoots } = input;
+  const { cwd, workspaceRoots } = input;
+  const path = writtenPath(input);
   if (path.startsWith('/') || path.startsWith('~/')) {
     const absolute = path.startsWith('~/') ? joinPath(input.home, path.slice(2)) : joinPath('/', path);
     return (await fs.isFile(absolute)) ? [absolute] : [];

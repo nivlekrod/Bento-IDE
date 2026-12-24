@@ -1,6 +1,6 @@
 import { type ClaudeHook, type ClaudeHooks } from '../shared/claudeHooks';
 import { linuxClaudeHooks } from './linuxClaudeHooks';
-import { powerShellText } from './powerShell';
+import { powerShellText } from '../shared/powerShell';
 import { type Env, windowsPowerShell, windowsSystemProgram } from './windowsFolders';
 
 /**

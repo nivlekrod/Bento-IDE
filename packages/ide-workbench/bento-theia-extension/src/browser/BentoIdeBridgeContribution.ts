@@ -1,6 +1,5 @@
 import { type FrontendApplicationContribution, LabelProvider } from '@theia/core/lib/browser';
 import { CommandRegistry } from '@theia/core/lib/common/command';
-import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { EditorManager } from '@theia/editor/lib/browser/editor-manager';
 import { FileNavigatorContribution } from '@theia/navigator/lib/browser/navigator-contribution';
@@ -9,6 +8,7 @@ import { BentoImageOpenHandler } from './image/BentoImageOpenHandler.js';
 import { BentoPdfOpenHandler } from './pdf/BentoPdfOpenHandler.js';
 import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
 import { BentoIdeEditProposal, type ProposeEditParams } from './BentoIdeEditProposal.js';
+import { fileUri } from './nativePaths.js';
 
 const MAX_SELECTION_CHARS = 100_000;
 const MAX_CONTENT_CHARS = 1_000_000;
@@ -32,8 +32,6 @@ interface OpenFileParams {
   /** Só para arquivo fora da pasta da aba (checkout e branch). */
   readonly origin?: string | null;
 }
-
-const fileUri = (absolutePath: string): URI => new URI().withScheme('file').withPath(absolutePath);
 
 /**
  * Ponte consumida pelo servidor MCP do app (via `webContents.executeJavaScript`). Os caminhos

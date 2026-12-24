@@ -3,18 +3,16 @@ import { type FrontendApplicationContribution } from '@theia/core/lib/browser/fr
 import { LabelProvider } from '@theia/core/lib/browser/label-provider';
 import { WidgetManager } from '@theia/core/lib/browser/widget-manager';
 import { ViewContainer } from '@theia/core/lib/browser/view-container';
-import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { EXPLORER_VIEW_CONTAINER_ID } from '@theia/navigator/lib/browser/navigator-widget-factory';
 import { BentoChangedFilesWidget } from './BentoChangedFilesWidget.js';
 import { type ChangedFile, filesToAutoOpen, isChangedFileList } from './changedFiles.js';
+import { fileUri } from './nativePaths.js';
 
 /** `window.bentoChangedFiles`, exposto pelo preload da view do Bento (só existe dentro do app). */
 interface BentoChangedFilesApi {
   onChange(listener: (files: unknown) => void): () => void;
 }
-
-const fileUri = (absolutePath: string): URI => new URI().withScheme('file').withPath(absolutePath);
 
 /**
  * Arquivos que o Claude altera na sessão: lista "Modificados" no explorador e, a cada arquivo que

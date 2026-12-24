@@ -1,5 +1,3 @@
 [
-  "packages/desktop-shell/src/main/features/command-mirror/infrastructure/CommandRerun.ts",
-  "packages/desktop-shell/src/main/features/command-mirror/infrastructure/MirrorRun.ts",
   "packages/desktop-shell/src/main/features/task-tabs/infrastructure/regularShellHistory.ts"
 ]

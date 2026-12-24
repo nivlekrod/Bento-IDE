@@ -5,6 +5,7 @@ import { type EditorWidget } from '@theia/editor/lib/browser/editor-widget';
 import { MonacoEditor } from '@theia/monaco/lib/browser/monaco-editor';
 import { type ChangedFile, isChangedFileList } from './changedFiles.js';
 import { InlineChangeMarks } from './inlineChangeMarks.js';
+import { fileUri } from './nativePaths.js';
 
 /** `window.bentoChangedFiles` (preload da view do Bento): lista e conteúdo no último commit. */
 interface BentoChangedLinesApi {
@@ -24,7 +25,8 @@ export class BentoChangedLinesContribution implements FrontendApplicationContrib
   private readonly editors!: EditorManager;
 
   private api: BentoChangedLinesApi | undefined;
-  private listed = new Set<string>();
+  /** Caminho no editor → caminho como o main mandou (no Windows são diferentes). */
+  private listed = new Map<string, string>();
   private readonly marks = new Map<EditorWidget, InlineChangeMarks>();
   private readonly pending = new Set<EditorWidget>();
 
@@ -35,7 +37,7 @@ export class BentoChangedLinesContribution implements FrontendApplicationContrib
     }
     this.api.onChange((files) => {
       if (isChangedFileList(files)) {
-        this.listed = new Set(files.filter((file) => MARKED_STATUSES.has(file.status)).map((file) => file.path));
+        this.listed = new Map(files.filter((file) => MARKED_STATUSES.has(file.status)).map((file) => [fileUri(file.path).path.toString(), file.path]));
         this.sync();
       }
     });
@@ -58,11 +60,12 @@ export class BentoChangedLinesContribution implements FrontendApplicationContrib
 
   private async mark(widget: EditorWidget): Promise<void> {
     const editor = widget.editor;
-    if (!(editor instanceof MonacoEditor) || this.pending.has(widget)) {
+    const file = this.listed.get(editor.uri.path.toString());
+    if (!file || !(editor instanceof MonacoEditor) || this.pending.has(widget)) {
       return;
     }
     this.pending.add(widget);
-    const base = await this.api?.baseContent(editor.uri.path.toString()).catch(() => null);
+    const base = await this.api?.baseContent(file).catch(() => null);
     this.pending.delete(widget);
     if (base === null || base === undefined || widget.isDisposed || this.marks.has(widget)) {
       return;

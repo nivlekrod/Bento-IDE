@@ -10,6 +10,7 @@ describe('normalizeRelativeTerm', () => {
     expect(normalizeRelativeTerm('/etc/')).toBeUndefined();
     expect(normalizeRelativeTerm('~/x/y')).toBeUndefined();
     expect(normalizeRelativeTerm('a/../b')).toBeUndefined();
+    expect(normalizeRelativeTerm('C:/proj/x')).toBeUndefined();
   });
 });
 

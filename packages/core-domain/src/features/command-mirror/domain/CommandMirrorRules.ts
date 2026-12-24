@@ -1,3 +1,5 @@
+import { programName } from '../../../shared/programName';
+
 /**
  * Regras do espelho de comandos: o que conta como "só leitura" (não abre terminal, a menos que a
  * pessoa peça) e o nome curto da aba do terminal. Na dúvida, o comando é espelhado.
@@ -7,7 +9,11 @@ const READ_ONLY_PROGRAMS = new Set([
   'ls', 'cat', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'rg', 'pwd', 'echo', 'printf', 'wc', 'which',
   'whereis', 'type', 'stat', 'file', 'tree', 'du', 'df', 'realpath', 'readlink', 'basename', 'dirname',
   'date', 'id', 'whoami', 'uname', 'sort', 'uniq', 'cut', 'tr', 'diff', 'cmp', 'jq', 'true', 'false',
-  'test', '[', 'cd', 'nl', 'column', 'less', 'more'
+  'test', '[', 'cd', 'nl', 'column', 'less', 'more',
+  // PowerShell e cmd, sem os apelidos que no POSIX são outro programa.
+  'get-childitem', 'gci', 'get-content', 'gc', 'get-item', 'gi', 'get-location', 'get-command', 'gcm', 'get-date', 'get-process',
+  'set-location', 'sl', 'test-path', 'resolve-path', 'select-string', 'sls', 'select-object', 'sort-object', 'measure-object',
+  'format-table', 'format-list', 'out-string', 'write-output', 'write-host', 'findstr'
 ]);
 
 const READ_ONLY_GIT = new Set([
@@ -17,20 +23,17 @@ const READ_ONLY_GIT = new Set([
 /** `find` que grava ou roda algo. */
 const FIND_WRITES = /\s-(delete|exec|execdir|ok|okdir|fprint|fprintf|fls)\b/;
 /** Redirecionamentos que não gravam nada. */
-const HARMLESS_REDIRECTS = /\s*(\d?>\s*\/dev\/null|\d?>&\d|&>\s*\/dev\/null)/g;
+const HARMLESS_REDIRECTS = /\s*(\d?>\s*(?:\/dev\/null|\$null)|\d?>&\d|&>\s*\/dev\/null)/g;
 const SEGMENT_SPLIT = /&&|\|\||[;|\n]/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*$/;
+const CHANGES_FOLDER = new Set(['cd', 'set-location', 'sl']);
 const SUBCOMMAND = /^[a-z][a-z0-9:_-]{0,24}$/;
 const MAX_TITLE = 40;
 
 function words(segment: string): string[] {
-  const all = segment.trim().split(/\s+/).filter((word) => word.length > 0);
+  const all = segment.trim().replace(/^&\s*/, '').split(/\s+/).filter((word) => word.length > 0);
   const firstReal = all.findIndex((word) => !ENV_ASSIGNMENT.test(word));
   return firstReal < 0 ? [] : all.slice(firstReal);
-}
-
-function programOf(word: string): string {
-  return word.slice(word.lastIndexOf('/') + 1);
 }
 
 const GIT_LISTINGS = new Set(['branch', 'tag', 'stash', 'worktree', 'remote']);
@@ -56,7 +59,7 @@ function readOnlySegment(segment: string): boolean {
   if (first === undefined) {
     return true;
   }
-  const program = programOf(first);
+  const program = programName(first).toLowerCase();
   if (program === 'git') {
     return readOnlyGit(args);
   }
@@ -84,12 +87,12 @@ export function isReadOnlyCommand(command: string): boolean {
  */
 export function commandTitle(command: string): string {
   const segments = command.split(SEGMENT_SPLIT).map(words).filter((list) => list.length > 0);
-  const main = segments.find(([first]) => first !== undefined && programOf(first) !== 'cd') ?? segments[0];
+  const main = segments.find(([first]) => first !== undefined && !CHANGES_FOLDER.has(programName(first).toLowerCase())) ?? segments[0];
   const [first, second] = main ?? [];
   if (first === undefined) {
     return 'comando';
   }
-  const program = programOf(first).replace(/[^A-Za-z0-9._+-]/g, '');
+  const program = programName(first).replace(/[^A-Za-z0-9._+-]/g, '');
   const sub = second !== undefined && SUBCOMMAND.test(second) ? ` ${second}` : '';
   return `${program || 'comando'}${sub}`.slice(0, MAX_TITLE);
 }

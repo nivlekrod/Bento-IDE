@@ -38,6 +38,7 @@ describe('histórico de comandos (painel "Comandos")', () => {
     expect(formatClock(new Date(2026, 11, 23, 9, 5, 7).getTime())).toBe('09:05:07');
     expect(shortFolder('/home/x/proj/api/src')).toBe('…/api/src');
     expect(shortFolder('/proj/api')).toBe('/proj/api');
+    expect(shortFolder('C:\\proj\\api\\src')).toBe('…/api/src');
   });
 
   it('saída sem cores nem barra de progresso, e CRLF não apaga a linha', () => {

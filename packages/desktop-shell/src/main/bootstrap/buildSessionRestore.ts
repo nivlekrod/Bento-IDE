@@ -2,12 +2,12 @@ import { RestoreAfterRebootUseCase, type ToolsSettingsDto } from '@bento/core-do
 import { readSecrets, scrubSecrets } from '../features/browser-flows';
 import { type CommandHistory, type CommandMirror, CommandRerun } from '../features/command-mirror';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
-import { type JsonFileTaskTabRepository, SessionSnapshots, type TmuxCliSessionAdapter } from '../features/task-tabs';
+import { type JsonFileTaskTabRepository, SessionSnapshots, type SessionTerminals } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
+import { systemSessions } from './systemSessions';
 
 export interface SessionRestoreWiringDeps {
-  readonly terminalGateway: TmuxCliSessionAdapter;
-  readonly tmuxSocketPath: string;
+  readonly terminalGateway: SessionTerminals;
   readonly taskTabRepo: JsonFileTaskTabRepository;
   readonly mirror: CommandMirror;
   readonly history: CommandHistory;
@@ -25,7 +25,7 @@ export interface SessionRestoreWiringDeps {
 export function buildSessionRestore(deps: SessionRestoreWiringDeps): { readonly snapshots: SessionSnapshots; readonly rerun: CommandRerun } {
   const snapshots = new SessionSnapshots({
     root: resolveEnvOrConfigFile('BENTO_SESSION_SNAPSHOTS_DIR', 'session-snapshots'),
-    socketPath: deps.tmuxSocketPath,
+    screens: systemSessions.screens,
     tabs: () => deps.taskTabRepo.findAll(),
     secrets: readSecrets,
     scrub: scrubSecrets

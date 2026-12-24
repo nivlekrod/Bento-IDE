@@ -11,7 +11,10 @@ describe('isReadOnlyCommand', () => {
     'git branch -a',
     'git worktree list',
     'find . -name "*.ts" | wc -l',
-    'sed -n 1,20p arquivo.ts'
+    'sed -n 1,20p arquivo.ts',
+    'Get-ChildItem -Recurse | Select-String foo',
+    'Set-Location C:\\proj; Get-Content a.txt 2>$null',
+    '"git.exe" status'
   ])('só leitura: %s', (command) => {
     expect(isReadOnlyCommand(command)).toBe(true);
   });
@@ -32,7 +35,10 @@ describe('isReadOnlyCommand', () => {
     'sed -i s/a/b/ arquivo',
     'sudo ls',
     'ls && npm test',
-    'FOO=1 node script.js'
+    'FOO=1 node script.js',
+    'Get-ChildItem | ForEach-Object { Remove-Item $_ }',
+    'Get-Content a.txt > b.txt',
+    'Remove-Item a.txt'
   ])('muda algo ou roda código: %s', (command) => {
     expect(isReadOnlyCommand(command)).toBe(false);
   });
@@ -47,6 +53,8 @@ describe('commandTitle', () => {
     ['alembic upgrade head', 'alembic upgrade'],
     ['curl -H "Authorization: Bearer abc" https://x', 'curl'],
     ['export TOKEN=segredo', 'export'],
+    ['Set-Location C:\\proj; npm.cmd run dev', 'npm run'],
+    ['& "C:\\ferramentas\\tool.exe" --x', 'tool'],
     ['', 'comando']
   ])('%s → %s', (command, title) => {
     expect(commandTitle(command)).toBe(title);

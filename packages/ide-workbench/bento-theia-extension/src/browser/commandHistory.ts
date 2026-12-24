@@ -79,7 +79,7 @@ export function formatDuration(ms: number): string {
 
 /** Fim da pasta, para caber na linha: "…/api/src" (o caminho inteiro vai na dica). */
 export function shortFolder(cwd: string): string {
-  const parts = cwd.split('/').filter((part) => part.length > 0);
+  const parts = cwd.split(/[\\/]/).filter((part) => part.length > 0);
   return parts.length <= 2 ? cwd : `…/${parts.slice(-2).join('/')}`;
 }
 

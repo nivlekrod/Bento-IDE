@@ -47,6 +47,7 @@ describe('isChangedFileList', () => {
   it('aceita a lista do main e recusa formato estranho', () => {
     expect(isChangedFileList([file('/p/a.ts')])).toBe(true);
     expect(isChangedFileList([file('/wt/a.ts', { group: 'worktrees/FL-1 · fix/x', status: 'committed' })])).toBe(true);
+    expect(isChangedFileList([file('C:\\p\\a.ts')])).toBe(true);
     expect(isChangedFileList([{ ...file('/p/a.ts'), path: 'relativo.ts' }])).toBe(false);
     expect(isChangedFileList([{ ...file('/p/a.ts'), status: 'x' }])).toBe(false);
     expect(isChangedFileList(null)).toBe(false);

@@ -1,10 +1,12 @@
-import { ContainerModule } from '@theia/core/shared/inversify';
+import { ContainerModule, type interfaces } from '@theia/core/shared/inversify';
 import {
   ShellProcess,
   ShellProcessFactory,
   ShellProcessOptions
 } from '@theia/terminal/lib/node/shell-process.js';
 import { BentoClaudeMultiAccountRouter } from './claude-router/BentoClaudeMultiAccountRouter.js';
+import { SESSION_TARGET, SessionServiceProcess, type SessionTarget } from './session-service/SessionServiceProcess.js';
+import { type SessionServiceAddress, sessionServiceOf } from './session-service/sessionView.js';
 import { pythonShellEnv } from './tmux-terminal/PythonShellEnv.js';
 import { TmuxSessionResolver } from './tmux-terminal/TmuxSessionResolver.js';
 
@@ -31,41 +33,47 @@ function withPythonEnv(
   return cwd ? { ...env, ...pythonShellEnv(cwd, { ...process.env, ...env }) } : env;
 }
 
-/** Terminais do Claude (`*_claude`) e dos comandos dele (`*_cmd<n>`) já chegam com o `tmux attach`: não reescrever. */
-function isClaudeSessionAttach(options: ShellProcessOptions): boolean {
+/** Terminais do Claude (`*_claude`) e dos comandos dele (`*_cmd<n>`) já chegam com o `tmux attach`, nos dois sistemas. */
+function claudeSessionOf(options: ShellProcessOptions): string | null {
   const args = Array.isArray(options.args) ? options.args : [];
-  return (
-    options.shell?.endsWith('/tmux') === true &&
-    args.includes('attach-session') &&
-    args.some((arg) => /_(claude|cmd\d+)$/.test(arg))
-  );
+  return args.includes('attach-session') ? (args.find((arg) => /_(claude|cmd\d+)$/.test(arg)) ?? null) : null;
 }
 
-export default new ContainerModule((_bind, _unbind, _isBound, rebind) => {
+function serviceTerminal(container: interfaces.Container, options: ShellProcessOptions, target: SessionTarget): ShellProcess {
+  const child = container.createChild();
+  child.bind(ShellProcessOptions).toConstantValue({ ...options, shell: 'bento-session', isPseudo: true });
+  child.bind(SESSION_TARGET).toConstantValue(target);
+  return child.get(SessionServiceProcess);
+}
+
+/** O terminal do tmux do Bento, ou o shell comum com o virtualenv do projeto. */
+function shellOptions(options: ShellProcessOptions, socketPath: string, sessionName: string | null, env: { [key: string]: string | null }): ShellProcessOptions {
+  return sessionName
+    ? { ...options, env, shell: '/usr/bin/tmux', args: ['-S', socketPath, 'attach-session', '-t', sessionName] }
+    : { ...options, env: withPythonEnv(typeof options.rootURI === 'string' ? options.rootURI : undefined, env) };
+}
+
+export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
   const tmuxResolver = new TmuxSessionResolver();
   const claudeRouter = new BentoClaudeMultiAccountRouter();
+  const service: SessionServiceAddress | null = sessionServiceOf(process.env);
+  bind(SessionServiceProcess).toSelf().inTransientScope();
 
   rebind(ShellProcessFactory).toFactory((ctx) => (options: ShellProcessOptions) => {
-    if (isClaudeSessionAttach(options)) {
+    const claudeSession = claudeSessionOf(options);
+    if (!service && claudeSession && options.shell?.endsWith('/tmux')) {
       const claudeChild = ctx.container.createChild();
       claudeChild.bind(ShellProcessOptions).toConstantValue(options);
       return claudeChild.get(ShellProcess);
     }
-    const cwd = typeof options.rootURI === 'string' ? options.rootURI : undefined;
-    const sessionName = cwd ? tmuxResolver.resolveSessionForDirectory(cwd) : null;
+    const sessionName = typeof options.rootURI === 'string' ? tmuxResolver.resolveSessionForDirectory(options.rootURI) : null;
+    const asked = claudeSession ?? sessionName;
+    if (service && asked) {
+      return serviceTerminal(ctx.container, options, { address: service, sessionName: asked });
+    }
     const routedEnv = applyClaudeRoutingEnv(options.env, claudeRouter);
-
-    const effectiveOptions: ShellProcessOptions = sessionName
-      ? {
-          ...options,
-          env: routedEnv,
-          shell: '/usr/bin/tmux',
-          args: ['-S', tmuxResolver.getSocketPath(), 'attach-session', '-t', sessionName]
-        }
-      : { ...options, env: withPythonEnv(cwd, routedEnv) };
-
     const child = ctx.container.createChild();
-    child.bind(ShellProcessOptions).toConstantValue(effectiveOptions);
+    child.bind(ShellProcessOptions).toConstantValue(shellOptions(options, tmuxResolver.getSocketPath(), sessionName, routedEnv));
     return child.get(ShellProcess);
   });
 });

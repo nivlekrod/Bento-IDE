@@ -3,7 +3,8 @@ import { describeMissingTools, ExternalToolsCheckAdapter } from './ExternalTools
 
 function probe(tmux: boolean, claude: string | null, chromium: string | null) {
   return new ExternalToolsCheckAdapter({
-    hasTmux: async () => tmux,
+    installClaude: 'instalar-claude',
+    hasTerminals: async () => tmux,
     findClaude: async () => claude,
     findChromium: async () => chromium
   });
@@ -22,8 +23,8 @@ describe('ExternalToolsCheckAdapter', () => {
     );
   });
 
-  it('sem claude, avisa o instalador oficial', async () => {
+  it('sem claude, avisa o instalador deste sistema', async () => {
     const missing = await probe(true, null, '/c/chrome').findMissing();
-    expect(missing).toEqual([{ name: 'Claude Code (claude)', install: 'curl -fsSL https://claude.ai/install.sh | bash' }]);
+    expect(missing).toEqual([{ name: 'Claude Code (claude)', install: 'instalar-claude' }]);
   });
 });

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type RunningProcess, type RunningProcesses } from '../shared/runningProcesses';
 import { type Env } from './windowsFolders';
-import { listWindowsProcesses, type WindowsProcess } from './windowsProcesses';
+import { isParentOf, listWindowsProcesses, type WindowsProcess } from './windowsProcesses';
 
 const PROC = '/proc';
 
@@ -57,7 +57,7 @@ function windowsSnapshot(processes: ReadonlyArray<WindowsProcess>): RunningProce
     args: splitCommandLine(item.CommandLine ?? ''),
     parent: async () => {
       const parent = byPid.get(item.ParentProcessId);
-      return parent ? view(parent) : null;
+      return parent && isParentOf(parent, item) ? view(parent) : null;
     },
     executable: async () => item.ExecutablePath
   });

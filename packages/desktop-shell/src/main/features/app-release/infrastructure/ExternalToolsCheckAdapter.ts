@@ -1,6 +1,9 @@
 /** Como achar cada programa de fora que o Bento usa e não vem dentro do executável. */
 export interface ExternalToolsProbe {
-  readonly hasTmux: () => Promise<boolean>;
+  /** Comando do instalador oficial do Claude Code neste sistema. */
+  readonly installClaude: string;
+  /** O tmux, onde as sessões de terminal são dele. */
+  readonly hasTerminals: () => Promise<boolean>;
   readonly findClaude: () => Promise<string | null>;
   readonly findChromium: () => Promise<string | null>;
 }
@@ -11,7 +14,6 @@ export interface MissingTool {
 }
 
 const TMUX: MissingTool = { name: 'tmux (/usr/bin/tmux)', install: 'sudo apt install tmux' };
-const CLAUDE: MissingTool = { name: 'Claude Code (claude)', install: 'curl -fsSL https://claude.ai/install.sh | bash' };
 const CHROMIUM: MissingTool = { name: 'Chromium do Playwright', install: 'npx playwright install chromium' };
 
 /** Confere, na abertura, o que falta na máquina para o Bento funcionar inteiro. */
@@ -20,11 +22,11 @@ export class ExternalToolsCheckAdapter {
 
   public async findMissing(): Promise<MissingTool[]> {
     const [tmux, claude, chromium] = await Promise.all([
-      this.probe.hasTmux(),
+      this.probe.hasTerminals(),
       this.probe.findClaude(),
       this.probe.findChromium()
     ]);
-    return [tmux ? null : TMUX, claude ? null : CLAUDE, chromium ? null : CHROMIUM].filter(
+    return [tmux ? null : TMUX, claude ? null : { name: 'Claude Code (claude)', install: this.probe.installClaude }, chromium ? null : CHROMIUM].filter(
       (tool): tool is MissingTool => tool !== null
     );
   }
