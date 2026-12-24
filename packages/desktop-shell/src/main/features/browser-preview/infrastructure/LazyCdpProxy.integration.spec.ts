@@ -34,10 +34,12 @@ describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
   const registry = createRegistry({ idleMs: 1500, checkEveryMs: 200 });
   // Contar processos no Windows leva mais de 1 s: com a ociosidade curta, o navegador pararia no meio do teste.
   const awake = createRegistry();
+  const hasty = createRegistry({ idleMs: 1, checkEveryMs: 5 });
 
   afterAll(async () => {
     registry.killAllNow();
     awake.killAllNow();
+    hasty.killAllNow();
     await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
@@ -82,5 +84,11 @@ describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
     expect((await fetch(`${viaButton}/json/version`)).ok).toBe(true);
     await awake.remove('tab2');
     expect(await chromiumCount()).toBe(0);
+  }, 30_000);
+
+  it('navegador que demora a abrir não é ocioso: a checagem não o para no meio da abertura', async () => {
+    await hasty.reserve('tab3');
+    await expect(hasty.ensure('tab3')).resolves.toMatch(/^http:/);
+    await hasty.remove('tab3');
   }, 30_000);
 });

@@ -220,9 +220,13 @@ export class BrowserPreviewRegistry {
    */
   private async stopIfIdle(tabId: string): Promise<void> {
     const entry = this.entries.get(tabId);
+    // Abrindo ainda não passa tráfego: parar aqui derrubaria quem o pediu.
+    if (!entry || entry.starting || entry.watch || !entry.process.isRunning()) {
+      return;
+    }
     const idleMs = this.deps.idle?.idleMs ?? DEFAULT_IDLE_MS;
-    const busy = [entry?.proxy, ...(entry?.aliases ?? [])].some((proxy) => proxy && proxy.idleForMs < idleMs);
-    if (entry && !busy && !entry.watch && entry.process.isRunning()) {
+    const busy = [entry.proxy, ...entry.aliases].some((proxy) => proxy && proxy.idleForMs < idleMs);
+    if (!busy) {
       await this.stop(tabId);
     }
   }
