@@ -22,6 +22,8 @@ export interface RemindersSlot {
   readonly workspaceName: string;
   readonly list: ReadonlyArray<WorkspaceReminder> | undefined;
   readonly openBoard: () => void;
+  /** Menu aberto esconde a view do Theia (com foto), como os outros menus da barra. */
+  readonly onOpenChange?: ((open: boolean) => void) | undefined;
 }
 
 function RemindersIcon({ slot }: { readonly slot: RemindersSlot }) {
@@ -29,7 +31,7 @@ function RemindersIcon({ slot }: { readonly slot: RemindersSlot }) {
     requestBoardFocus(slot.workspaceId, reminderElementId(reminderId, 'card'));
     slot.openBoard();
   };
-  return <WorkspaceReminders workspaceId={slot.workspaceId} workspaceName={slot.workspaceName} reminders={slot.list} onShowOnBoard={show} />;
+  return <WorkspaceReminders workspaceId={slot.workspaceId} workspaceName={slot.workspaceName} reminders={slot.list} onShowOnBoard={show} onOpenChange={slot.onOpenChange} />;
 }
 
 export function WorkspaceTopChrome({
