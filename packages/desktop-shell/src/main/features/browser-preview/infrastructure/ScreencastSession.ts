@@ -26,6 +26,8 @@ export class ScreencastSession {
   private queue: Promise<void> = Promise.resolve();
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  /** Quanto a janela passa da página, por janela: é fixo, então vale a primeira medida boa. */
+  private readonly windowBars = new Map<number, readonly [number, number]>();
 
   public constructor(
     private readonly cdp: CdpConnection,
@@ -151,13 +153,7 @@ export class ScreencastSession {
     const { width, height } = this.size;
     try {
       const { windowId } = (await this.cdp.send('Browser.getWindowForTarget', { targetId })) as { windowId: number };
-      // O headless desconta uma "barra" falsa da janela: soma a diferença para o viewport ficar exato.
-      const { result } = (await this.cdp.send(
-        'Runtime.evaluate',
-        { expression: '[outerWidth - innerWidth, outerHeight - innerHeight]', returnByValue: true },
-        sessionId
-      )) as { result: { value?: [number, number] } };
-      const [extraWidth, extraHeight] = result.value ?? [0, 0];
+      const [extraWidth, extraHeight] = await this.windowBar(windowId, sessionId);
       await this.cdp.send('Browser.setWindowBounds', {
         windowId,
         bounds: { width: width + extraWidth, height: height + extraHeight, windowState: 'normal' }
@@ -170,6 +166,31 @@ export class ScreencastSession {
       { format: 'jpeg', quality: 70, maxWidth: width, maxHeight: height, everyNthFrame: 1 },
       sessionId
     );
+  }
+
+  /**
+   * O headless desconta uma "barra" falsa da janela: somada, o viewport fica exato. Medir no meio de um
+   * redimensionamento dá qualquer valor; negativo deixaria a janela inválida e a página sem imagem.
+   */
+  private async windowBar(windowId: number, sessionId: string): Promise<readonly [number, number]> {
+    const known = this.windowBars.get(windowId);
+    if (known) {
+      return known;
+    }
+    const { result } = (await this.cdp.send(
+      'Runtime.evaluate',
+      { expression: '[outerWidth - innerWidth, outerHeight - innerHeight]', returnByValue: true },
+      sessionId
+    )) as { result: { value?: [number, number] } };
+    const [width, height] = result.value ?? [0, 0];
+    if (width < 0 || height < 0) {
+      return [0, 0];
+    }
+    // Zero nos dois = viewport fixado pelo Playwright: não diz nada sobre a janela.
+    if (width > 0 || height > 0) {
+      this.windowBars.set(windowId, [width, height]);
+    }
+    return [width, height];
   }
 
   private async detach(): Promise<void> {

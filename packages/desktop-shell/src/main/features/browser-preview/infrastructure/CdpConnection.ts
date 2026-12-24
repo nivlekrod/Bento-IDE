@@ -18,6 +18,7 @@ interface CdpMessage {
 interface Pending {
   readonly resolve: (value: CdpParams) => void;
   readonly reject: (error: Error) => void;
+  readonly sessionId: string | undefined;
 }
 
 /** Cliente mínimo do Chrome DevTools Protocol sobre o WebSocket nativo do Node (sem dependência nova). */
@@ -28,7 +29,7 @@ export class CdpConnection {
 
   private constructor(private readonly socket: WebSocket) {
     socket.addEventListener('message', (message) => this.handle(String(message.data)));
-    socket.addEventListener('close', () => this.failAll(new Error('Conexão com o navegador encerrada.')));
+    socket.addEventListener('close', () => this.failWhere(() => true, 'Conexão com o navegador encerrada.'));
   }
 
   public static open(wsUrl: string, timeoutMs = 5000): Promise<CdpConnection> {
@@ -53,7 +54,7 @@ export class CdpConnection {
     const id = this.nextId++;
     const payload = sessionId ? { id, method, params, sessionId } : { id, method, params };
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { resolve, reject, sessionId });
       this.socket.send(JSON.stringify(payload));
     });
   }
@@ -75,6 +76,11 @@ export class CdpConnection {
       this.settle(message.id, message);
       return;
     }
+    if (message.method === 'Target.detachedFromTarget') {
+      // O navegador não responde ao que estava pendente na página que fechou: sem isto, quem espera fica preso.
+      const closed = message.params?.sessionId;
+      this.failWhere((pending) => pending.sessionId !== undefined && pending.sessionId === closed, 'A página foi fechada.');
+    }
     if (message.method) {
       const event: CdpEvent = { method: message.method, params: message.params ?? {}, sessionId: message.sessionId };
       this.listeners.forEach((listener) => listener(event));
@@ -91,8 +97,12 @@ export class CdpConnection {
     pending?.resolve(message.result ?? {});
   }
 
-  private failAll(error: Error): void {
-    this.pending.forEach((pending) => pending.reject(error));
-    this.pending.clear();
+  private failWhere(matches: (pending: Pending) => boolean, reason: string): void {
+    for (const [id, pending] of this.pending) {
+      if (matches(pending)) {
+        this.pending.delete(id);
+        pending.reject(new Error(reason));
+      }
+    }
   }
 }

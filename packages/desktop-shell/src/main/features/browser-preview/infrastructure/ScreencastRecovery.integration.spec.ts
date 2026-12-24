@@ -69,6 +69,21 @@ describe.skipIf(!binary)('navegador da aba: o painel volta a mostrar a página',
     await registry.unwatch('tab1');
   }, 30_000);
 
+  it('página fechada antes de responder: o pedido falha na hora, em vez de esperar para sempre', async () => {
+    const agent = await agentWithSinglePage(await registry.reserve('tab1'), 'vai-fechar');
+    const { targetId } = (await agent.cdp.send('Target.createTarget', { url: 'about:blank' })) as { targetId: string };
+    const { sessionId } = (await agent.cdp.send('Target.attachToTarget', { targetId, flatten: true })) as { sessionId: string };
+    const answer = agent.cdp.send('Runtime.evaluate', { expression: 'new Promise(() => {})', awaitPromise: true }, sessionId).then(
+      () => 'respondeu',
+      (error: Error) => error.message
+    );
+    await agent.cdp.send('Target.closeTarget', { targetId });
+    expect(await Promise.race([answer, sleep(3000).then(() => 'sem resposta')])).toBe('A página foi fechada.');
+    // Os pedidos das outras páginas e do navegador seguem normais.
+    await expect(agent.cdp.send('Target.getTargets')).resolves.toHaveProperty('targetInfos');
+    agent.cdp.close();
+  }, 30_000);
+
   it('cada comando do Claude avisa a aba (abre o Navegador mesmo depois de fechado), no máximo 1 vez a cada 3 s', async () => {
     const endpoint = await registry.reserve('tab1');
     const agent = await agentWithSinglePage(endpoint, 'comandos');
