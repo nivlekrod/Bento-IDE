@@ -87,7 +87,7 @@ export class PageProbe {
   /** Roda o script e devolve a última linha de saída já como JSON (null se não veio). */
   private async exec(endpoint: string, request: Record<string, unknown>): Promise<unknown> {
     const script = await this.ensureScript();
-    const options = { env: { ...process.env, ...this.deps.node.env }, timeout: PROBE_TIMEOUT_MS };
+    const options = { env: { ...process.env, ...this.deps.node.env }, timeout: PROBE_TIMEOUT_MS, windowsHide: true };
     const stdout = await new Promise<string>((resolve) => {
       execFile(this.deps.node.command, [script, this.deps.playwrightCorePath, endpoint, JSON.stringify(request)], options, (_error, out) => resolve(String(out)));
     });

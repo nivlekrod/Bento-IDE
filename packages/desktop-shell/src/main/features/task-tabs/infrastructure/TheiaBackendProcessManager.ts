@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { isWindowsPath } from '@bento/core-domain';
 import { resolveNodeRuntime } from '../../../shared/nodeRuntime';
+import { type ProcessTrees } from '../../../shared/processTrees';
 import { pickTheiaPort, type TheiaPortChoice } from './theiaPort';
 
 function checkServerReady(url: string): Promise<boolean> {
@@ -79,19 +80,6 @@ export interface TheiaBackendFiles {
   readonly portFile: string;
 }
 
-/** SIGKILL no grupo do backend (detached: ipc-bootstrap e plugin-hosts vão junto). */
-function killBackendGroup(child: ChildProcess): void {
-  try {
-    if (child.pid) {
-      process.kill(-child.pid, 'SIGKILL');
-      return;
-    }
-  } catch {
-    // Grupo já saiu ou não existe: tenta o processo.
-  }
-  child.kill('SIGKILL');
-}
-
 export class TheiaBackendProcessManager {
   private childProcess: ChildProcess | null = null;
   private baseUrl: string | null = null;
@@ -103,6 +91,7 @@ export class TheiaBackendProcessManager {
   public constructor(
     private readonly theiaAppDir: string,
     private readonly files: TheiaBackendFiles,
+    private readonly processes: ProcessTrees,
     private readonly readyTimeoutMs = 25_000
   ) {}
 
@@ -141,14 +130,21 @@ export class TheiaBackendProcessManager {
     return tabUrl(baseUrl, workspaceDirectory);
   }
 
-  /** Encerra o backend com o grupo e não deixa subir outro (nem o que estava a caminho). */
+  /** Encerra o backend com os filhos e não deixa subir outro (nem o que estava a caminho). */
   public stop(): void {
     this.stopped = true;
     if (this.childProcess) {
-      killBackendGroup(this.childProcess);
+      this.killBackendTree(this.childProcess);
     }
     this.childProcess = null;
     this.baseUrl = null;
+  }
+
+  /** Encerra na hora com tudo o que o backend abriu (ipc-bootstrap e plugin-hosts vão junto). */
+  private killBackendTree(child: ChildProcess): void {
+    if (child.pid) {
+      this.processes.kill(child.pid);
+    }
   }
 
   private async startInternal(): Promise<string> {
@@ -178,7 +174,7 @@ export class TheiaBackendProcessManager {
     } catch (error) {
       // Nunca deixar para trás um backend que não respondeu: a próxima tentativa perderia a referência dele.
       if (!exited) {
-        killBackendGroup(child);
+        this.killBackendTree(child);
       }
       if (this.childProcess === child) {
         this.childProcess = null;
@@ -193,11 +189,11 @@ export class TheiaBackendProcessManager {
     const node = resolveNodeRuntime();
     // Um filho por vez: o anterior (se houver) sai antes de perder a referência.
     if (this.childProcess) {
-      killBackendGroup(this.childProcess);
+      this.killBackendTree(this.childProcess);
     }
     const child = spawn(node.command, theiaBackendArgs(backendEntry, port, this.theiaAppDir), {
       cwd: this.theiaAppDir,
-      detached: true,
+      ...this.processes.spawnOptions,
       env: {
         ...process.env,
         ...node.env,

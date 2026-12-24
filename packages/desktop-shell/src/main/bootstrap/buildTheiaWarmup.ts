@@ -14,24 +14,31 @@ import {
   TheiaBackendProcessManager
 } from '../features/task-tabs';
 import { type BentoPaths, resolveEnvOrConfigFile, resolveTheiaAppDir } from './bentoPaths';
+import { systemProcessTrees } from './systemBrowser';
 
 /** Backend do Theia com porta preferida gravada na config (mesma origem = cache do `bundle.js` e layout). */
 export function theiaBackendOf(paths: BentoPaths, tmuxSocketPath: string): TheiaBackendProcessManager {
-  return new TheiaBackendProcessManager(resolveTheiaAppDir(), {
+  const files = {
     tabsFilePath: paths.tabsPath,
     tmuxSocketPath,
     claudeAccountsPath: paths.claudeAccountsPath,
     portFile: resolveEnvOrConfigFile('BENTO_THEIA_PORT_PATH', 'theia-port.json')
-  });
+  };
+  return new TheiaBackendProcessManager(resolveTheiaAppDir(), files, systemProcessTrees);
 }
 
 /**
  * Backends do Theia de um Bento anterior que sobraram vivos (sem o app, PPID 1) saem antes de subir o
  * deste: seguram memória, a montagem do AppImage antigo e a porta gravada (R78). Falha só vai para o log.
+ * Onde o sistema encerra o Theia junto com o Bento (Windows), não há o que procurar.
  */
 async function reapOrphanBackends(theiaBackend: TheiaBackendProcessManager, logger: BentoDiagnosticsLogger): Promise<void> {
+  if (!systemProcessTrees.outlivesApp) {
+    return;
+  }
   try {
-    const killed = await reapOrphanTheiaBackends({ ownTheiaDir: resolveTheiaAppDir(), keepPids: theiaBackend.pid ? [theiaBackend.pid] : [] });
+    const keepPids = theiaBackend.pid ? [theiaBackend.pid] : [];
+    const killed = await reapOrphanTheiaBackends({ ownTheiaDir: resolveTheiaAppDir(), keepPids, killGroup: systemProcessTrees.kill });
     if (killed > 0) {
       logger.warn({ scope: 'task-tabs', event: 'theia.orphans_reaped', message: `Backends do Theia órfãos encerrados: ${killed}` });
     }

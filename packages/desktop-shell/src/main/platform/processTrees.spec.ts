@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
-import { testProcessTrees, windowsOnly } from '@bento/test-support';
+import { isRunning, testProcessTrees, windowsOnly } from '@bento/test-support';
 import { groupLeadersIn, topmostIn } from './processTrees';
 
 const MARK = `bento-arvore-${process.pid}`;
@@ -16,20 +16,11 @@ async function parentWithChild(options: object): Promise<{ parent: ChildProcess;
   return { parent, child };
 }
 
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function gone(pid: number): Promise<boolean> {
-  for (let tries = 0; tries < 50 && isAlive(pid); tries += 1) {
+  for (let tries = 0; tries < 50 && isRunning(pid); tries += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  return !isAlive(pid);
+  return !isRunning(pid);
 }
 
 afterEach(() => opened.splice(0).forEach((parent) => parent.pid && testProcessTrees.kill(parent.pid)));
@@ -64,6 +55,14 @@ describe('processTrees', () => {
     expect([await gone(parent.pid ?? 0), await gone(child)]).toEqual([true, true]);
     testProcessTrees.terminate(parent.pid ?? 0);
     testProcessTrees.kill(parent.pid ?? 0);
+  }, 20_000);
+
+  it('filho aberto sem ser líder de árvore também recebe o pedido para sair', async () => {
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => 0, 1000)', MARK], { stdio: 'ignore' });
+    await new Promise((resolve) => child.once('spawn', resolve));
+    testProcessTrees.endChild(child);
+    expect(await gone(child.pid ?? 0)).toBe(true);
+    testProcessTrees.endChild(child);
   }, 20_000);
 
   windowsOnly('o Windows encerra o filho junto com quem o abriu').it('app morto à força não deixa o filho para trás', async () => {

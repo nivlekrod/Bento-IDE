@@ -107,7 +107,7 @@ export class ClaudeTerminalLauncher {
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled, browserLean: settings.browserLean })) ?? null;
     const cli = await this.cliOf(claudeBin);
     const resumeNow = await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true });
-    const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
+    const command = buildClaudeCommand(claudeBin, mcpConfig, settings, {
       paramRules: cli.paramRules,
       cliSettings: await this.cliSettings(tab),
       resume: resumeNow,
@@ -121,8 +121,7 @@ export class ClaudeTerminalLauncher {
       workingDirectory: tab.workspaceDirectory,
       tabIndex: tab.index,
       portOffset: tab.portOffset,
-      // Ao sair do claude, a sessão continua num shell em vez de fechar o terminal.
-      command: `${claudeCommand}; exec "\${SHELL:-sh}" -l`,
+      command,
       ...sessionEnvironment(account)
     });
     await this.rememberLink(tab.tmuxSessionName);

@@ -70,7 +70,8 @@ export function orphanTheiaGroups(psOutput: string, filter: OrphanFilter): numbe
 export interface OrphanReaperDeps extends OrphanFilter {
   /** Uma leitura do `ps` para todos os processos. */
   readonly listProcesses?: () => Promise<string>;
-  readonly killGroup?: (pgid: number) => void;
+  /** `ProcessTrees.kill`: o grupo inteiro de uma vez. */
+  readonly killGroup: (pgid: number) => void;
 }
 
 function readPs(): Promise<string> {
@@ -81,20 +82,12 @@ function readPs(): Promise<string> {
   });
 }
 
-function sigkillGroup(pgid: number): void {
-  try {
-    process.kill(-pgid, 'SIGKILL');
-  } catch {
-    // ESRCH: o grupo já saiu.
-  }
-}
-
 /**
  * Na abertura, antes de subir o Theia: encerra (com o grupo: ipc-bootstrap e plugin-hosts) os backends
  * do Theia de um Bento anterior que ficaram vivos sem o app. Devolve quantos grupos encerrou.
  */
 export async function reapOrphanTheiaBackends(deps: OrphanReaperDeps): Promise<number> {
   const groups = orphanTheiaGroups(await (deps.listProcesses ?? readPs)(), deps);
-  groups.forEach(deps.killGroup ?? sigkillGroup);
+  groups.forEach(deps.killGroup);
   return groups.length;
 }

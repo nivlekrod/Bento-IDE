@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { canRerun, type CommandRerunner, commandTitle, type RestorableCommand, type TerminalSessionGateway } from '@bento/core-domain';
-import { singleQuote } from '../../code-review';
+import { singleQuote } from '../../../shared/posixShell';
 import { type CommandStart } from './CommandHistory';
 import { type CommandNumbers } from './CommandNumbers';
 import { type MirrorTab } from './MirrorRun';
@@ -56,7 +56,7 @@ export class CommandRerun implements CommandRerunner {
       workingDirectory: cwd,
       tabIndex: tab.index,
       portOffset: tab.portOffset,
-      command: rerunScript(cwd, command.command),
+      command: { kind: 'posix', script: rerunScript(cwd, command.command) },
       keepOutputOnExit: true
     });
     await this.deps.adopt(tabId, { tabSessionName: tab.tmuxSessionName, sessionName, title: commandTitle(command.command) });

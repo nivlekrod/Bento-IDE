@@ -2,11 +2,9 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import { windowsPending } from '@bento/test-support';
-import { cdpPortOfMcpArgs, findLiveMcpPorts, findTabsWithStaleBrowserMcp, isBackgroundClaudeArgs, mcpConfigNameOfArgs } from './liveMcpPorts';
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+import { afterEach, describe, expect, it } from 'vitest';
+import { testProcessTrees, testRunningProcesses } from '@bento/test-support';
+import { cdpPortOfMcpArgs, findBackgroundBrowserMcpPorts, findLiveMcpPorts, findTabsWithStaleBrowserMcp, isBackgroundClaudeArgs, mcpConfigNameOfArgs } from './liveMcpPorts';
 
 describe('portas dos MCPs bento-browser vivos', () => {
   it('reconhece os processos do daemon de sessões em segundo plano do Claude', () => {
@@ -18,6 +16,7 @@ describe('portas dos MCPs bento-browser vivos', () => {
 
   it('lê a porta do --cdp-endpoint só do MCP do Playwright, e só em 127.0.0.1', () => {
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js', '--cdp-endpoint', 'http://127.0.0.1:39321'])).toBe(39321);
+    expect(cdpPortOfMcpArgs(['node.exe', 'C:\\Bento\\node_modules\\@playwright\\mcp\\cli.js', '--cdp-endpoint', 'http://127.0.0.1:39322'])).toBe(39322);
     expect(cdpPortOfMcpArgs(['node', 'outro.js', '--cdp-endpoint', 'http://127.0.0.1:39321'])).toBeNull();
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js', '--cdp-endpoint', 'http://10.0.0.1:39321'])).toBeNull();
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js'])).toBeNull();
@@ -31,52 +30,38 @@ describe('portas dos MCPs bento-browser vivos', () => {
     expect(mcpConfigNameOfArgs(['claude'])).toBeNull();
   });
 
-  windowsPending('M3', 'ler a linha de comando dos processos').describe('processos de verdade (/proc)', () => {
-    let tree: ChildProcess | null = null;
-    afterAll(() => {
-      if (tree?.pid) {
-        process.kill(-tree.pid, 'SIGKILL');
-      }
+  describe('processos de verdade', () => {
+    const opened: ChildProcess[] = [];
+    const dirs: string[] = [];
+    afterEach(async () => {
+      opened.splice(0).forEach((claude) => claude.pid && testProcessTrees.kill(claude.pid));
+      await Promise.all(dirs.splice(0).map((dir) => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
     });
 
+    /** Pai com `--mcp-config` (faz o papel do Claude) que abre o MCP com estes argumentos e segue vivo. */
+    function openClaude(tab: string, mcp: ReadonlyArray<string>): void {
+      const code = `require('node:child_process').spawn(process.execPath, ${JSON.stringify(mcp)}, { stdio: 'ignore' }); setInterval(() => 0, 1000);`;
+      opened.push(spawn(process.execPath, ['-e', code, 'claude-falso', '--mcp-config', path.join(os.tmpdir(), 'bento spec', `${tab}.json`)], { ...testProcessTrees.spawnOptions, stdio: 'ignore' }));
+    }
+
     it('acha a porta que o MCP filho do Claude da aba está chamando', async () => {
-      // Pai com `--mcp-config` (faz o papel do Claude) e filho com os argumentos do MCP; `; :` mantém o pai vivo.
-      const child = "node -e 'setTimeout(() => {}, 20000)' /fake/@playwright/mcp/cli.js --cdp-endpoint http://127.0.0.1:41999; :";
-      tree = spawn('bash', ['-c', child, 'claude-falso', '--mcp-config', '/tmp/bento-spec/aba-viva.json'], {
-        detached: true,
-        stdio: 'ignore'
-      });
-      let ports: number[] | undefined;
-      for (let attempt = 0; attempt < 40 && !ports; attempt += 1) {
-        await sleep(50);
-        ports = (await findLiveMcpPorts()).get('aba-viva');
-      }
-      expect(ports).toEqual([41999]);
-      expect((await findTabsWithStaleBrowserMcp()).has('aba-viva')).toBe(false);
-    });
+      openClaude('aba-viva', ['-e', 'setInterval(() => 0, 1000)', '/fake/@playwright/mcp/cli.js', '--cdp-endpoint', 'http://127.0.0.1:41999']);
+      await expect.poll(async () => (await findLiveMcpPorts(testRunningProcesses)).get('aba-viva'), { timeout: 15_000 }).toEqual([41999]);
+      expect((await findTabsWithStaleBrowserMcp(testRunningProcesses)).has('aba-viva')).toBe(false);
+      expect(await findBackgroundBrowserMcpPorts(testRunningProcesses)).not.toContain(41999);
+    }, 20_000);
 
     it('marca a aba cujo MCP roda de arquivos que sumiram (AppImage antigo desmontado)', async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-stale-'));
+      dirs.push(dir);
       const cli = path.join(dir, '@playwright', 'mcp', 'cli.js');
       fs.mkdirSync(path.dirname(cli), { recursive: true });
-      fs.writeFileSync(cli, 'setTimeout(() => {}, 20000);');
-      const old = spawn('bash', ['-c', `node ${cli} --cdp-endpoint http://127.0.0.1:41998; :`, 'claude-falso', '--mcp-config', '/tmp/bento-spec/aba-velha.json'], {
-        detached: true,
-        stdio: 'ignore'
-      });
-      try {
-        let live = false;
-        for (let attempt = 0; attempt < 40 && !live; attempt += 1) {
-          await sleep(50);
-          live = (await findLiveMcpPorts()).has('aba-velha');
-        }
-        expect((await findTabsWithStaleBrowserMcp()).has('aba-velha')).toBe(false);
-        await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-        expect((await findTabsWithStaleBrowserMcp()).has('aba-velha')).toBe(true);
-      } finally {
-        process.kill(-(old.pid ?? 0), 'SIGKILL');
-        await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      }
-    });
+      fs.writeFileSync(cli, 'setInterval(() => 0, 1000);');
+      openClaude('aba-velha', [cli, '--cdp-endpoint', 'http://127.0.0.1:41998']);
+      await expect.poll(async () => (await findLiveMcpPorts(testRunningProcesses)).has('aba-velha'), { timeout: 15_000 }).toBe(true);
+      expect((await findTabsWithStaleBrowserMcp(testRunningProcesses)).has('aba-velha')).toBe(false);
+      await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      expect((await findTabsWithStaleBrowserMcp(testRunningProcesses)).has('aba-velha')).toBe(true);
+    }, 20_000);
   });
 });

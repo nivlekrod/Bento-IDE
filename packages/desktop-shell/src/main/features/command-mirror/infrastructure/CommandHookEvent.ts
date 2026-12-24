@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-/** Corpo que o hook do Bash (PreToolUse, PostToolUse e PostToolUseFailure) manda ao Bento. */
+/** Corpo que o hook das ferramentas de shell (PreToolUse, PostToolUse e PostToolUseFailure) manda ao Bento. */
 const eventSchema = z.object({
   hook_event_name: z.enum(['PreToolUse', 'PostToolUse', 'PostToolUseFailure']),
   session_id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
   tool_use_id: z.string().min(1).max(200),
-  tool_name: z.literal('Bash'),
+  tool_name: z.enum(['Bash', 'PowerShell']),
   cwd: z.string().min(1).max(4096),
   tool_input: z.object({ command: z.string().min(1).max(200_000), run_in_background: z.boolean().optional() }),
   tool_response: z.unknown().optional(),

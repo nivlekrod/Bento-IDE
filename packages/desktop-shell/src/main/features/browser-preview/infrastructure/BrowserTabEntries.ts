@@ -9,9 +9,11 @@ import { type ScreencastSession } from './ScreencastSession';
 
 export interface BrowserTabEntry {
   readonly process: HeadlessBrowserProcess;
-  /** Porta fixa da aba; o Chromium escuta numa porta interna e o proxy liga as duas. */
-  readonly port: number;
+  /** Porta fixa da aba (só muda ao abrir, se o sistema a negar); o Chromium escuta numa interna e o proxy liga as duas. */
+  port: number;
   proxy: LazyCdpProxy | null;
+  /** Abertura da porta em andamento: quem chega junto espera a mesma. */
+  opening: Promise<void> | null;
   /** Portas antigas que um Claude vivo ainda chama (de antes de a porta da aba mudar): mesmo navegador. */
   readonly aliases: LazyCdpProxy[];
   /** Subida em andamento: chamadas simultâneas (proxy, ▶) esperam a mesma, sem 2º Chromium. */
@@ -84,6 +86,7 @@ export class BrowserTabEntries extends Map<string, BrowserTabEntry> {
       process,
       port,
       proxy: null,
+      opening: null,
       aliases: [],
       starting: null,
       endpoint: null,

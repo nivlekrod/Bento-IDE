@@ -2,28 +2,10 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type FileTouch, type FileTouchLog } from '@bento/core-domain';
+import { type ClaudeHooks } from '../../../shared/claudeHooks';
 
 /** Ferramentas do Claude que gravam arquivo (hook oficial `PostToolUse`). */
 export const TOUCH_TOOLS = 'Write|Edit|MultiEdit|NotebookEdit';
-
-export function singleQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
-/**
- * Comando do hook: tira só o caminho do arquivo do JSON que o Claude manda no stdin e grava
- * "<ms>\t<caminho>" no registro da aba (0600). Conteúdo do arquivo e da conversa nunca é gravado.
- * Sai sempre com 0 e sem saída: nunca atrapalha o Claude.
- */
-export function buildTouchHookCommand(logPath: string): string {
-  const extract = `grep -o -E '"(file_path|notebook_path)" *: *"[^"]*"' | head -n 1 | sed -E 's/^[^:]*: *"//; s/"$//'`;
-  return [
-    'umask 077',
-    `p=$(${extract})`,
-    `[ -n "$p" ] && printf '%s\\t%s\\n' "$(date +%s%3N)" "$p" >> ${singleQuote(logPath)}`,
-    'exit 0'
-  ].join('; ');
-}
 
 /** Lê o registro: primeira vez e quantas vezes cada arquivo (relativo à pasta da aba) foi tocado. */
 export function parseTouchLog(content: string, toRelative: (absolutePath: string) => string | null): Map<string, FileTouch> {
@@ -62,7 +44,10 @@ export function tabLogKey(workspaceDirectory: string): string {
 
 /** Registro de arquivos tocados pelo Claude, um arquivo por pasta de aba, dentro da config do Bento. */
 export class FileTouchLogAdapter implements FileTouchLog {
-  public constructor(private readonly baseDir: string) {}
+  public constructor(
+    private readonly baseDir: string,
+    private readonly hooks: ClaudeHooks
+  ) {}
 
   public logPath(workspaceDirectory: string): string {
     return path.join(this.baseDir, `${tabLogKey(workspaceDirectory)}.log`);
@@ -74,8 +59,7 @@ export class FileTouchLogAdapter implements FileTouchLog {
     extra: ReadonlyArray<Record<string, unknown>> = []
   ): Promise<Record<string, unknown>> {
     await fs.mkdir(this.baseDir, { recursive: true, mode: 0o700 });
-    const command = buildTouchHookCommand(this.logPath(workspaceDirectory));
-    return { PostToolUse: [{ matcher: TOUCH_TOOLS, hooks: [{ type: 'command', command, timeout: 5 }] }, ...extra] };
+    return { PostToolUse: [{ matcher: TOUCH_TOOLS, hooks: [this.hooks.recordTouch(this.logPath(workspaceDirectory))] }, ...extra] };
   }
 
   public async read(workspaceDirectory: string): Promise<ReadonlyMap<string, FileTouch>> {

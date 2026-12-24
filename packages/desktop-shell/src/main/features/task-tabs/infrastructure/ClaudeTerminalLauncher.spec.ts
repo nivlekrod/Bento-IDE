@@ -1,8 +1,9 @@
 import os from 'node:os';
 import { describe, expect, it } from 'vitest';
-import {  } from '@bento/test-support';
-import { type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
+import { type PosixSession, posixSession } from '@bento/test-support';
+import { type ToolsSettingsDto } from '@bento/core-domain';
 import { buildClaudeCommand, ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
+import { posixScript } from './posixSessionScript';
 import { buildNewSessionArgs } from './TmuxCliSessionAdapter';
 
 const TAB = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: os.tmpdir(), index: 1, portOffset: 0 };
@@ -16,12 +17,12 @@ function makeLauncher(overrides: {
   hooks?: (dir: string) => Promise<Record<string, unknown> | null>;
   staleBrowserTabs?: ReadonlyArray<string>;
 }) {
-  const calls: EnsureTerminalSessionRequest[] = [];
+  const calls: PosixSession[] = [];
   const killed: string[] = [];
   const state = { account: overrides.account ?? null };
   const launcher = new ClaudeTerminalLauncher({
     terminalGateway: {
-      ensureSession: async (request) => void calls.push(request),
+      ensureSession: async (request) => void calls.push(posixSession(request)),
       killSession: async (name) => void killed.push(name)
     },
     sessionExists: async (name) => overrides.existing === true && !killed.includes(name),
@@ -127,10 +128,10 @@ describe('ferramentas do Claude do Bento', () => {
   const ON = { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true, autoInstallSkills: false };
 
   function launcherWith(settings: ToolsSettingsDto, version: string | null = '2.1.354') {
-    const calls: EnsureTerminalSessionRequest[] = [];
+    const calls: PosixSession[] = [];
     const mcpOptions: Array<{ browser: boolean }> = [];
     const launcher = new ClaudeTerminalLauncher({
-      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      terminalGateway: { ensureSession: async (request) => void calls.push(posixSession(request)), killSession: async () => undefined },
       socketPath: '/run/bento.sock',
       findClaudeBinary: async () => '/usr/bin/claude',
       readClaudeVersion: async () => version,
@@ -169,9 +170,9 @@ describe('ferramentas do Claude do Bento', () => {
     const withMcp = launcherWith(ON);
     await withMcp.launcher.prepare(TAB);
     expect(withMcp.calls[0]?.command).toContain(`'Bash(git worktree add:*)'`);
-    const calls: Array<{ command?: string }> = [];
+    const calls: PosixSession[] = [];
     const noMcp = new ClaudeTerminalLauncher({
-      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      terminalGateway: { ensureSession: async (request) => void calls.push(posixSession(request)), killSession: async () => undefined },
       socketPath: '/run/bento.sock',
       findClaudeBinary: async () => '/usr/bin/claude',
       readClaudeVersion: async () => '2.1.357',
@@ -208,7 +209,7 @@ describe('ferramentas do Claude do Bento', () => {
   });
 
   it('a orientação com aspas e acentos chega intacta ao shell', () => {
-    const command = buildClaudeCommand('/usr/bin/claude', '/cfg/a.json', ON);
+    const command = posixScript(buildClaudeCommand('/usr/bin/claude', '/cfg/a.json', ON));
     expect(command.startsWith(`'/usr/bin/claude' `)).toBe(true);
     expect(command).toContain(`"este arquivo"`);
   });
@@ -223,7 +224,7 @@ describe('buildNewSessionArgs', () => {
       portOffset: 0,
       environment: { A: '1' },
       unsetEnvironment: ['K'],
-      command: 'claude'
+      command: { kind: 'posix', script: 'claude' }
     });
     expect(args).toEqual(['-S', '/s.sock', 'new-session', '-d', '-s', 's', '-c', '/w', '-e', 'A=1', 'sh', '-c', 'unset K; claude']);
   });
@@ -252,7 +253,7 @@ describe('memória compartilhada do projeto', () => {
     const failing = makeLauncher({ memory: async () => Promise.reject(new Error('EACCES')) });
     await failing.launcher.prepare(TAB);
     expect(failing.calls[0]?.command).not.toContain('--settings');
-    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true, autoInstallSkills: false })).not.toContain('--settings');
+    expect(posixScript(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true, autoInstallSkills: false }))).not.toContain('--settings');
   });
 });
 

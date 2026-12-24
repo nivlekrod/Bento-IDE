@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
+import { programCall } from '../../../shared/programCall';
 
 /**
  * Versão mínima do Claude Code que o Bento usa por completo: regras de bloqueio por parâmetro
@@ -36,7 +37,8 @@ export async function readClaudeVersion(claudeBin: string): Promise<string | nul
     cache.set(
       key,
       new Promise((resolve) => {
-        execFile(claudeBin, ['--version'], { timeout: 10_000 }, (error, stdout) => resolve(error ? null : parseClaudeVersion(stdout)));
+        const { program, args } = programCall(claudeBin, ['--version']);
+        execFile(program, [...args], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve(error ? null : parseClaudeVersion(stdout)));
       })
     );
   }

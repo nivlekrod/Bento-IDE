@@ -40,6 +40,7 @@ import { LateTabsGateway } from './buildTabHandoff';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
 import { systemGit, systemSharedFiles, systemWorktreeRemover } from './systemGit';
+import { systemPrograms } from './systemPrograms';
 import { createTerminalGateway } from './terminalGateway';
 import { startMemorySnapshots } from './memorySnapshots';
 import { startTheiaEarly, theiaBackendOf } from './buildTheiaWarmup';
@@ -66,7 +67,7 @@ export class MainContainer {
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
   private readonly terminalGateway = createTerminalGateway();
-  private readonly binaryResolver = new ClaudeBinaryResolver();
+  private readonly binaryResolver = new ClaudeBinaryResolver(systemPrograms);
   private readonly sessionSnapshots: SessionSnapshots;
   private readonly tabsHandoff = new LateTabsGateway();
   private stopMemorySnapshots: (() => void) | null = null;

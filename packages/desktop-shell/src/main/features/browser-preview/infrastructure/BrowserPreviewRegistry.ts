@@ -4,6 +4,7 @@ import { type BrowserTabEntry as Entry, BrowserTabEntries, type BrowserTabEntrie
 import { CdpConnection } from './CdpConnection';
 import { navigateNewestPage } from './navigateNewestPage';
 import { DEFAULT_IDLE_MS, LazyCdpProxy } from './LazyCdpProxy';
+import { listenOnAllowedPort } from './reserveTabPort';
 import { type ScreencastFrame, ScreencastSession, type ScreencastSize } from './ScreencastSession';
 
 /** Processo, porta e portas vivas vêm de `BrowserTabEntriesDeps`. */
@@ -39,17 +40,22 @@ export class BrowserPreviewRegistry {
   public async reserve(tabId: string): Promise<string> {
     await this.assertEnabled();
     const entry = await this.entries.getOrCreate(tabId);
-    if (!entry.proxy) {
-      const proxy = this.proxyFor(tabId, entry.port);
-      entry.proxy = proxy;
-      await proxy.listen().catch((error: unknown) => {
-        entry.proxy = null;
-        this.update(tabId, { status: 'error', error: error instanceof Error ? error.message : 'Porta indisponível.' });
-        throw error;
+    if (!entry.proxy || entry.opening) {
+      entry.opening ??= this.openPort(tabId, entry).finally(() => {
+        entry.opening = null;
       });
-      await this.openAliases(tabId, entry);
+      await entry.opening;
     }
     return `http://127.0.0.1:${entry.port}`;
+  }
+
+  private async openPort(tabId: string, entry: Entry): Promise<void> {
+    const others = async () => [...this.entries.takenPorts(), ...((await this.deps.livePortsOfOtherTabs?.(tabId).catch(() => [])) ?? [])];
+    await listenOnAllowedPort(entry, (port) => this.proxyFor(tabId, port), others).catch((error: unknown) => {
+      this.update(tabId, { status: 'error', error: error instanceof Error ? error.message : 'Porta indisponível.' });
+      throw error;
+    });
+    await this.openAliases(tabId, entry);
   }
 
   /**

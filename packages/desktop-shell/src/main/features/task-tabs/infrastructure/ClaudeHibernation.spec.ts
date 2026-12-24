@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type AgentProbe, type EnsureTerminalSessionRequest, type TaskTabStatus } from '@bento/core-domain';
+import { type AgentProbe, type TaskTabStatus } from '@bento/core-domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, type PosixSession, posixSession } from '@bento/test-support';
 import { ClaudeHibernation } from './ClaudeHibernation';
 import { buildClaudeCommand, ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
+import { posixScript } from './posixSessionScript';
 
 const NOW = 2_000_000;
 let dir = '';
@@ -87,17 +88,17 @@ describe('retomada com --continue', () => {
   const ON = { browserEnabled: true, blockCompetingBrowsers: false, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true, autoInstallSkills: false };
 
   it('buildClaudeCommand com resume tenta --continue e, sem conversa, abre uma nova', () => {
-    const command = buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true });
-    expect(command).toBe(`'/usr/bin/claude' '--continue' || '/usr/bin/claude'`);
-    expect(buildClaudeCommand('/usr/bin/claude', null, ON)).not.toContain('--continue');
+    const command = posixScript(buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true }));
+    expect(command).toBe(`'/usr/bin/claude' '--continue' || '/usr/bin/claude'; exec "\${SHELL:-sh}" -l`);
+    expect(posixScript(buildClaudeCommand('/usr/bin/claude', null, ON))).not.toContain('--continue');
   });
 
   it('o launcher só retoma quando a sessão do Claude vai nascer e a marca existe', async () => {
-    const calls: EnsureTerminalSessionRequest[] = [];
+    const calls: PosixSession[] = [];
     const marks = new Set(['bento_proj_1_ab12']);
     let exists = true;
     const launcher = new ClaudeTerminalLauncher({
-      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      terminalGateway: { ensureSession: async (request) => void calls.push(posixSession(request)), killSession: async () => undefined },
       sessionExists: async () => exists,
       socketPath: '/run/bento.sock',
       findClaudeBinary: async () => '/usr/bin/claude',
@@ -117,12 +118,12 @@ describe('retomada com --continue', () => {
   });
 
   it('conversa aberta pelo Bento volta sozinha quando o tmux some (reinício do PC); ↺ e /exit não retomam', async () => {
-    const calls: EnsureTerminalSessionRequest[] = [];
+    const calls: PosixSession[] = [];
     const { hibernation } = hibernationWith([['bento_proj_1_ab12', 'active', probeOf(NOW)]]);
     let exists = false;
     let claudeRunning = true;
     const launcher = new ClaudeTerminalLauncher({
-      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      terminalGateway: { ensureSession: async (request) => void calls.push(posixSession(request)), killSession: async () => undefined },
       sessionExists: async () => exists,
       isClaudeRunning: async () => claudeRunning,
       socketPath: '/run/bento.sock',
@@ -157,11 +158,11 @@ describe('retomada com --continue', () => {
   });
 
   it('com id da aba: abre com --session-id e retoma a conversa da própria aba com --resume (aviso se sumiu)', async () => {
-    const calls: EnsureTerminalSessionRequest[] = [];
+    const calls: PosixSession[] = [];
     const ids = new Map<string, string>();
     const marks = new Set<string>();
     const launcher = new ClaudeTerminalLauncher({
-      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      terminalGateway: { ensureSession: async (request) => void calls.push(posixSession(request)), killSession: async () => undefined },
       sessionExists: async () => false,
       socketPath: '/run/bento.sock',
       findClaudeBinary: async () => '/usr/bin/claude',
@@ -187,10 +188,10 @@ describe('retomada com --continue', () => {
   });
 
   it('buildClaudeCommand: --resume com fallback avisado; sem id, o --continue de antes', () => {
-    const command = buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true, resumeId: 'r-1', sessionId: 'n-1' });
+    const command = posixScript(buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true, resumeId: 'r-1', sessionId: 'n-1' }));
     expect(command).toBe(
-      `'/usr/bin/claude' '--resume' 'r-1' || { printf '\\n%s\\n\\n' 'A conversa anterior desta aba não foi encontrada; abrindo uma nova.'; '/usr/bin/claude' '--session-id' 'n-1'; }`
+      `'/usr/bin/claude' '--resume' 'r-1' || { printf '\\n%s\\n\\n' 'A conversa anterior desta aba não foi encontrada; abrindo uma nova.'; '/usr/bin/claude' '--session-id' 'n-1'; }; exec "\${SHELL:-sh}" -l`
     );
-    expect(buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true, sessionId: 'n-1' })).toBe(`'/usr/bin/claude' '--continue' || '/usr/bin/claude' '--session-id' 'n-1'`);
+    expect(posixScript(buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true, sessionId: 'n-1' }))).toBe(`'/usr/bin/claude' '--continue' || '/usr/bin/claude' '--session-id' 'n-1'; exec "\${SHELL:-sh}" -l`);
   });
 });

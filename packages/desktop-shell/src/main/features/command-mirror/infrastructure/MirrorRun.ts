@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type TerminalSessionGateway } from '@bento/core-domain';
-import { singleQuote } from '../../code-review';
+import { singleQuote } from '../../../shared/posixShell';
 import { type CommandHookEvent } from './CommandHookEvent';
 import { type CommandRecord } from './CommandHistory';
 import { OutputPump } from './OutputPump';
@@ -94,7 +94,7 @@ export class MirrorRun {
       workingDirectory: cwdExists ? event.cwd : tab.workspaceDirectory,
       tabIndex: tab.index,
       portOffset: tab.portOffset,
-      command: `sh ${singleQuote(options.scriptPath)} ${singleQuote(file)}`,
+      command: { kind: 'posix', script: `sh ${singleQuote(options.scriptPath)} ${singleQuote(file)}` },
       keepOutputOnExit: true
     });
     return run;

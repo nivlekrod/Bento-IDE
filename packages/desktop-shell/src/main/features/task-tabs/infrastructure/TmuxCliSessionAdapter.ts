@@ -7,6 +7,8 @@ import {
   type EnsureTerminalSessionRequest,
   type TerminalSessionGateway
 } from '@bento/core-domain';
+import { singleQuote } from '../../../shared/posixShell';
+import { posixScript } from './posixSessionScript';
 import { descendantsOf, terminateProcesses } from './processTree';
 import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 import { type ShellHistoryLaunch, withShellHistory } from './regularShellHistory';
@@ -27,10 +29,6 @@ export function resolveDefaultTmuxSocketPath(): string {
       ? path.join(runtimeDir, 'bento-tmux')
       : path.join(os.tmpdir(), `bento-tmux-${process.getuid?.() ?? 'user'}`);
   return path.join(baseDir, 'bento.sock');
-}
-
-function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
 /**
@@ -64,8 +62,9 @@ export function buildNewSessionArgs(
  * terminal de comando (`keepOutputOnExit`) fica só com a tela.
  */
 function initialScript(request: EnsureTerminalSessionRequest): string | null {
-  const replay = request.replayFile ? `cat ${shellQuote(request.replayFile)} 2>/dev/null` : null;
-  const main = request.command ?? (replay && !request.keepOutputOnExit ? 'exec "${SHELL:-/bin/sh}" -l' : null);
+  const replay = request.replayFile ? `cat ${singleQuote(request.replayFile)} 2>/dev/null` : null;
+  const shell = replay && !request.keepOutputOnExit ? 'exec "${SHELL:-/bin/sh}" -l' : null;
+  const main = request.command ? posixScript(request.command) : shell;
   // Terminal que fica só com a saída: processo que termina na hora (cat, echo) perde o fim no tmux 3.2,
   // que fecha o painel antes de ler tudo (2 em 30 sem a pausa, 0 com ela, no Ubuntu 22.04).
   const settle = request.keepOutputOnExit ? 'sleep 0.5' : null;
@@ -76,8 +75,6 @@ function initialScript(request: EnsureTerminalSessionRequest): string | null {
   const unsets = (request.unsetEnvironment ?? []).map((key) => `unset ${key}`);
   return [...unsets, ...steps].join('; ');
 }
-
-export { shellQuote };
 
 export class TmuxCliSessionAdapter implements TerminalSessionGateway {
   public constructor(

@@ -1,25 +1,14 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { BROWSER_MCP_LAUNCHER_FILE } from '../../../shared/browserMcpLauncher';
-
-const PROC = '/proc';
-
-async function readArgs(pid: string): Promise<string[]> {
-  const raw = await fs.readFile(path.join(PROC, pid, 'cmdline'), 'utf8').catch(() => '');
-  return raw.split('\0').filter((arg) => arg.length > 0);
-}
-
-async function parentOf(pid: string): Promise<string | null> {
-  const status = await fs.readFile(path.join(PROC, pid, 'status'), 'utf8').catch(() => '');
-  return /^PPid:\s+(\d+)$/m.exec(status)?.[1] ?? null;
-}
+import { type RunningProcess, type RunningProcesses } from '../../../shared/runningProcesses';
 
 /**
  * Porta do `--cdp-endpoint` de um processo do MCP do Playwright (`bento-browser`); null se não é um.
  * No executável o processo aparece como o lançador estável, não como o `cli.js`.
  */
 export function cdpPortOfMcpArgs(args: ReadonlyArray<string>): number | null {
-  if (!args.some((arg) => arg.includes('@playwright/mcp') || path.basename(arg) === BROWSER_MCP_LAUNCHER_FILE)) {
+  if (!args.some((arg) => arg.replaceAll('\\', '/').includes('@playwright/mcp') || path.basename(arg) === BROWSER_MCP_LAUNCHER_FILE)) {
     return null;
   }
   const endpoint = args[args.indexOf('--cdp-endpoint') + 1] ?? '';
@@ -34,43 +23,33 @@ export function mcpConfigNameOfArgs(args: ReadonlyArray<string>): string | null 
   return file?.endsWith('.json') ? path.basename(file, '.json') : null;
 }
 
-interface McpProcess {
-  readonly pid: string;
-  readonly args: ReadonlyArray<string>;
-  readonly port: number;
-  /** Aba (nome do `--mcp-config` do Claude pai). */
-  readonly tab: string;
-}
-
 /** Processo do daemon de sessões em segundo plano do Claude (`claude bg-spare`, `bg-pty-host`, `daemon`). */
 export function isBackgroundClaudeArgs(args: ReadonlyArray<string>): boolean {
   return /^(bg-[a-z-]+|daemon)$/.test(args[1] ?? '');
 }
 
 interface ScannedMcp {
-  readonly pid: string;
-  readonly args: ReadonlyArray<string>;
+  readonly mcp: RunningProcess;
   readonly port: number;
   readonly parentArgs: ReadonlyArray<string>;
 }
 
-async function scanAllMcps(): Promise<ScannedMcp[]> {
-  const pids = (await fs.readdir(PROC).catch(() => [])).filter((name) => /^\d+$/.test(name));
+async function scanAllMcps(processes: RunningProcesses): Promise<ScannedMcp[]> {
   const found = await Promise.all(
-    pids.map(async (pid): Promise<ScannedMcp | null> => {
-      const args = await readArgs(pid);
-      const port = cdpPortOfMcpArgs(args);
-      const parent = port === null ? null : await parentOf(pid);
-      return port !== null && parent ? { pid, args, port, parentArgs: await readArgs(parent) } : null;
+    (await processes.list()).map(async (mcp): Promise<ScannedMcp | null> => {
+      const port = cdpPortOfMcpArgs(mcp.args);
+      const parent = port === null ? null : await mcp.parent();
+      return port !== null && parent ? { mcp, port, parentArgs: parent.args } : null;
     })
   );
   return found.filter((item): item is ScannedMcp => item !== null);
 }
 
-async function scanMcpProcesses(): Promise<McpProcess[]> {
-  return (await scanAllMcps()).flatMap(({ pid, args, port, parentArgs }) => {
-    const tab = mcpConfigNameOfArgs(parentArgs);
-    return tab ? [{ pid, args, port, tab }] : [];
+/** Só os de uma aba conhecida (nome do `--mcp-config` do Claude pai). */
+async function scanTabMcps(processes: RunningProcesses): Promise<Array<ScannedMcp & { readonly tab: string }>> {
+  return (await scanAllMcps(processes)).flatMap((item) => {
+    const tab = mcpConfigNameOfArgs(item.parentArgs);
+    return tab ? [{ ...item, tab }] : [];
   });
 }
 
@@ -78,8 +57,8 @@ async function scanMcpProcesses(): Promise<McpProcess[]> {
  * Portas de MCPs `bento-browser` presos a sessões em segundo plano do Claude: não dá para saber de
  * qual aba são, e podem estar mexendo no navegador de qualquer uma.
  */
-export async function findBackgroundBrowserMcpPorts(): Promise<number[]> {
-  const ports = (await scanAllMcps()).filter((item) => isBackgroundClaudeArgs(item.parentArgs)).map((item) => item.port);
+export async function findBackgroundBrowserMcpPorts(processes: RunningProcesses): Promise<number[]> {
+  const ports = (await scanAllMcps(processes)).filter((item) => isBackgroundClaudeArgs(item.parentArgs)).map((item) => item.port);
   return [...new Set(ports)];
 }
 
@@ -88,9 +67,9 @@ export async function findBackgroundBrowserMcpPorts(): Promise<number[]> {
  * O Claude guarda o endpoint com que abriu enquanto vive, inclusive depois de o Bento reiniciar:
  * esta é a porta que ele vai chamar, mesmo que o arquivo da aba já diga outra.
  */
-export async function findLiveMcpPorts(): Promise<Map<string, number[]>> {
+export async function findLiveMcpPorts(processes: RunningProcesses): Promise<Map<string, number[]>> {
   const found = new Map<string, number[]>();
-  for (const { tab, port } of await scanMcpProcesses()) {
+  for (const { tab, port } of await scanTabMcps(processes)) {
     found.set(tab, [...new Set([...(found.get(tab) ?? []), port])]);
   }
   return found;
@@ -104,9 +83,8 @@ async function missing(file: string | null | undefined): Promise<boolean> {
 }
 
 /** Executável ou script do processo sumiu do disco (ex.: montagem do AppImage antigo desfeita). */
-export async function runsFromMissingFiles(pid: string, args: ReadonlyArray<string>): Promise<boolean> {
-  const exe = await fs.readlink(path.join(PROC, pid, 'exe')).catch(() => null);
-  return (await missing(exe)) || (await missing(args[1]));
+async function runsFromMissingFiles(mcp: RunningProcess): Promise<boolean> {
+  return (await missing(await mcp.executable())) || (await missing(mcp.args[1]));
 }
 
 /**
@@ -114,8 +92,8 @@ export async function runsFromMissingFiles(pid: string, args: ReadonlyArray<stri
  * Esse MCP cai na primeira chamada e o Claude não consegue religá-lo (a config que ele leu ao
  * abrir aponta para a montagem antiga). Só reabrir o Claude resolve.
  */
-export async function findTabsWithStaleBrowserMcp(): Promise<Set<string>> {
-  const processes = await scanMcpProcesses();
-  const stale = await Promise.all(processes.map(async (item) => ((await runsFromMissingFiles(item.pid, item.args)) ? item.tab : null)));
+export async function findTabsWithStaleBrowserMcp(processes: RunningProcesses): Promise<Set<string>> {
+  const mcps = await scanTabMcps(processes);
+  const stale = await Promise.all(mcps.map(async (item) => ((await runsFromMissingFiles(item.mcp)) ? item.tab : null)));
   return new Set(stale.filter((tab): tab is string => tab !== null));
 }

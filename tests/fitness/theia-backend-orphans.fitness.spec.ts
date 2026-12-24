@@ -38,9 +38,9 @@ describe('FF-79: backend do Theia nunca fica órfão e o reaper só toca no do B
     const source = read(REAPER);
     expect(source.match(/execFile\(/g)).toHaveLength(1);
     expect(source).toContain("execFile('ps', ['-eo', 'pid=,ppid=,pgid=,args=']");
-    expect(source.match(/process\.kill\(/g)).toHaveLength(1);
+    expect(source).not.toMatch(/process\.kill\(/);
     expect(source).toMatch(/const groups = orphanTheiaGroups\(/);
-    expect(source).toMatch(/groups\.forEach\(deps\.killGroup \?\? sigkillGroup\)/);
+    expect(source).toMatch(/groups\.forEach\(deps\.killGroup\)/);
   });
 
   it('o reaper roda na abertura, antes de subir o Theia, e loga quantos encerrou', () => {
@@ -48,20 +48,21 @@ describe('FF-79: backend do Theia nunca fica órfão e o reaper só toca no do B
     expect(warmup).toMatch(/reapOrphanBackends\(theiaBackend, logger\)\.then\(/);
     expect(warmup.indexOf('reapOrphanBackends(theiaBackend, logger).then(')).toBeLessThan(warmup.indexOf('.ensureStarted()'));
     expect(warmup).toContain("event: 'theia.orphans_reaped'");
+    expect(warmup).toContain('killGroup: systemProcessTrees.kill');
   });
 
   it('o gerenciador nunca perde a referência de um backend vivo nem sobe outro depois do stop()', () => {
     const manager = read(MANAGER);
     const stop = manager.slice(manager.indexOf('public stop()'), manager.indexOf('private async startInternal'));
     expect(stop).toContain('this.stopped = true;');
-    expect(stop).toContain('killBackendGroup(this.childProcess)');
+    expect(stop).toContain('killBackendTree(this.childProcess)');
     const start = manager.slice(manager.indexOf('private async startInternal'), manager.indexOf('private spawnBackend'));
     // stop() durante a escolha da porta: não sobe; backend que não respondeu sai com o grupo.
     expect(start.indexOf('if (this.stopped)')).toBeGreaterThan(start.indexOf('await pickTheiaPort'));
     expect(start.indexOf('if (this.stopped)')).toBeLessThan(start.indexOf('this.spawnBackend('));
-    expect(start).toMatch(/catch \(error\) \{[\s\S]*killBackendGroup\(child\)[\s\S]*throw error;/);
+    expect(start).toMatch(/catch \(error\) \{[\s\S]*killBackendTree\(child\)[\s\S]*throw error;/);
     const spawnBackend = manager.slice(manager.indexOf('private spawnBackend'));
-    expect(spawnBackend.indexOf('killBackendGroup(this.childProcess)')).toBeLessThan(spawnBackend.indexOf('spawn('));
-    expect(manager).toContain('detached: true');
+    expect(spawnBackend.indexOf('killBackendTree(this.childProcess)')).toBeLessThan(spawnBackend.indexOf('spawn('));
+    expect(spawnBackend).toContain('...this.processes.spawnOptions');
   });
 });

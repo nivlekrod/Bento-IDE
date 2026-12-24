@@ -32,7 +32,9 @@ import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 import { linkWorktreeCompose } from './linkWorktreeCompose';
+import { systemRunningProcesses } from './systemBrowser';
 import { systemGit } from './systemGit';
+import { systemClaudeHooks } from './systemPrograms';
 
 export interface ClaudeTerminalWiringDeps {
   readonly terminalGateway: TmuxCliSessionAdapter;
@@ -81,8 +83,8 @@ interface ClaudeTerminalWiring {
 /** Liga o terminal do Claude Code ao servidor MCP do IDE (ferramentas que abrem arquivos etc.). */
 export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTerminalWiring {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
-  const touchLog = new FileTouchLogAdapter(touchDir);
-  const tabClaims = new TabClaimsLogAdapter(touchDir);
+  const touchLog = new FileTouchLogAdapter(touchDir, systemClaudeHooks);
+  const tabClaims = new TabClaimsLogAdapter(touchDir, systemClaudeHooks);
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
   const resources = buildResources(deps);
   linkWorktreeCompose(deps.terminalGateway, resources.worktreeCompose, deps.taskTabRepo, deps.logger);
@@ -121,7 +123,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),
     prepareMcpConfig: mcpConfigPreparer(browser, ideMcp),
-    findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp,
+    findTabsWithStaleBrowser: () => findTabsWithStaleBrowserMcp(systemRunningProcesses),
     launches: launches.stamps
   });
   const resourcesIpc = resources.ipc;
@@ -143,9 +145,12 @@ function tabHooks(touchLog: FileTouchLogAdapter, tabClaims: TabClaimsLogAdapter,
   return async (workspaceDirectory: string, tabId: string): Promise<HookEntries> => {
     const review = (await touchLog.hookSettings(workspaceDirectory, await tabClaims.hookEntries(workspaceDirectory))) as HookEntries;
     const auth = await ideMcp.writeHookAuth(tabId).catch(() => null);
-    const mirror = auth ? commandMirrorHookEntries(auth.url, auth.headerFile) : null;
-    const conversation = auth ? conversationHookEntries(auth.url, auth.headerFile) : null;
-    return mergeHookEntries(review, mirror, conversation, auth ? browserToolHookEntries(auth.browserUrl, auth.headerFile) : null);
+    if (!auth) {
+      return mergeHookEntries(review);
+    }
+    const notify = systemClaudeHooks.notify(auth.url, auth.headerFile);
+    const browser = browserToolHookEntries(systemClaudeHooks.notify(auth.browserUrl, auth.headerFile));
+    return mergeHookEntries(review, commandMirrorHookEntries(notify, systemClaudeHooks.shellTools), conversationHookEntries(notify), browser);
   };
 }
 

@@ -6,6 +6,7 @@ import { findTestChromium, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
 import { HeadlessBrowserProcess } from './HeadlessBrowserProcess';
+import { reapOrphanBrowsers } from './OrphanBrowserReaper';
 
 const binary = await findTestChromium();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-browser-'));
@@ -88,11 +89,12 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
     expect(await shared.reserve('flake-aba-2')).toBe(flake);
   });
 
-  it('killAllNow (fechar o app) mata o navegador na hora e apaga o perfil', async () => {
+  it('killAllNow (fechar o app) mata o navegador na hora; o perfil sai junto ou, se ainda preso, na abertura seguinte', async () => {
+    const profiles = path.join(root, 'fechamento');
     const quick = track(new BrowserPreviewRegistry({
       processes: testProcessTrees,
       findBinary: async () => binary,
-      profileRoot: root,
+      profileRoot: profiles,
       resolvePortOffset: async () => 1970,
       emitState: () => undefined,
       emitFrame: () => undefined
@@ -101,7 +103,9 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
     quick.killAllNow();
     await sleep(500);
     await expect(fetch(`${endpoint}/json/version`)).rejects.toThrow();
-    expect(fs.existsSync(path.join(root, 'tab3'))).toBe(false);
+    // Com a máquina cheia o Windows segura arquivos do Chromium morto por até 3,5 s, e fechar o Bento não espera tanto.
+    await reapOrphanBrowsers(profiles, testProcessTrees);
+    expect(fs.readdirSync(profiles)).toEqual([]);
   }, 30_000);
 
   it('barra de endereço: navega a página atual e o painel recebe a nova URL', async () => {

@@ -8,7 +8,7 @@ import {
 } from '@bento/core-domain';
 import { type ChatActivity } from '../../../../shared/contracts/chat-ipc';
 import { type ClaudeBinaryResolver } from './ClaudeBinaryResolver';
-import { defaultExecClaude, type ExecClaudeCliFn } from './ClaudeCliProcess';
+import { type ExecClaudeCliFn } from './ClaudeCliProcess';
 import { ClaudeStreamParser, resolveReply } from './ClaudeStreamParser';
 
 export type { ExecClaudeCliFn } from './ClaudeCliProcess';
@@ -101,7 +101,7 @@ export class OAuthClaudeCliStrategy implements ClaudeExecutionStrategy {
 
   public constructor(
     private readonly binaryResolver: Pick<ClaudeBinaryResolver, 'findClaudeBinary'>,
-    private readonly execClaude: ExecClaudeCliFn = defaultExecClaude,
+    private readonly execClaude: ExecClaudeCliFn,
     private readonly directoryExists: (dirPath: string) => Promise<boolean> = defaultDirectoryExists
   ) {}
 

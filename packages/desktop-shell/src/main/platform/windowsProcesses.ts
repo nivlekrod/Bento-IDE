@@ -1,0 +1,27 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { type Env, windowsPowerShell } from './windowsFolders';
+
+const execFileAsync = promisify(execFile);
+
+export const LIST_LIMITS = { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024, timeout: 20_000, windowsHide: true } as const;
+
+/** Linha do `Win32_Process`; comando e executável vêm null em processo de outro usuário ou do sistema. */
+export interface WindowsProcess {
+  readonly ProcessId: number;
+  readonly ParentProcessId: number;
+  readonly CommandLine: string | null;
+  readonly ExecutablePath: string | null;
+}
+
+const FIELDS = 'ProcessId,ParentProcessId,CommandLine,ExecutablePath';
+// UTF-8 na saída: sem isso, pasta de usuário com acento chega trocada e não casa com a do Bento.
+const LIST_SCRIPT =
+  '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); ' +
+  `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Property ${FIELDS} | Select-Object ${FIELDS})`;
+
+/** Todos os processos numa leitura só (cerca de 1 s: abre um PowerShell). */
+export async function listWindowsProcesses(env: Env): Promise<WindowsProcess[]> {
+  const { stdout } = await execFileAsync(windowsPowerShell(env), ['-NoProfile', '-NonInteractive', '-Command', LIST_SCRIPT], LIST_LIMITS);
+  return JSON.parse(stdout) as WindowsProcess[];
+}

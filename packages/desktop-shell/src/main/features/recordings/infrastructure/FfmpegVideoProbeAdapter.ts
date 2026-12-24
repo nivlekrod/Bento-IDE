@@ -47,7 +47,7 @@ export function parseFfmpegInfo(stderr: string): FfmpegInfo {
 function runFfmpeg(binary: string, args: ReadonlyArray<string>): Promise<string> {
   return new Promise((resolve) => {
     // `ffmpeg -i` sem saída termina com erro de propósito: o que interessa é o stderr.
-    execFile(binary, ['-hide_banner', '-nostdin', ...args], { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }, (_error, _out, stderr) => resolve(String(stderr)));
+    execFile(binary, ['-hide_banner', '-nostdin', ...args], { timeout: 60_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, (_error, _out, stderr) => resolve(String(stderr)));
   });
 }
 

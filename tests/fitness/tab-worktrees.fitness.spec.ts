@@ -50,9 +50,9 @@ describe('FF-42: worktree só pelo MCP do IDE, aba nova em segundo plano (R66)',
   });
 
   it('git worktree add pelo Bash só é negado quando o MCP do IDE sobe junto', () => {
-    const withMcp = buildClaudeCommand('claude', '/cfg/tab.json', DEFAULT_TOOLS_SETTINGS);
-    const withoutMcp = buildClaudeCommand('claude', null, DEFAULT_TOOLS_SETTINGS);
-    expect(withMcp).toContain(`'Bash(git worktree add:*)'`);
+    const withMcp = JSON.stringify(buildClaudeCommand('claude', '/cfg/tab.json', DEFAULT_TOOLS_SETTINGS));
+    const withoutMcp = JSON.stringify(buildClaudeCommand('claude', null, DEFAULT_TOOLS_SETTINGS));
+    expect(withMcp).toContain('"Bash(git worktree add:*)"');
     expect(withoutMcp).not.toContain('worktree');
   });
 

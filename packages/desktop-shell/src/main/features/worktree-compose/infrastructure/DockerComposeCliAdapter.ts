@@ -84,7 +84,7 @@ export class DockerComposeCliAdapter {
     }
     const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('COMPOSE_')));
     try {
-      const { stdout } = await execFileAsync(this.dockerBinary, [...args], { cwd: options.cwd, env: { ...inherited, ...options.env }, timeout: 20_000, maxBuffer: 8 * 1024 * 1024 });
+      const { stdout } = await execFileAsync(this.dockerBinary, [...args], { cwd: options.cwd, env: { ...inherited, ...options.env }, timeout: 20_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
       return stdout;
     } catch (error: unknown) {
       const stderr = String((error as { stderr?: unknown }).stderr ?? '').trim().split('\n').pop();

@@ -58,7 +58,7 @@ linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () 
       workingDirectory: os.tmpdir(),
       tabIndex: 3,
       portOffset: 30,
-      command: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061'
+      command: { kind: 'posix', script: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' }
     });
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(await adapter.listSessions()).toEqual([sessionName]);
@@ -77,7 +77,7 @@ linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () 
     cleanupItems.push({ adapter, sessionName: keep, dir });
     const base = { workingDirectory: os.tmpdir(), tabIndex: 1, portOffset: 0 };
     await adapter.ensureSession({ ...base, sessionName: keep });
-    await adapter.ensureSession({ ...base, sessionName: 'bento_lote_0', command: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' });
+    await adapter.ensureSession({ ...base, sessionName: 'bento_lote_0', command: { kind: 'posix', script: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' } });
     const names = ['bento_lote_0', ...Array.from({ length: 109 }, (_, i) => `bento_lote_${i + 1}`)];
     // De 10 em 10: 100+ criações de uma vez travam o runner do CI (e os testes ao lado).
     for (let start = 1; start < names.length; start += 10) {
@@ -114,8 +114,8 @@ linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () 
     cleanupItems.push(...tabs.map(({ sessionName }) => ({ adapter, sessionName, dir })));
 
     for (const { index, sessionName, seen } of tabs) {
-      const command = `echo "$BENTO_TAB_INDEX $BENTO_PORT_OFFSET" > '${seen}'; sleep 30`;
-      await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: index, portOffset: index * 20, command });
+      const script = `echo "$BENTO_TAB_INDEX $BENTO_PORT_OFFSET" > '${seen}'; sleep 30`;
+      await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: index, portOffset: index * 20, command: { kind: 'posix', script } });
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
 
@@ -128,7 +128,7 @@ linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () 
     const adapter = new TmuxCliSessionAdapter(socket);
     const sessionName = `bento_test_${crypto.randomUUID().slice(0, 8)}_cmd1`;
     cleanupItems.push({ adapter, sessionName, dir });
-    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 5, portOffset: 50, command: 'echo saida-6062; exit 3', keepOutputOnExit: true });
+    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 5, portOffset: 50, command: { kind: 'posix', script: 'echo saida-6062; exit 3' }, keepOutputOnExit: true });
     await new Promise((resolve) => setTimeout(resolve, 400));
     const tmux = (args: string[]): string => execFileSync('/usr/bin/tmux', ['-S', socket, ...args, '-t', sessionName], { encoding: 'utf-8' });
 

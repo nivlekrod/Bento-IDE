@@ -87,7 +87,7 @@ export class FlowRunner {
     const script = await this.ensureScript(kind);
     const all = [script, this.deps.playwrightCorePath, this.deps.playwrightTestPath, ...args];
     const stdout = await new Promise<string>((resolve) => {
-      const child = execFile(this.deps.node.command, all, { env: { ...process.env, ...this.deps.node.env }, timeout: RUN_TIMEOUT_MS }, (_error, out) => resolve(String(out)));
+      const child = execFile(this.deps.node.command, all, { env: { ...process.env, ...this.deps.node.env }, timeout: RUN_TIMEOUT_MS, windowsHide: true }, (_error, out) => resolve(String(out)));
       child.stdin?.on('error', () => undefined);
       child.stdin?.end(stdin);
     });

@@ -7,7 +7,7 @@ import {
   findLiveMcpPorts,
   reapOrphanBrowsers
 } from '../features/browser-preview';
-import { findSystemChromium, systemProcessTrees } from './systemBrowser';
+import { findSystemChromium, systemProcessTrees, systemRunningProcesses } from './systemBrowser';
 
 /** Views do Theia por aba: a aba "Navegador" vive lá dentro. */
 export interface BrowserPreviewViews {
@@ -59,13 +59,13 @@ export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPrev
 
 /**
  * Portas que os MCPs `bento-browser` vivos chamam: as da aba e as das outras (que ela nunca toma).
- * Uma leitura de `/proc` vale por alguns segundos: a abertura do Bento reserva várias abas seguidas.
+ * Uma leitura dos processos vale por alguns segundos: a abertura do Bento reserva várias abas seguidas.
  */
 function livePortsByTab() {
   let scan: { readonly at: number; readonly ports: Promise<Map<string, number[]>> } | null = null;
   const current = async (): Promise<Map<string, number[]>> => {
     if (!scan || Date.now() - scan.at > 5000) {
-      scan = { at: Date.now(), ports: findLiveMcpPorts() };
+      scan = { at: Date.now(), ports: findLiveMcpPorts(systemRunningProcesses) };
     }
     return scan.ports;
   };

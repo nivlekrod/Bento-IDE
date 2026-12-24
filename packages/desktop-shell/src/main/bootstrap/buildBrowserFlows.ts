@@ -3,6 +3,7 @@ import { BrowserToolTap, FlowRecorder, FlowRunner, FlowStore, PageProbe, Session
 import { findBackgroundBrowserMcpPorts, findLiveMcpPorts } from '../features/browser-preview';
 import { probeLocalUrl, ToolUsageLog } from '../features/ide-mcp';
 import { resolveNodeRuntime, toUnpackedPath } from '../shared/nodeRuntime';
+import { systemRunningProcesses } from './systemBrowser';
 
 interface TabBrowsers {
   ensure(tabId: string): Promise<string>;
@@ -73,7 +74,7 @@ export function buildBrowserFlows(deps: BrowserFlowsDeps) {
     scroll: async (tabId: string, request: Parameters<PageProbe['scroll']>[1]) => probe.scroll(await endpointFor(tabId), request),
     here: async (tabId: string) => {
       const endpoint = await endpointFor(tabId);
-      const [view, live, backgroundPorts] = await Promise.all([probe.viewport(endpoint), findLiveMcpPorts(), findBackgroundBrowserMcpPorts()]);
+      const [view, live, backgroundPorts] = await Promise.all([probe.viewport(endpoint), findLiveMcpPorts(systemRunningProcesses), findBackgroundBrowserMcpPorts(systemRunningProcesses)]);
       const mcpPorts = live.get(tabId.replace(/[^A-Za-z0-9_-]/g, '_')) ?? [];
       return { port: portOfEndpoint(endpoint), url: view.url, pages: view.pages, mcpPorts, backgroundPorts };
     },

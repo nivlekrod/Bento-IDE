@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { windowsPending } from '@bento/test-support';
 import { cliCapabilities, isOlderVersion, parseClaudeVersion, readClaudeVersion } from './claudeCliVersion';
 
 describe('versão mínima do Claude Code', () => {
@@ -20,13 +19,14 @@ describe('versão mínima do Claude Code', () => {
     expect(cliCapabilities(null)).toEqual({ paramRules: false, outdated: null });
   });
 
-  windowsPending('M3', 'claude falso é um script sh').it('roda o binário de verdade; binário que falha dá null', async () => {
+  it('roda o binário de verdade; binário que falha dá null', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-claude-version-'));
-    const fake = path.join(dir, 'claude');
-    fs.writeFileSync(fake, '#!/bin/sh\necho "2.1.360 (Claude Code)"\n', { mode: 0o755 });
-    const broken = path.join(dir, 'quebrado');
-    fs.writeFileSync(broken, '#!/bin/sh\nexit 3\n', { mode: 0o755 });
+    const fake = path.join(dir, 'cli.js');
+    fs.writeFileSync(fake, "console.log('2.1.360 (Claude Code)')");
+    const broken = path.join(dir, 'quebrado.js');
+    fs.writeFileSync(broken, "console.log('2.1.360'); process.exit(3)");
     expect(await readClaudeVersion(fake)).toBe('2.1.360');
+    expect(await readClaudeVersion(process.execPath)).toBe(process.versions.node);
     expect(await readClaudeVersion(broken)).toBeNull();
     expect(await readClaudeVersion(path.join(dir, 'nao-existe'))).toBeNull();
     await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

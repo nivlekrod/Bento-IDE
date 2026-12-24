@@ -20,12 +20,17 @@ export interface ClaudeEnvIsolationStrategy {
   ): Promise<Result<IsolatedExecutionEnv, SecretNotFoundError>>;
 }
 
-function cloneDefinedEnv(
-  baseEnv: Readonly<Record<string, string | undefined>>
+/**
+ * O ambiente sem a variável, escrita em maiúsculas ou não: no Windows `Anthropic_Api_Key` é a mesma
+ * variável, e deixá-la passar daria a chave de API para uma conta de login.
+ */
+export function withoutEnvVariable(
+  baseEnv: Readonly<Record<string, string | undefined>>,
+  name: string
 ): Record<string, string> {
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(baseEnv)) {
-    if (value !== undefined) {
+    if (value !== undefined && key.toUpperCase() !== name) {
       result[key] = value;
     }
   }
@@ -39,9 +44,7 @@ export class OAuthConfigDirStrategy implements ClaudeEnvIsolationStrategy {
     profile: ClaudeAccountProfile,
     baseEnv: Readonly<Record<string, string | undefined>>
   ): Promise<Result<IsolatedExecutionEnv, SecretNotFoundError>> {
-    const env = cloneDefinedEnv(baseEnv);
-    delete env['ANTHROPIC_API_KEY'];
-
+    const env = withoutEnvVariable(baseEnv, 'ANTHROPIC_API_KEY');
     if (profile.configDir) {
       env['CLAUDE_CONFIG_DIR'] = profile.configDir;
     }
@@ -66,8 +69,7 @@ export class ApiTokenEnvStrategy implements ClaudeEnvIsolationStrategy {
       return err(new SecretNotFoundError(profile.id));
     }
 
-    const env = cloneDefinedEnv(baseEnv);
-    delete env['CLAUDE_CONFIG_DIR'];
+    const env = withoutEnvVariable(baseEnv, 'CLAUDE_CONFIG_DIR');
     env['ANTHROPIC_API_KEY'] = apiKey;
 
     return ok({

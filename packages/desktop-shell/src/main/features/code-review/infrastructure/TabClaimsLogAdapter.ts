@@ -1,33 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { buildTouchHookCommand, singleQuote, tabLogKey, TOUCH_TOOLS } from './FileTouchLogAdapter';
+import { type ClaudeHooks } from '../../../shared/claudeHooks';
+import { tabLogKey, TOUCH_TOOLS } from './FileTouchLogAdapter';
 
-const SCRIPT_FILE = 'bash-claims-hook.sh';
 const MAX_ENTRIES = 2000;
-
-/**
- * Hook `PostToolUse` do Bash: grava a pasta atual e os caminhos citados no comando (no máximo 64),
- * nunca o comando. Relativo vira absoluto pela pasta atual. Só caminho que existe (ou cuja pasta
- * existe, para arquivo apagado), e nada com `://` ou `@`: URL com senha e token não entram.
- * Sai sempre com 0 e sem saída.
- */
-export const BASH_CLAIMS_SCRIPT = `umask 077
-log="$1"
-json=$(cat)
-field() { printf '%s' "$json" | grep -o -E "\\"$1\\" *: *\\"([^\\"\\\\\\\\]|\\\\\\\\.)*\\"" | head -n 1 | sed -E 's/^[^:]*: *"//; s/"$//'; }
-cwd=$(field cwd)
-[ -n "$cwd" ] || exit 0
-now=$(date +%s%3N)
-{
-  printf '%s\\t%s\\n' "$now" "$cwd"
-  field command | sed -E 's/\\\\[nt]/ /g; s/\\\\"/ /g' | tr -s ' \\t;|&<>()=\`"'"'"'' '\\n' | grep '/' | grep -v -E '://|@' | head -n 64 |
-    while IFS= read -r p; do
-      case "$p" in /*) ;; *) p="$cwd/$p" ;; esac
-      { [ -e "$p" ] || [ -d "$(dirname -- "$p")" ]; } && printf '%s\\t%s\\n' "$now" "$p"
-    done
-} >> "$log"
-exit 0
-`;
 
 interface CachedClaims {
   offset: number;
@@ -42,21 +18,22 @@ interface CachedClaims {
 export class TabClaimsLogAdapter {
   private readonly cache = new Map<string, CachedClaims>();
 
-  public constructor(private readonly baseDir: string) {}
+  public constructor(
+    private readonly baseDir: string,
+    private readonly hooks: ClaudeHooks
+  ) {}
 
   public claimsPath(workspaceDirectory: string): string {
     return path.join(this.baseDir, `${tabLogKey(workspaceDirectory)}.claims.log`);
   }
 
-  /** Entradas do `PostToolUse` para o `--settings` do Claude da aba (grava o script 0700). */
+  /** Entradas do `PostToolUse` para o `--settings` do Claude da aba (cria a pasta 0700). */
   public async hookEntries(workspaceDirectory: string): Promise<ReadonlyArray<Record<string, unknown>>> {
     await fs.mkdir(this.baseDir, { recursive: true, mode: 0o700 });
-    const script = path.join(this.baseDir, SCRIPT_FILE);
-    await fs.writeFile(script, BASH_CLAIMS_SCRIPT, { mode: 0o700 });
     const log = this.claimsPath(workspaceDirectory);
     return [
-      { matcher: TOUCH_TOOLS, hooks: [{ type: 'command', command: buildTouchHookCommand(log), timeout: 5 }] },
-      { matcher: 'Bash', hooks: [{ type: 'command', command: `sh ${singleQuote(script)} ${singleQuote(log)}`, timeout: 5 }] }
+      { matcher: TOUCH_TOOLS, hooks: [this.hooks.recordTouch(log)] },
+      { matcher: this.hooks.shellTools, hooks: [await this.hooks.recordClaims(log)] }
     ];
   }
 

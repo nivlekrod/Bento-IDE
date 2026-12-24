@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit } from '@bento/test-support';
+import { GIT_BINARY, testClaudeHooks, testGit } from '@bento/test-support';
 import { BuildTurnDiffSummaryUseCase } from '@bento/core-domain';
 import { FileTouchLogAdapter } from './FileTouchLogAdapter';
 import { GitWorktreeDiffAdapter } from './GitWorktreeDiffAdapter';
@@ -113,7 +113,7 @@ describe('revisão: lista completa e diff real (git temporário)', () => {
     const repo = await fixtureRepo();
     const logDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-review-log-'));
     cleanup.push(logDir);
-    const touchLog = new FileTouchLogAdapter(logDir);
+    const touchLog = new FileTouchLogAdapter(logDir, testClaudeHooks);
     const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(testGit), new JsDiffLineCalculatorAdapter(), touchLog);
     await fs.writeFile(path.join(repo, 'igual.ts'), 'y2\n');
     await fs.writeFile(path.join(repo, 'crlf.ts'), 'c\n');

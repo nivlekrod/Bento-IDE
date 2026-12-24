@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { IdeMcpRuntime } from '../../ide-mcp';
+import { testClaudeHooks } from '@bento/test-support';
 import { browserToolHookEntries } from '../../command-mirror';
 import { BrowserToolTap } from './BrowserToolTap';
 import { FlowRecorder } from './FlowRecorder';
@@ -77,7 +78,7 @@ describe('rota do hook do navegador', () => {
     expect(reply.status).toBe(204);
     expect(await reply.text()).toBe('');
     expect(received).toEqual([{ tabId: 'tab-1', body: hook('browser_click', clickResponse) }]);
-    const entries = browserToolHookEntries(auth.browserUrl, auth.headerFile);
+    const entries = browserToolHookEntries(testClaudeHooks.notify(auth.browserUrl, auth.headerFile));
     expect(Object.keys(entries)).toEqual(['PostToolUse']);
     expect(entries['PostToolUse']?.[0]?.['matcher']).toBe('mcp__bento-browser__.*');
     expect(JSON.stringify(entries)).not.toMatch(/updatedInput|permissionDecision/);

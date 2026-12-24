@@ -1,3 +1,4 @@
+import { app } from 'electron';
 import {
   ClaudeEnvStrategyRegistry,
   type IdGenerator,
@@ -14,11 +15,14 @@ import {
   ClaudeAccountLoginRunner,
   ClaudeAccountRuntimeService,
   type ClaudeBinaryResolver,
+  createClaudeExec,
   ElectronSafeStorageVaultAdapter,
   type JsonFileClaudeAccountRepository,
   OAuthClaudeCliStrategy
 } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { systemProcessTrees } from './systemBrowser';
+import { systemArgumentLimit, systemLoginTerminal } from './systemPrograms';
 
 export interface ClaudeAccountsWiringDeps {
   readonly claudeRepo: JsonFileClaudeAccountRepository;
@@ -37,11 +41,13 @@ export interface ClaudeAccountsWiring {
 /** Contas do Claude: cofre, login OAuth e execução (CLI ou API) ligados ao repositório. */
 export function buildClaudeAccounts(deps: ClaudeAccountsWiringDeps): ClaudeAccountsWiring {
   const { claudeRepo, binaryResolver, idGenerator, logger } = deps;
-  const secretVault = new ElectronSafeStorageVaultAdapter(deps.vaultPath);
-  const loginRunner = new ClaudeAccountLoginRunner(
-    deps.claudeProfilesRoot,
-    (binaryName) => binaryResolver.findBinary(binaryName)
-  );
+  const secretVault = new ElectronSafeStorageVaultAdapter(deps.vaultPath, () => app.whenReady());
+  const loginRunner = new ClaudeAccountLoginRunner(deps.claudeProfilesRoot, {
+    findBinary: (binaryName) => binaryResolver.findBinary(binaryName),
+    terminal: systemLoginTerminal,
+    env: process.env
+  });
+  const execClaude = createClaudeExec({ processes: systemProcessTrees, maxPromptBytes: systemArgumentLimit });
   const runtime = new ClaudeAccountRuntimeService({
     resolveCredentials: new ResolveExecutionCredentialsUseCase(
       claudeRepo,
@@ -50,7 +56,7 @@ export function buildClaudeAccounts(deps: ClaudeAccountsWiringDeps): ClaudeAccou
     ),
     secretVault,
     isOAuthDirAuthenticated: (configDir) => loginRunner.isAccountAuthenticated(configDir),
-    strategies: [new OAuthClaudeCliStrategy(binaryResolver), new AnthropicApiStrategy()],
+    strategies: [new OAuthClaudeCliStrategy(binaryResolver, execClaude), new AnthropicApiStrategy()],
     logger
   });
   const ipc = new ClaudeAccountIpcController({

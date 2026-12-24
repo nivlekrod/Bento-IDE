@@ -20,6 +20,7 @@ export {
   OAuthConfigDirStrategy,
   ApiTokenEnvStrategy,
   ClaudeEnvStrategyRegistry,
+  withoutEnvVariable,
   type ClaudeEnvIsolationStrategy,
   type IsolatedExecutionEnv,
   type SecretLookup

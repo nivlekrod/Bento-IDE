@@ -31,7 +31,7 @@ describe('JsonFileClaudeAccountRepository & Vault (Integração em Disco)', () =
     const vaultPath = path.join(dir, 'vault.json');
 
     const repo = new JsonFileClaudeAccountRepository(accountsPath);
-    const vault = new ElectronSafeStorageVaultAdapter(vaultPath);
+    const vault = new ElectronSafeStorageVaultAdapter(vaultPath, async () => undefined);
 
     const labelRes = ClaudeAccountLabel.create('Token Pessoal');
     if (!labelRes.ok) {

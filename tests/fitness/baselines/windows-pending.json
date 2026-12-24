@@ -1,12 +1,4 @@
 [
-  "M3 claude falso é um script sh: claudeCliVersion.spec.ts › roda o binário de verdade; binário que falha dá null",
-  "M3 encerrar o Theia e os filhos sem ps nem grupo: TheiaBackendProcessManager.integration.spec.ts › TheiaBackendProcessManager com um backend falso (R78)",
-  "M3 encerrar o Theia e os filhos sem ps nem grupo: TheiaBackendProcessManager.integration.spec.ts › reapOrphanTheiaBackends com processo real (R78)",
-  "M3 hook sem sh: CommandMirrorHooks.spec.ts › com o Bento fechado, o hook continua mudo, sai com 0 e não segura o comando",
-  "M3 hook sem sh: CommandMirrorHooks.spec.ts › só avisa o Bento: sai com 0, sem nada no stdout ou stderr, e o token fica num arquivo 0600",
-  "M3 hook sem sh: FileTouchLogAdapter.spec.ts › o hook grava só o caminho, na ordem; conteúdo do Write nunca vai para o registro",
-  "M3 hook sem sh: TabClaimsLogAdapter.spec.ts › Write/Edit e Bash gravam caminhos da aba (relativo vira absoluto), nunca o comando nem segredo",
-  "M3 ler a linha de comando dos processos: liveMcpPorts.spec.ts › processos de verdade (/proc)",
   "M4 foto da tela pelo serviço de terminal: SessionSnapshots.spec.ts › grava a tela (sem o Claude, segredo trocado, 0600/0700), mata o tmux e a tela volta; sessão viva nunca é tocada",
   "M4 foto da tela pelo serviço de terminal: SessionSnapshots.spec.ts › terminal fechado perde a foto; fechar a aba e a limpeza da abertura apagam a pasta",
   "M4 hook do PowerShell: regularShellHistory.spec.ts › terminal comum abre pelo roteiro do hook, com o arquivo da aba; sem roteiro cai no shell de login",

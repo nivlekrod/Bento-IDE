@@ -130,9 +130,12 @@ describe('FF-31: lista "Modificados" de uma aba nunca mostra o que outra aba mex
   });
 
   it('o hook do Bash nunca grava o comando, só caminhos que existem e sem URL/credencial', () => {
-    const hook = read(path.join(REVIEW_DIR, 'TabClaimsLogAdapter.ts'));
-    expect(hook).toContain("grep -v -E '://|@'");
-    expect(hook).toContain('[ -e "$p" ]');
+    const linux = read(path.join(MAIN_DIR, 'platform/linuxClaudeHooks.ts'));
+    expect(linux).toContain("grep -v -E '://|@'");
+    expect(linux).toContain('[ -e "$p" ]');
+    const windows = read(path.join(MAIN_DIR, 'platform/claudeHooks.ts'));
+    expect(windows).toContain("-match '://|@|");
+    expect(windows).toContain('[IO.File]::Exists($full)');
   });
 });
 
@@ -221,7 +224,10 @@ describe('FF-36: espelho de comandos só observa o Claude', () => {
   const sources = ['CommandMirrorHooks.ts', 'CommandMirror.ts', 'MirrorRun.ts', 'OutputPump.ts', 'ClaudeTaskOutputs.ts'].map((name) => read(path.join(MIRROR_DIR, name)));
 
   it('o hook nunca reescreve o comando nem decide permissão, e a rota responde sem corpo', () => {
-    expect(sources.join('\n')).not.toMatch(/updatedInput|permissionDecision|hookSpecificOutput/);
+    const hooks = ['platform/claudeHooks.ts', 'platform/linuxClaudeHooks.ts'].map((name) => read(path.join(MAIN_DIR, name)));
+    expect([...sources, ...hooks].join('\n')).not.toMatch(/updatedInput|permissionDecision|hookSpecificOutput/);
+    // O Claude só recebe hook escrito pelo `ClaudeHooks` do sistema.
+    expect(sources.join('\n')).not.toContain("type: 'command'");
     const browserTap = read(path.join(MAIN_DIR, 'features/browser-flows/infrastructure/BrowserToolTap.ts'));
     expect(browserTap).not.toMatch(/updatedInput|permissionDecision|hookSpecificOutput|updatedMCPToolOutput/);
     const server = read(path.join(MAIN_DIR, 'features/ide-mcp/infrastructure/IdeMcpHttpServer.ts'));

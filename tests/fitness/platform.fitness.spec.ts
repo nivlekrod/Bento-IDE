@@ -41,6 +41,33 @@ describe('FF-85: programa com filhos só é encerrado por quem conhece o sistema
   });
 });
 
+describe('FF-86: programa de fundo abre direto, sem shell e sem janela piscando', () => {
+  const opensProgram = /\b(?:spawn|spawnSync|execFile|execFileSync|execFileAsync)\(/;
+  const sources = productionSources().filter((file) => file.rel.startsWith('packages/'));
+
+  it('nunca `shell: true` (quem passa pelo cmd.exe reinterpreta aspas, % e &) nem `wmic`, que o Windows 11 já não traz', () => {
+    expect(sources.filter((file) => /\bshell: true\b|\bwmic\b|\bexecSync\(/i.test(file.content)).map((file) => file.rel)).toEqual([]);
+  });
+
+  it('quem abre programa pede `windowsHide`; os que só rodam no Linux estão na lista, que só diminui', () => {
+    const visible = sources.filter((file) => opensProgram.test(file.content) && !/windowsHide|\.spawnOptions\b/.test(file.content));
+    expectWithinBaseline(
+      'visible-programs',
+      visible.map((file) => file.rel)
+    );
+  });
+});
+
+describe('FF-87: sessão de terminal é descrita por programa e argumentos', () => {
+  it('roteiro de `sh` (`kind: posix`) só em quem ainda não tem o equivalente do Windows, e a lista só diminui', () => {
+    const creators = productionSources().filter((file) => /kind: 'posix',/.test(file.content));
+    expectWithinBaseline(
+      'posix-sessions',
+      creators.map((file) => file.rel)
+    );
+  });
+});
+
 describe('FF-82: o repositório abre e roda no Windows e no Linux', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf-8' }).split('\0').filter(Boolean);
 

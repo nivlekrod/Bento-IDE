@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import { safeStorage } from 'electron';
 import { type SecretVaultGateway } from '@bento/core-domain';
 import {
@@ -8,20 +7,27 @@ import {
   encryptedVaultFileSchema
 } from './ClaudeAccountRegistrySchema';
 import { isFileNotFound } from '../../../shared/fsErrors';
-
+import { writeJsonAtomically } from '../../../shared/jsonFile';
 
 export class ElectronSafeStorageVaultAdapter implements SecretVaultGateway {
   private readonly fallbackKey = crypto.randomBytes(32);
 
-  public constructor(private readonly vaultFilePath: string) {}
+  /**
+   * `whenReady`: no Windows a cifra do sistema (DPAPI) só responde com o app pronto. Antes disso a
+   * chave cairia na cifra temporária, que só este processo abre.
+   */
+  public constructor(
+    private readonly vaultFilePath: string,
+    private readonly whenReady: () => Promise<unknown>
+  ) {}
 
   public async storeSecret(accountId: string, secretValue: string): Promise<void> {
     const data = await this.readVault();
     const encrypted = this.encrypt(secretValue);
-    await this.writeVault({
+    await writeJsonAtomically(this.vaultFilePath, {
       version: 1,
       entries: { ...data.entries, [accountId]: encrypted }
-    });
+    } satisfies EncryptedVaultFile);
   }
 
   public async readSecret(accountId: string): Promise<string | null> {
@@ -40,7 +46,7 @@ export class ElectronSafeStorageVaultAdapter implements SecretVaultGateway {
     }
     const nextEntries = { ...data.entries };
     delete nextEntries[accountId];
-    await this.writeVault({ version: 1, entries: nextEntries });
+    await writeJsonAtomically(this.vaultFilePath, { version: 1, entries: nextEntries } satisfies EncryptedVaultFile);
   }
 
   private encrypt(plainText: string): string {
@@ -89,6 +95,7 @@ export class ElectronSafeStorageVaultAdapter implements SecretVaultGateway {
   }
 
   private async readVault(): Promise<EncryptedVaultFile> {
+    await this.whenReady();
     try {
       const raw = await fs.readFile(this.vaultFilePath, 'utf-8');
       return encryptedVaultFileSchema.parse(JSON.parse(raw));
@@ -98,19 +105,5 @@ export class ElectronSafeStorageVaultAdapter implements SecretVaultGateway {
       }
       throw error;
     }
-  }
-
-  private async writeVault(payload: EncryptedVaultFile): Promise<void> {
-    const parentDir = path.dirname(this.vaultFilePath);
-    await fs.mkdir(parentDir, { recursive: true, mode: 0o700 });
-    const tempPath = path.join(
-      parentDir,
-      `.${path.basename(this.vaultFilePath)}.${crypto.randomUUID()}.tmp`
-    );
-    await fs.writeFile(tempPath, `${JSON.stringify(payload, null, 2)}\n`, {
-      encoding: 'utf-8',
-      mode: 0o600
-    });
-    await fs.rename(tempPath, this.vaultFilePath);
   }
 }

@@ -1,5 +1,5 @@
-import { buildIdeGuidance, competingBrowserArgs, type ToolsSettingsDto, worktreeDenyRules } from '@bento/core-domain';
-import { shellQuote } from './TmuxCliSessionAdapter';
+import { buildIdeGuidance, competingBrowserArgs, type SessionCommand, type ToolsSettingsDto, worktreeDenyRules } from '@bento/core-domain';
+import { programCall } from '../../../shared/programCall';
 
 export interface ConversationFlags {
   /** Conversa da aba a retomar (`--resume`); null = `--continue` da pasta. */
@@ -35,18 +35,21 @@ export function buildClaudeCommand(
   mcpConfig: string | null,
   settings: ToolsSettingsDto,
   options: ClaudeCommandOptions = {}
-): string {
+): SessionCommand {
   const { resume = false, resumeId = null, sessionId = null } = options;
   const flags = claudeFlags(mcpConfig, settings, options);
   // Pedido inicial (`open_tab`) logo depois do binário: as listas (`--disallowedTools`) comeriam o que viesse depois.
   const prompt = options.initialPrompt ? [options.initialPrompt] : [];
-  const fresh = [claudeBin, ...prompt, ...(sessionId ? ['--session-id', sessionId] : []), ...flags].map(shellQuote).join(' ');
-  if (resume && resumeId) {
-    const notice = `printf '\\n%s\\n\\n' ${shellQuote(RESUME_FAILED_NOTICE)}`;
-    return `${[claudeBin, '--resume', resumeId, ...flags].map(shellQuote).join(' ')} || { ${notice}; ${fresh}; }`;
+  const fresh = programCall(claudeBin, [...prompt, ...(sessionId ? ['--session-id', sessionId] : []), ...flags]);
+  if (!resume) {
+    return { kind: 'program', run: fresh };
   }
   // Sem conversa para continuar (pasta ou conta trocada), o CLI sai com erro: abre uma nova.
-  return resume ? `${[claudeBin, '--continue', ...flags].map(shellQuote).join(' ')} || ${fresh}` : fresh;
+  return {
+    kind: 'program',
+    run: programCall(claudeBin, [...(resumeId ? ['--resume', resumeId] : ['--continue']), ...flags]),
+    fallback: { run: fresh, notice: resumeId ? RESUME_FAILED_NOTICE : null }
+  };
 }
 
 function claudeFlags(

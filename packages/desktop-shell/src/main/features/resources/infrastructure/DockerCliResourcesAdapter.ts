@@ -172,7 +172,7 @@ export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGa
     if (!isAllowedDockerCommand(args)) {
       throw new Error(`Comando do Docker fora da lista: ${args.slice(0, 2).join(' ')}`);
     }
-    const { stdout } = await execFileAsync(this.dockerBinary, [...args], { timeout, maxBuffer: 16 * 1024 * 1024 });
+    const { stdout } = await execFileAsync(this.dockerBinary, [...args], { timeout, maxBuffer: 16 * 1024 * 1024, windowsHide: true });
     return stdout;
   }
 
@@ -180,6 +180,6 @@ export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGa
     if (!isAllowedDockerCommand(args)) {
       throw new Error(`Comando do Docker fora da lista: ${args.slice(0, 2).join(' ')}`);
     }
-    return spawn(this.dockerBinary, [...args], { stdio: ['ignore', 'pipe', 'ignore'] });
+    return spawn(this.dockerBinary, [...args], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
   }
 }

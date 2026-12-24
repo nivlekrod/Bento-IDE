@@ -47,7 +47,9 @@ export type {
 } from './domain/WorktreeGateway';
 export type {
   TerminalSessionGateway,
-  EnsureTerminalSessionRequest
+  EnsureTerminalSessionRequest,
+  ProgramCall,
+  SessionCommand
 } from './domain/TerminalSessionGateway';
 export type { TaskTabRepository } from './domain/TaskTabRepository';
 export { baseSessionName, claudeSessionName, COMMAND_SESSION_LIMIT, commandSessionName, commandSessionsOverLimit, isCommandSessionOf, sessionsOfTab } from './domain/TabSessions';

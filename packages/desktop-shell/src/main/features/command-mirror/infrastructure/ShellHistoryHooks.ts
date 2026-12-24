@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { singleQuote } from '../../code-review';
+import { singleQuote } from '../../../shared/posixShell';
 
 /**
  * Hooks do terminal comum da aba (R71): gravam comando, pasta e código de saída num arquivo da aba

@@ -68,9 +68,9 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
   windowsPending('M4', 'foto da tela pelo serviço de terminal').it('grava a tela (sem o Claude, segredo trocado, 0600/0700), mata o tmux e a tela volta; sessão viva nunca é tocada', async () => {
     const { dir, socket, tab, adapter, snapshots, tmux } = setup();
     const base = { workingDirectory: dir, tabIndex: 1, portOffset: 0 };
-    await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: "printf 'tela-antes-6070 hunter2-qa\\n'; exec sleep 600" });
-    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd1`, command: 'echo saida-cmd-6070', keepOutputOnExit: true });
-    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_claude`, command: 'echo claude-6070; exec sleep 600' });
+    await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: { kind: 'posix', script: "printf 'tela-antes-6070 hunter2-qa\\n'; exec sleep 600" } });
+    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd1`, command: { kind: 'posix', script: 'echo saida-cmd-6070' }, keepOutputOnExit: true });
+    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_claude`, command: { kind: 'posix', script: 'echo claude-6070; exec sleep 600' } });
     // O comando termina um pouco depois de escrever; a tela só para de mudar com o painel já morto.
     const dead = () => tmux('list-panes', '-t', `${TAB_SESSION}_cmd1`, '-F', '#{pane_dead}').trim();
     await vi.waitFor(() => expect(dead()).toBe('1'), { timeout: 10_000, interval: 100 });
@@ -110,8 +110,8 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
   windowsPending('M4', 'foto da tela pelo serviço de terminal').it('terminal fechado perde a foto; fechar a aba e a limpeza da abertura apagam a pasta', async () => {
     const { dir, adapter, snapshots } = setup();
     const base = { workingDirectory: dir, tabIndex: 1, portOffset: 0 };
-    await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: "echo base-6071; exec sleep 600" });
-    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd2`, command: 'echo cmd-6071', keepOutputOnExit: true });
+    await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: { kind: 'posix', script: "echo base-6071; exec sleep 600" } });
+    await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd2`, command: { kind: 'posix', script: 'echo cmd-6071' }, keepOutputOnExit: true });
     await wait(400);
     expect(await snapshots.capture()).toBe(2);
     await adapter.killSession(`${TAB_SESSION}_cmd2`);

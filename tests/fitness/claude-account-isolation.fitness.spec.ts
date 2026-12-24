@@ -30,7 +30,9 @@ describe('FF-04: Segurança e Isolamento Multi-Conta Claude (CLAUDE_CONFIG_DIR v
 
     const dirtyBaseEnv = {
       PATH: '/usr/bin',
-      ANTHROPIC_API_KEY: 'sk-ant-should-never-leak-into-oauth'
+      ANTHROPIC_API_KEY: 'sk-ant-should-never-leak-into-oauth',
+      // No Windows o nome não diferencia maiúsculas: é a mesma variável para o Claude.
+      Anthropic_Api_Key: 'sk-ant-should-never-leak-into-oauth'
     };
     const emptyLookup = { readSecret: async () => null };
 
@@ -43,6 +45,7 @@ describe('FF-04: Segurança e Isolamento Multi-Conta Claude (CLAUDE_CONFIG_DIR v
       return;
     }
 
+    expect(JSON.stringify([envA.value.env, envB.value.env])).not.toContain('sk-ant');
     expect(envA.value.env['ANTHROPIC_API_KEY']).toBeUndefined();
     expect(envB.value.env['ANTHROPIC_API_KEY']).toBeUndefined();
     expect(envA.value.env['CLAUDE_CONFIG_DIR']).toBe(

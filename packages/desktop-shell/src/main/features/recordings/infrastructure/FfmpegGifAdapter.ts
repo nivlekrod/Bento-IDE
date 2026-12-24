@@ -53,7 +53,7 @@ export class FfmpegGifAdapter {
       await execFileAsync(
         binary,
         ['-v', 'error', '-y', '-i', video, '-r', String(options.fps), '-vf', `scale=min(${options.width}\\,iw):-2`, path.join(workDir, 'f-%05d.png')],
-        { timeout: 300_000 }
+        { timeout: 300_000, windowsHide: true }
       ).catch((error: unknown) => {
         const stderr = (error as { stderr?: unknown }).stderr;
         throw new Error(`ffmpeg não leu o vídeo${typeof stderr === 'string' && stderr.trim() ? `: ${stderr.trim().split('\n')[0] ?? ''}` : '.'}`);

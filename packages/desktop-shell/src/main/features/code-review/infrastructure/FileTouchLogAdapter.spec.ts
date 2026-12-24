@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { expectMode, windowsPending } from '@bento/test-support';
+import { expectMode, runClaudeHook, testClaudeHooks } from '@bento/test-support';
+import { type ClaudeHook } from '../../../shared/claudeHooks';
 import { FileTouchLogAdapter, parseTouchLog, relativeInside } from './FileTouchLogAdapter';
 
 const tempDirs: string[] = [];
@@ -14,28 +14,22 @@ async function tempDir(): Promise<string> {
   return dir;
 }
 
-/** Roda o comando do hook como o Claude faz: `sh -c`, payload JSON no stdin. */
-async function runHook(command: string, payload: unknown): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    const child = execFile('/bin/sh', ['-c', command], (error) => (error ? reject(error) : resolve()));
-    child.stdin?.end(JSON.stringify(payload));
-  });
-}
-
 afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
 });
 
 describe('registro de arquivos tocados pelo Claude (hook PostToolUse)', () => {
-  windowsPending('M3', 'hook sem sh').it('o hook grava só o caminho, na ordem; conteúdo do Write nunca vai para o registro', async () => {
+  it('o hook grava só o caminho, na ordem; conteúdo do Write nunca vai para o registro', async () => {
     const [baseDir, worktree] = [await tempDir(), await tempDir()];
-    const log = new FileTouchLogAdapter(baseDir);
+    const log = new FileTouchLogAdapter(baseDir, testClaudeHooks);
     const settings = (await log.hookSettings(worktree)) as {
-      PostToolUse: Array<{ matcher: string; hooks: Array<{ command: string }> }>;
+      PostToolUse: Array<{ matcher: string; hooks: [ClaudeHook] }>;
     };
     const entry = settings.PostToolUse[0];
     expect(entry?.matcher).toBe('Write|Edit|MultiEdit|NotebookEdit');
-    const command = entry?.hooks[0]?.command ?? '';
+    const run = async (payload: unknown): Promise<void> => {
+      expect(await runClaudeHook(entry?.hooks[0] as ClaudeHook, payload)).toMatchObject({ code: 0, stdout: '', stderr: '' });
+    };
 
     const write = (file: string, content: string) => ({
       session_id: 's',
@@ -44,11 +38,11 @@ describe('registro de arquivos tocados pelo Claude (hook PostToolUse)', () => {
       tool_name: 'Write',
       tool_input: { file_path: path.join(worktree, file), content }
     });
-    await runHook(command, write('b.ts', 'segredo "file_path": "/outro.ts"'));
-    await runHook(command, write('relatório mensal.ts', 'x'));
-    await runHook(command, write('b.ts', 'de novo'));
-    await runHook(command, { tool_name: 'NotebookEdit', tool_input: { notebook_path: path.join(worktree, 'n.ipynb') } });
-    await runHook(command, { tool_name: 'Bash', tool_input: { command: 'ls' } });
+    await run(write('b.ts', 'segredo "file_path": "/outro.ts"'));
+    await run(write('relatório mensal.ts', 'x'));
+    await run(write('b.ts', 'de novo'));
+    await run({ tool_name: 'NotebookEdit', tool_input: { notebook_path: path.join(worktree, 'n.ipynb') } });
+    await run({ tool_name: 'Bash', tool_input: { command: 'ls' } });
 
     const raw = await fs.readFile(log.logPath(worktree), 'utf-8');
     expect(raw).not.toContain('segredo');
@@ -62,7 +56,7 @@ describe('registro de arquivos tocados pelo Claude (hook PostToolUse)', () => {
   });
 
   it('cada pasta de aba tem o próprio registro (sem vazar entre abas)', async () => {
-    const log = new FileTouchLogAdapter(await tempDir());
+    const log = new FileTouchLogAdapter(await tempDir(), testClaudeHooks);
     expect(log.logPath('/w/aba-1')).not.toBe(log.logPath('/w/aba-2'));
   });
 

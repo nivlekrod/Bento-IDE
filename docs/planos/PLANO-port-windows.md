@@ -42,7 +42,7 @@ Electron main ─ BrokerSessionAdapter ─────────┴─ \\.\pip
 
 Dentro do app seria menos código, mas fechar ou atualizar o Bento mataria os Claudes (`PLANO-terminal-proprio.md`, `PLANO-persistencia-sessoes.md`). O serviço roda de uma cópia na pasta de dados para não travar o instalador.
 
-A porta `TerminalSessionGateway` recebe hoje `command` como script de `sh`. Vira descrição estruturada (programa, argumentos, alternativa, "depois abre shell"), e cada adaptador traduz. No Linux o script gerado tem de sair idêntico ao atual.
+A porta `TerminalSessionGateway` recebe `command` como descrição estruturada (`SessionCommand`: programa, argumentos, alternativa; no fim a sessão continua num shell), e cada adaptador traduz. No Linux o script gerado saiu idêntico ao anterior (1024 combinações comparadas). Espelho, "Rodar de novo" e histórico ainda pedem roteiro de `sh` (`kind: 'posix'`, FF-87) e mudam no M4.
 
 ## 4. Marcos
 
@@ -55,8 +55,14 @@ Remoção segura (`WorktreeRemover`, já entregue com o M1 porque o CI precisou 
 Pronto: teste com junction real prova o alvo intacto em todos os caminhos de remoção.
 
 ### M3. Claude, cofre, MCP e processos
-Localizador do Claude, login, Theia pelo `ProcessTrees`, hooks HTTP, comando estruturado, cofre depois do `whenReady`, `EACCES` nas portas.
+Localizador do Claude, login, Theia pelo `ProcessTrees`, hooks sem shell, comando estruturado, cofre depois do `whenReady`, `EACCES` nas portas.
 Pronto: nenhum `spawn` dá `EINVAL`, matar o pai leva os netos, script do Linux idêntico.
+
+Como ficou:
+- Hook do espelho: `curl.exe` do Windows na forma sem shell (`args`, Claude Code 2.1.139+), com uma segunda leitura de arquivo que garante saída 0 com o Bento fechado (cerca de 35 ms). O tipo `http` ficou de fora: mostra erro na conversa quando o Bento está fechado e levaria o token na configuração.
+- Hook dos arquivos tocados: PowerShell em segundo plano (`async`), embutido no comando, sem arquivo `.ps1` que uma política de execução barraria.
+- Pedido do chat maior que a linha de comando do Windows (32 mil caracteres) vai pela entrada padrão.
+- Falta provar com o Claude Code de verdade: não estava instalado na máquina do port.
 
 ### M4. Terminal e espelho de comandos
 `bento-mux`, adaptadores, Theia, hooks de PowerShell, `@xterm/headless`.
@@ -79,4 +85,4 @@ A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada 
 
 - Parear comando do Claude com o arquivo de saída sem `/proc` (M4).
 - Encerrar o `conhost` que sobra na saída natural (M4); reserva: `conpty.dll`.
-- Hook `type: "http"` com resposta 204 vazia (M3).
+- Linha de comando do Claude da aba (guia, hooks e pedido do `open_tab`) contra o limite de 32 mil caracteres (M4); reserva: `--settings` por arquivo.

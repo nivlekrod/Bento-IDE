@@ -1,3 +1,20 @@
+/** Programa e argumentos, sem shell no meio: quem abre é que sabe citar no sistema dele. */
+export interface ProgramCall {
+  readonly program: string;
+  readonly args: ReadonlyArray<string>;
+}
+
+/** O que a sessão roda ao nascer; cada adaptador traduz para o sistema dele. */
+export type SessionCommand =
+  /** Roda o programa; se ele sair com erro, avisa e roda o `fallback`. No fim a sessão continua num shell. */
+  | {
+      readonly kind: 'program';
+      readonly run: ProgramCall;
+      readonly fallback?: { readonly run: ProgramCall; readonly notice: string | null };
+    }
+  /** Roteiro de `sh`: só existe no Linux. */
+  | { readonly kind: 'posix'; readonly script: string };
+
 export interface EnsureTerminalSessionRequest {
   readonly sessionName: string;
   readonly workingDirectory: string;
@@ -8,7 +25,7 @@ export interface EnsureTerminalSessionRequest {
   /** Variáveis removidas do ambiente do comando inicial. */
   readonly unsetEnvironment?: ReadonlyArray<string>;
   /** Comando inicial da sessão; ausente = shell padrão do tmux. */
-  readonly command?: string;
+  readonly command?: SessionCommand;
   /** Ao sair o comando, a tela fica com a saída e sem processo nenhum (`remain-on-exit` do tmux). */
   readonly keepOutputOnExit?: boolean;
   /**

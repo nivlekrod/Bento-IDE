@@ -28,6 +28,10 @@ describe('parseCommandHookEvent', () => {
     expect(parseCommandHookEvent({ ...BASE, hook_event_name: 'PostToolUse', tool_response: { stdout: '', backgroundTaskId: 'b8xk2' } })).toMatchObject({ background: true, backgroundTaskId: 'b8xk2' });
   });
 
+  it('no Windows o comando pode vir da ferramenta PowerShell, com os mesmos campos', () => {
+    expect(parseCommandHookEvent({ ...BASE, hook_event_name: 'PreToolUse', tool_name: 'PowerShell', cwd: 'C:\\p x', tool_input: { command: 'Get-ChildItem' } })).toMatchObject({ phase: 'start', cwd: 'C:\\p x', command: 'Get-ChildItem' });
+  });
+
   it('recusa outra ferramenta, sessão com caracteres estranhos e corpo vazio', () => {
     expect(parseCommandHookEvent({ ...BASE, hook_event_name: 'PreToolUse', tool_name: 'Write' })).toBeNull();
     expect(parseCommandHookEvent({ ...BASE, hook_event_name: 'PreToolUse', session_id: '../../etc' })).toBeNull();

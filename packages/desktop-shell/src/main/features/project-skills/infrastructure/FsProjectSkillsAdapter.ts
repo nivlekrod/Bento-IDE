@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type CatalogSkill, type InstalledSkillState, isBentoSkillName, type ProjectSkillsGateway } from '@bento/core-domain';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { renameWithRetry } from '../../../shared/renameWithRetry';
 import { type SharedFiles } from '../../../shared/sharedFiles';
 import { addExcludeEntries, linkProjectSkills, removeExcludeEntries } from '../../task-tabs';
 import { readSkillMarker, SKILL_MARKER_FILE, skillFolderHash, skillMarkerContent } from './skillFolder';
@@ -75,7 +76,7 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
       const hash = await skillFolderHash(temp);
       await fs.writeFile(path.join(temp, SKILL_MARKER_FILE), skillMarkerContent(skill.name, { version: skill.version, hash }), 'utf-8');
       await fs.rm(paths.dir, { recursive: true, force: true });
-      await fs.rename(temp, paths.dir);
+      await renameWithRetry(temp, paths.dir);
     } finally {
       await fs.rm(temp, { recursive: true, force: true });
     }
