@@ -6,10 +6,12 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 
-// Porta fixa só em 127.0.0.1, offset exclusivo deste arquivo (R12): 39300 + 2010..2014. Sem Chromium.
+// Porta fixa só em 127.0.0.1, offset exclusivo deste arquivo (R12): 29310..29314. Sem Chromium.
+// Abaixo de 32768: dali para cima o Linux dá a porta a qualquer programa, e o teste a achava ocupada.
+const OFFSET = -9990;
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-registry-'));
-const STORED = 39300 + 2012;
-const OLD = 39300 + 2014;
+const STORED = 39300 + OFFSET + 2;
+const OLD = 39300 + OFFSET + 4;
 
 function connect(port: number): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
@@ -24,7 +26,7 @@ describe('BrowserPreviewRegistry: porta da aba e aviso de uso pela IA', () => {
     processes: testProcessTrees,
     findBinary: async () => '/bin/false',
     profileRoot: root,
-    resolvePortOffset: async () => 2010,
+    resolvePortOffset: async () => OFFSET,
     storedPort: async (tabId) => (tabId === 'viva' ? STORED : null),
     livePorts: async (tabId) => (tabId === 'viva' ? [OLD, STORED] : []),
     emitState: () => undefined,
