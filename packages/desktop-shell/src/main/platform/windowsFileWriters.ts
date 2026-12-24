@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { type Socket } from 'node:net';
 import readline from 'node:readline';
 import { type FileWriters } from '../shared/fileWriters';
+import { WINDOWS_MODULES_ONLY } from '../shared/powerShell';
 import { type Env, windowsPowerShell } from './windowsFolders';
 
 /** Sem pergunta por esse tempo, o ajudante sai; a próxima abre outro. */
@@ -13,6 +14,7 @@ const ANSWER_LIMIT_MS = 15_000;
  * pelo Restart Manager, e abri-lo pelo PowerShell custa mais de 1 s: por isso ele fica aberto.
  */
 const HELPER = `
+${WINDOWS_MODULES_ONLY}
 $OutputEncoding = [Console]::InputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Text;

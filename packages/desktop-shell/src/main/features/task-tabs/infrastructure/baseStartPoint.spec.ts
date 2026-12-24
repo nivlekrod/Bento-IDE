@@ -42,7 +42,8 @@ async function fixture(): Promise<{ readonly root: string; readonly server: stri
   return { root, server, project };
 }
 
-describe('resolveBaseStartPoint (base local ou do servidor, git real)', () => {
+// Vários comandos reais do git por teste: com a máquina cheia passa dos 5 s.
+describe('resolveBaseStartPoint (base local ou do servidor, git real)', { timeout: 20_000 }, () => {
   it('branch local: usa a local, sem aviso', async () => {
     const { project } = await fixture();
     await expect(resolveBaseStartPoint(testGit, project, 'main')).resolves.toEqual({ ref: 'main' });

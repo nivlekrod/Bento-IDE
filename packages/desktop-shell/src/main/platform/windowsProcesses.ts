@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { WINDOWS_MODULES_ONLY } from '../shared/powerShell';
 import { type Env, windowsPowerShell } from './windowsFolders';
 
 const execFileAsync = promisify(execFile);
@@ -20,6 +21,7 @@ const FIELDS = 'ProcessId,ParentProcessId,CommandLine,ExecutablePath';
 const CREATED = "@{ n = 'Created'; e = { if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } } }";
 // UTF-8 na saída: sem isso, pasta de usuário com acento chega trocada e não casa com a do Bento.
 const LIST_SCRIPT =
+  `${WINDOWS_MODULES_ONLY}; ` +
   '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); ' +
   `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Property ${FIELDS},CreationDate | Select-Object ${FIELDS},${CREATED})`;
 

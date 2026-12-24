@@ -1,6 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { afterEach, describe, expect, it } from 'vitest';
-import { testProcessTrees, testRunningProcesses } from '@bento/test-support';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testProcessTrees, testRunningProcesses, windowsOnly } from '@bento/test-support';
 import { createRunningProcesses, splitCommandLine } from './runningProcesses';
 
 describe('linha de comando do Windows em argumentos', () => {
@@ -32,3 +35,16 @@ describe('processos em execução', () => {
     expect((await found?.parent())?.pid).toBe(process.pid);
   }, 20_000);
 });
+
+windowsOnly('os módulos do PowerShell instalados na máquina').it('módulo instalado na máquina não atrasa nem muda a leitura: só valem os do próprio Windows', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-modulo-'));
+  fs.mkdirSync(path.join(folder, 'Outro'));
+  fs.writeFileSync(path.join(folder, 'Outro', 'Outro.psm1'), 'function Get-CimInstance { throw "de outro módulo" }\nfunction ConvertTo-Json { "[]" }\n');
+  vi.stubEnv('PSModulePath', folder);
+  try {
+    expect((await testRunningProcesses.list()).some((item) => item.pid === process.pid)).toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
+    await fs.promises.rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}, 20_000);

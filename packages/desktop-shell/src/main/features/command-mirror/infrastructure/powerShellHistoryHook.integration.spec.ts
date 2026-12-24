@@ -47,8 +47,10 @@ for (const [name, shell] of SHELLS.filter(([, file]) => fs.existsSync(file))) {
       };
       const home = path.basename(sessions.dir);
       fs.mkdirSync(path.join(sessions.dir, 'ação'));
+      // O 5.1 perde, ao digitar, símbolo que não está no teclado (visto no Windows Server 2025 do CI; o 7 não perde).
+      const typed = shell.includes('WindowsPowerShell') ? 'olá ção' : 'olá ✓';
       const lines: ReadonlyArray<readonly [string, string | null]> = [
-        ["echo 'olá ✓'", `ok | 0 | ${home} | echo 'olá ✓'`],
+        [`echo '${typed}'`, `ok | 0 | ${home} | echo '${typed}'`],
         ['cmd /c exit 3', `erro | 3 | ${home} | cmd /c exit 3`],
         [' echo privado', null],
         ['Get-Item C:\\nao-existe-bento', `erro | 1 | ${home} | Get-Item C:\\nao-existe-bento`],

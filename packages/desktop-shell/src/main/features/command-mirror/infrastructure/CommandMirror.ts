@@ -208,8 +208,9 @@ export class CommandMirror {
       this.taken.add(file);
       if (match) {
         remaining.splice(remaining.indexOf(match), 1);
-        this.waiting.delete(match.event.toolUseId);
-        await (match.silent ? Promise.resolve() : this.openRun(match.tabId, match.event, file));
+        // Terminou enquanto os anteriores abriam: o fim dele já mostrou a saída.
+        const stillRunning = this.waiting.delete(match.event.toolUseId);
+        await (match.silent || !stillRunning ? Promise.resolve() : this.openRun(match.tabId, match.event, file));
       }
     }
   }

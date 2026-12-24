@@ -1,6 +1,6 @@
 import { type ClaudeHook, type ClaudeHooks } from '../shared/claudeHooks';
 import { linuxClaudeHooks } from './linuxClaudeHooks';
-import { powerShellText } from '../shared/powerShell';
+import { powerShellText, WINDOWS_MODULES_ONLY } from '../shared/powerShell';
 import { type Env, windowsPowerShell, windowsSystemProgram } from './windowsFolders';
 
 /**
@@ -56,7 +56,7 @@ function windowsClaudeHooks(env: Env): ClaudeHooks {
   const record = (logPath: string, findPaths: string): ClaudeHook => ({
     type: 'command',
     command: windowsPowerShell(env),
-    args: ['-NoProfile', '-NonInteractive', '-Command', `try {${READ_EVENT}\n${findPaths}\n$log = ${powerShellText(logPath)}${APPEND_PATHS}\n} catch { }\nexit 0`],
+    args: ['-NoProfile', '-NonInteractive', '-Command', `try { ${WINDOWS_MODULES_ONLY}${READ_EVENT}\n${findPaths}\n$log = ${powerShellText(logPath)}${APPEND_PATHS}\n} catch { }\nexit 0`],
     timeout: 5,
     async: true
   });

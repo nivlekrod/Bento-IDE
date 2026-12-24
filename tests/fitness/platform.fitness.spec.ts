@@ -60,6 +60,14 @@ describe('FF-86: programa de fundo abre direto, sem shell e sem janela piscando'
   });
 });
 
+describe('FF-90: roteiro de PowerShell do Bento só enxerga os módulos do Windows', () => {
+  it('quem abre o PowerShell em segundo plano começa por WINDOWS_MODULES_ONLY: módulos da máquina já o fizeram passar de 20 s', () => {
+    const scripts = productionSources().filter((file) => /'-NonInteractive'/.test(file.content));
+    expect(scripts.length).toBeGreaterThan(0);
+    expect(scripts.filter((file) => !/\$\{WINDOWS_MODULES_ONLY\}/.test(file.content)).map((file) => file.rel)).toEqual([]);
+  });
+});
+
 describe('FF-88: apagar síncrono funciona em pasta com acento', () => {
   it('nunca `rmSync`: no Windows ele não apaga nem avisa; arquivo sai com `unlinkSync`, pasta com `removeFolderNow`', () => {
     expect(

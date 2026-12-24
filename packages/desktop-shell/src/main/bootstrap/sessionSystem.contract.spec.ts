@@ -111,7 +111,7 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     await vi.waitFor(async () => expect(await sessions.screen('bento_a_cmd1')).toContain('verde'), WAIT);
     fs.writeFileSync(`${file}.done`, '✓ terminou\n');
     await vi.waitFor(async () => expect(await sessions.tabStates.readAll()).toMatchObject([{ session: 'bento_a_cmd1', alive: false }]), WAIT);
-    expect(await sessions.screen('bento_a_cmd1')).toMatch(/começo\r?\n.*meio .*verde[\s\S]*✓ terminou/);
+    expect(await sessions.screen('bento_a_cmd1')).toMatch(/começo *\r?\n.*meio .*verde[\s\S]*✓ terminou/);
     expect([fs.existsSync(file), fs.existsSync(`${file}.done`)]).toEqual([false, false]);
     expect(await sessions.terminals.listSessions()).toEqual(['bento_a_cmd1']);
   });
