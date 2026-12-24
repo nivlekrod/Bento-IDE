@@ -43,18 +43,28 @@ describe('FF-21: direção das camadas e sem ciclos', () => {
   });
 
   it('nenhum import circular entre arquivos', () => {
+    const targets = new Map(sources.map((file) => [file.rel, relativeTargets(file).map((target) => target.rel)]));
+    const comesBack = (start: string): boolean => {
+      const seen = new Set(targets.get(start));
+      for (const rel of seen) {
+        targets.get(rel)?.forEach((next) => seen.add(next));
+      }
+      return seen.has(start);
+    };
+    // Só quem volta a si mesmo está num ciclo; seguir todos os caminhos do projeto levava quase 1 min.
+    const inCycle = new Set([...targets.keys()].filter(comesBack));
     const cycles = new Set<string>();
-    const visit = (file: SourceFile, stack: string[]) => {
-      for (const target of relativeTargets(file)) {
-        const at = stack.indexOf(target.rel);
+    const visit = (rel: string, stack: string[]) => {
+      for (const target of (targets.get(rel) ?? []).filter((item) => inCycle.has(item))) {
+        const at = stack.indexOf(target);
         if (at >= 0) {
-          cycles.add(stack.slice(at).concat(target.rel).join(' -> '));
+          cycles.add(stack.slice(at).concat(target).join(' -> '));
         } else if (stack.length < 25) {
-          visit(target, [...stack, target.rel]);
+          visit(target, [...stack, target]);
         }
       }
     };
-    sources.forEach((file) => visit(file, [file.rel]));
+    inCycle.forEach((rel) => visit(rel, [rel]));
     const normalized = [...cycles].map((cycle) => [...new Set(cycle.split(' -> '))].sort().join(' | '));
     expectWithinBaseline('import-cycles', normalized);
   }, 60_000);
