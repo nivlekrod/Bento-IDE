@@ -1,0 +1,82 @@
+# Port nativo para Windows 10/11 x64
+
+Aprovado em 24/12/2026. Sem WSL, Cygwin, MSYS2 nem `tmux`. O Linux continua como está (`tmux`, AppImage). Branch: `feat/windows-port`.
+
+## 1. O que foi medido (Windows 11, 24/12/2026)
+
+- `git worktree remove --force` atravessa a junction e apaga o conteúdo da pasta original (3 itens viraram 0, git 2.53). `unlink` da junction antes preserva o alvo. `fs.rm` recursivo e `git clean -ffdx` não atravessaram.
+- Symlink de arquivo: `EPERM` sem privilégio. Hardlink funciona no mesmo volume.
+- `rename` por cima de arquivo aberto: `EPERM`. Arquivo apagado e ainda aberto tem `nlink` 0, como no Linux.
+- Antes do port: build e typecheck quebrados (`SessionTimings.tsx` e `sessionTimings.ts` viram o mesmo nome), 137 testes unitários e 8 de fitness falhando.
+- `node-pty` 1.2.0-beta.12 já vem com o Theia, com binário N-API pronto: carrega no Node e no Electron 35 sem recompilar. `useConpty` é ignorado nessa versão (ConPTY é sempre usado).
+- Serviço destacado (`detached`, `windowsHide`) com ConPTY sobrevive a quem o criou, responde por named pipe, e `kill()` leva o shell e o neto.
+- ConPTY do Windows: shell que sai sozinho deixa um `conhost.exe` (25 em 50 ciclos, só nas saídas naturais); com `kill()`, nenhum. A `conpty.dll` do pacote não deixa sobra, mas demora cerca de 3 s para avisar a saída.
+- Hook de PowerShell (`-NoExit -EncodedCommand`, `PSConsoleHostReadLine` + `prompt`): comando, pasta, código de saída e acentos corretos no 7 e no 5.1, sem tocar no perfil.
+- Claude Code no Windows: saída dos comandos em `%TEMP%\claude\<hash>\<sessão>\tasks\<id>.output`; o caminho não aparece na linha de comando do shell.
+
+## 2. Regras do port
+
+- `core-domain` não sabe em que sistema roda: a regra de caminho olha o formato (`C:\`, `\\servidor`) e é testável nos dois.
+- `process.platform` só em `main/platform/` e `main/bootstrap/`. Adaptador recebe o que precisa pronto. → fitness
+- Caminho nativo para o disco; chave canônica (`/`, letra maiúscula, sem diferença de caixa) para comparar, diff, cache e MCP.
+- Junction ou symlink sai por `lstat` + `unlink`, nunca por remoção recursiva.
+- Todo processo de fundo com `windowsHide: true`. Sem `wmic`.
+- Teste que não roda no Windows diz o motivo (`linuxOnly` ou `windowsPending`); a lista de pendentes só diminui. → fitness
+
+## 3. Terminal: serviço externo
+
+```
+Tela do Theia ─ WebSocket ─ backend do Theia ─┐
+Electron main ─ BrokerSessionAdapter ─────────┴─ \\.\pipe\bento-pty-<hash>
+                                                        │ token + versão
+                                             bento-mux (Node, destacado)
+                                              ├ aba      ConPTY → pwsh + hook
+                                              ├ _claude  ConPTY → claude.exe → shell
+                                              └ _cmdN    sem PTY, lê o arquivo de saída
+```
+
+1. O app tenta o pipe; sem resposta, sobe o serviço e apresenta o token.
+2. `create` é idempotente pelo nome; `attach` devolve a tela e depois o fluxo.
+3. Fechar o app não mata sessão. Falha de conexão nunca vira "lista vazia".
+4. Reinício do PC é visto pelo identificador de boot; aí o serviço restaura das fotos.
+
+Dentro do app seria menos código, mas fechar ou atualizar o Bento mataria os Claudes (`PLANO-terminal-proprio.md`, `PLANO-persistencia-sessoes.md`). O serviço roda de uma cópia na pasta de dados para não travar o instalador.
+
+A porta `TerminalSessionGateway` recebe hoje `command` como script de `sh`. Vira descrição estruturada (programa, argumentos, alternativa, "depois abre shell"), e cada adaptador traduz. No Linux o script gerado tem de sair idêntico ao atual.
+
+## 4. Marcos
+
+### M1. Fundação
+`.gitattributes`, colisão de nome, scripts npm, pastas de dados, caminhos no domínio, guarda de caminhos, git único, job de testes em `windows-latest`.
+Pronto: `yarn check:all` e `yarn build` verdes no Windows, com cada teste pulado listado com motivo.
+
+### M2. Git, worktrees, junctions e revisão
+Remoção segura, hardlink para arquivo compartilhado, CRLF, acentos, origem de arquivo.
+Pronto: teste com junction real prova o alvo intacto em todos os caminhos de remoção.
+
+### M3. Claude, cofre, MCP e processos
+Localizador do Claude, login, árvore de processos, hooks HTTP, comando estruturado, cofre depois do `whenReady`, `EACCES` nas portas.
+Pronto: nenhum `spawn` dá `EINVAL`, matar o pai leva os netos, script do Linux idêntico.
+
+### M4. Terminal e espelho de comandos
+`bento-mux`, adaptadores, Theia, hooks de PowerShell, `@xterm/headless`.
+Pronto: a mesma suíte de contrato passa em `tmux` e no serviço; 50 aberturas sem `conhost` sobrando; sessões sobrevivem ao app.
+
+### M5. Navegador, Docker, pacote e CI
+Chrome/Edge/Playwright, memória e disco por aba, volumes do Docker, NSIS e Portable, ícone, `latest.yml`, release conjunta.
+Pronto: instalar, atualizar e desinstalar sem matar sessões; AppImage continua saindo igual.
+
+A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada teste nasce no marco dele.
+
+## 5. Decisões
+
+- A `main` avança a cada marco com CI verde (R24); quem usa Linux recebe os refactors aos poucos.
+- Portable só avisa que há versão nova: o electron-updater cobre apenas NSIS.
+- Sem assinatura digital: o SmartScreen avisa na instalação.
+- 0600/0700 não têm efeito no Windows: vale a proteção da pasta do usuário (R15).
+
+## 6. Pontos incertos
+
+- Parear comando do Claude com o arquivo de saída sem `/proc` (M4).
+- Encerrar o `conhost` que sobra na saída natural (M4); reserva: `conpty.dll`.
+- Hook `type: "http"` com resposta 204 vazia (M3).

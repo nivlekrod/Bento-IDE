@@ -1,0 +1,4 @@
+# LF em todo lugar: com core.autocrlf=true o checkout do Windows vinha em CRLF e quebrava testes e scripts.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
