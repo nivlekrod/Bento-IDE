@@ -15,6 +15,7 @@ const DIST = path.resolve(import.meta.dirname, '../../packages/desktop-shell/dis
 const SETUP = path.join(DIST, 'Bento-IDE-Setup.exe');
 const INSTALLED = path.join(process.env.LOCALAPPDATA, 'Programs', 'bento-ide');
 const BENTO = path.join(INSTALLED, 'bento-ide.exe');
+const SHORTCUT = path.join(process.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs/Bento IDE.lnk');
 const RUNTIME = path.join(process.env.LOCALAPPDATA, 'bento', 'runtime');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'bento instalador-'));
 const probe = path.join(work, 'probe.cjs');
@@ -39,9 +40,10 @@ function sessions(wanted, program = process.execPath) {
 
 /** O desinstalador se copia para outra pasta e devolve na hora. */
 async function uninstall() {
-  run(path.join(INSTALLED, 'Uninstall Bento IDE.exe'), ['/S']);
-  for (let second = 0; second < 90 && fs.existsSync(INSTALLED); second += 1) await new Promise((resolve) => setTimeout(resolve, 1000));
+  run(path.join(INSTALLED, 'Uninstall bento-ide.exe'), ['/S']);
+  for (let second = 0; second < 90 && (fs.existsSync(INSTALLED) || fs.existsSync(SHORTCUT)); second += 1) await new Promise((resolve) => setTimeout(resolve, 1000));
   check(!fs.existsSync(INSTALLED), 'desinstalar tira a pasta do programa');
+  check(!fs.existsSync(SHORTCUT), 'desinstalar tira o atalho');
 }
 
 const copies = () => (fs.existsSync(RUNTIME) ? fs.readdirSync(RUNTIME) : []);
@@ -50,6 +52,7 @@ const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 await buildSessionProbe(probe);
 run(SETUP, ['/S']);
 check(fs.existsSync(BENTO), `instala em silêncio, sem pedir administrador, em ${INSTALLED}`);
+check(fs.existsSync(SHORTCUT), 'o menu Iniciar ganha o atalho "Bento IDE"');
 
 const opened = sessions('bento_instalado', BENTO);
 check(opened.sessions.bento_instalado?.length === 1, 'o Bento instalado abre um terminal');
