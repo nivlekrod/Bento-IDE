@@ -98,7 +98,7 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     await sessions.terminals.ensureSession(request('bento_b', { command: { kind: 'program', run: node(`console.log('VIVA');${FOREVER}`) } }));
     await sessions.terminals.ensureSession(request('bento_a', { command: { kind: 'program', run: { program: path.join(sessions.dir, 'nao-existe'), args: [] } } }));
     await vi.waitFor(async () => expect((await sessions.tabStates.readAll()).find((state) => state.session === 'bento_a')).toMatchObject({ alive: true, shellInFront: true }), WAIT);
-    expect(await sessions.screen('bento_b')).toContain('VIVA');
+    await vi.waitFor(async () => expect(await sessions.screen('bento_b')).toContain('VIVA'), WAIT);
   });
 
   it('arquivo acompanhado: mostra o que chega, fecha com o fim, apaga os dois e deixa a saída na tela sem processo', async () => {
