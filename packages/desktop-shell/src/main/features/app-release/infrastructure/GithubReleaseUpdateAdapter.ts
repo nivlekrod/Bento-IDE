@@ -12,6 +12,8 @@ export interface GithubReleaseUpdateDeps {
   /** Avisa a janela (chip "Bento atualizado · Reiniciar" da barra) que a versão nova está pronta. */
   readonly announce: (version: string) => void;
   readonly logError: (message: string) => void;
+  /** O instalador do Windows reabre o app ao terminar; no Linux, quem reabre é o próprio Bento. */
+  readonly installerReopens?: boolean;
   /** Release rápida ligada em Ferramentas (lida a cada volta, sem reiniciar). */
   readonly hotRelease?: () => Promise<boolean>;
   /** De quanto em quanto tempo olha se é hora de procurar. */
@@ -25,7 +27,7 @@ const HOT_MS = 3 * 60 * 1000;
 
 /**
  * Atualização pelas Releases do GitHub: procura ao abrir e a cada 6 h (3 min com a release rápida), baixa em segundo plano e
- * instala ao fechar o Bento (ou na hora, pelo "Reiniciar agora" da barra). Só age no AppImage.
+ * instala ao fechar o Bento (ou na hora, pelo "Reiniciar agora" da barra). Só age no app empacotado.
  */
 export class GithubReleaseUpdateAdapter {
   private downloaded: string | null = null;
@@ -54,17 +56,20 @@ export class GithubReleaseUpdateAdapter {
 
   /**
    * O Bento sai com `app.exit`, que pula o evento `quit` em que o electron-updater instalaria
-   * sozinho: por isso a instalação é chamada aqui, antes de sair. Síncrona.
+   * sozinho: por isso a instalação é chamada aqui, antes de sair. Síncrona no Linux; no Windows o instalador
+   * segue sozinho. Devolve se é ele quem vai reabrir o app.
    */
-  public installPending(): void {
+  public installPending({ reopen }: { readonly reopen: boolean } = { reopen: false }): boolean {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
     }
-    if (this.downloaded !== null) {
-      this.downloaded = null;
-      this.deps.updater.install(true, false);
+    if (this.downloaded === null) {
+      return false;
     }
+    this.downloaded = null;
+    const reopens = reopen && this.deps.installerReopens === true;
+    return this.deps.updater.install(true, reopens) && reopens;
   }
 
   /** Com a release rápida, procura a cada volta; sem ela, só depois de 6 h da última vez. */

@@ -2,31 +2,28 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { windowsPending } from '@bento/test-support';
-import { DuDiskUsageAdapter, parseDuKilobytes } from './DuDiskUsageAdapter';
+import { testFolderMeasure } from '@bento/test-support';
+import { FolderDiskUsageAdapter } from './FolderDiskUsageAdapter';
 
-describe('parseDuKilobytes', () => {
-  it('lê o total do du em bytes', () => {
-    expect(parseDuKilobytes('804\t/tmp/root\n')).toBe(804 * 1024);
-    expect(parseDuKilobytes('')).toBeNull();
-  });
-});
-
-windowsPending('M5', 'medir pasta sem du').describe('DuDiskUsageAdapter com du real', () => {
+describe('FolderDiskUsageAdapter com o medidor real da máquina', () => {
+  let base: string;
   let root: string;
   beforeAll(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-du-'));
-    fs.mkdirSync(path.join(root, 'src'));
+    base = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-disco ação-'));
+    root = path.join(base, 'raiz');
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
     fs.mkdirSync(path.join(root, 'worktrees/a'), { recursive: true });
+    fs.mkdirSync(path.join(base, 'fora'));
     fs.writeFileSync(path.join(root, 'src/f'), Buffer.alloc(300_000, 1));
     fs.writeFileSync(path.join(root, 'worktrees/a/g'), Buffer.alloc(600_000, 1));
-    fs.symlinkSync('/usr', path.join(root, 'node_modules'));
+    fs.writeFileSync(path.join(base, 'fora/h'), Buffer.alloc(900_000, 1));
+    fs.symlinkSync(path.join(base, 'fora'), path.join(root, 'node_modules'), 'junction');
   });
-  afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('mede depois do primeiro pedido, sem seguir links e sem a pasta excluída, e guarda em cache', async () => {
     let now = 0;
-    const adapter = new DuDiskUsageAdapter('/usr/bin/du', () => now);
+    const adapter = new FolderDiskUsageAdapter(testFolderMeasure, () => now);
     const request = { directory: root, exclude: [path.join(root, 'worktrees')] };
 
     expect((await adapter.sizesOf([request])).get(root)).toBeNull();
@@ -43,5 +40,13 @@ windowsPending('M5', 'medir pasta sem du').describe('DuDiskUsageAdapter com du r
     await adapter.sizesOf([request]);
     await adapter.idle();
     expect((await adapter.sizesOf([request])).get(root) ?? 0).toBeGreaterThan(size);
+  });
+
+  it('pasta que sumiu fica sem tamanho, em vez de zero', async () => {
+    const gone = path.join(base, 'sumiu');
+    const adapter = new FolderDiskUsageAdapter(testFolderMeasure);
+    await adapter.sizesOf([{ directory: gone, exclude: [] }]);
+    await adapter.idle();
+    expect((await adapter.sizesOf([{ directory: gone, exclude: [] }])).get(gone)).toBeNull();
   });
 });

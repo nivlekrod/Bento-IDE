@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findTestFfmpeg, windowsPending } from '@bento/test-support';
+import { fakeProgram, findTestFfmpeg } from '@bento/test-support';
 import { FfmpegGifAdapter, findPlaywrightFfmpeg } from './FfmpegGifAdapter';
 import { ensureRecordingsFolder } from './RecordingsFolder';
 
@@ -38,9 +38,8 @@ describe('FfmpegGifAdapter', () => {
     await expect(new FfmpegGifAdapter(async () => null).fromVideo('a.webm', 'a.gif', { fps: 8, width: 640 })).rejects.toThrow('playwright install ffmpeg');
   });
 
-  windowsPending('M5', 'ffmpeg falso é um script sh').it('vídeo inválido vira erro do ffmpeg, sem deixar pasta temporária', async () => {
-    const fake = path.join(dir, 'ffmpeg-falso');
-    fs.writeFileSync(fake, '#!/bin/sh\necho "Invalid data found" >&2\nexit 1\n', { mode: 0o755 });
+  it('vídeo inválido vira erro do ffmpeg, sem deixar pasta temporária', async () => {
+    const fake = fakeProgram(path.join(dir, 'ffmpeg-falso'), "fs.writeSync(2, 'Invalid data found\\n'); process.exit(1);");
     await expect(new FfmpegGifAdapter(async () => fake).fromVideo('x.webm', path.join(dir, 'x.gif'), { fps: 8, width: 640 })).rejects.toThrow('Invalid data');
   });
 });

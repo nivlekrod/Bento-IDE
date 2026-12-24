@@ -81,6 +81,15 @@ Como ficou:
 Memória e disco por aba, volumes do Docker, NSIS e Portable, ícone, `latest.yml`, release conjunta.
 Pronto: instalar, atualizar e desinstalar sem matar sessões; AppImage continua saindo igual.
 
+Como ficou:
+- O instalador do electron-builder encerra todo programa aberto da pasta dele. O que vive mais que o app roda de uma cópia em `%LOCALAPPDATA%\bento\runtime\<versão>` (R83).
+- Serviço de outra versão do protocolo é encerrado e trocado na próxima abertura; as abas voltam das fotos.
+- `node-pty` vai por `win.extraResources`, e não por `asarUnpack`: o electron-builder não tira do asar o que está fora de `packages/desktop-shell`. O resultado é o mesmo, e o AppImage não o leva.
+- Portable usa o mesmo ↺ laranja (R75), que abre a página de download.
+- Caminho de volume do Docker é traduzido uma vez, na leitura (`hostPathOf`), e só em projeto do Windows. `DOCKER_HOST` e o pipe ficam por conta do `docker` do sistema.
+- Memória por `Win32_Process` e disco por `robocopy` em modo de lista, que não segue junction.
+- `yarn ci:verify-installer` prova no CI o "Pronto" acima, sem janela.
+
 A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada teste nasce no marco dele.
 
 ## 5. Decisões

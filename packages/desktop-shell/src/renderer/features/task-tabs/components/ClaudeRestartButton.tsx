@@ -18,7 +18,7 @@ export function claudeReopenReason(claudeCli: ClaudePanelState): string | null {
 export interface ClaudeRestartButtonProps {
   readonly claudeCli: ClaudePanelState;
   /** Versão nova do Bento baixada: o único aviso dela é este ↺ (R75). */
-  readonly appUpdate: Pick<AppUpdateState, 'pending' | 'restarting' | 'error' | 'restartNow'>;
+  readonly appUpdate: Pick<AppUpdateState, 'pending' | 'byHand' | 'restarting' | 'error' | 'restartNow'>;
 }
 
 /**
@@ -27,12 +27,12 @@ export interface ClaudeRestartButtonProps {
  * atualização (o clique reabre na mesma conversa). Nada é automático.
  */
 export function ClaudeRestartButton({ claudeCli, appUpdate }: ClaudeRestartButtonProps) {
-  const { pending, restarting, error, restartNow } = appUpdate;
+  const { pending, byHand, restarting, error, restartNow } = appUpdate;
   if (pending) {
     return (
       <ToolbarButton
         icon={<RotateCcw size={12} strokeWidth={1.6} />}
-        title={restartTooltip({ pending, restarting, error })}
+        title={restartTooltip({ pending, byHand, restarting, error })}
         onClick={restartNow}
         testId="restart-claude-cli-button"
         tone="warning"

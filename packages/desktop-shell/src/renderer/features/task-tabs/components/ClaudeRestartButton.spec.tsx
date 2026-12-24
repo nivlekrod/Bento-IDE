@@ -7,7 +7,7 @@ function cli(patch: Partial<ClaudePanelState>): ClaudePanelState {
   return { browserOutdated: false, toolsOutdated: null, restartTerminal: () => undefined, reopenTerminalKeepingConversation: () => undefined, ...patch } as unknown as ClaudePanelState;
 }
 
-const UP_TO_DATE: ClaudeRestartButtonProps['appUpdate'] = { pending: null, restarting: false, error: null, restartNow: () => undefined };
+const UP_TO_DATE: ClaudeRestartButtonProps['appUpdate'] = { pending: null, byHand: false, restarting: false, error: null, restartNow: () => undefined };
 
 function render(patch: Partial<ClaudePanelState>, appUpdate: Partial<ClaudeRestartButtonProps['appUpdate']> = {}): string {
   return renderToStaticMarkup(<ClaudeRestartButton claudeCli={cli(patch)} appUpdate={{ ...UP_TO_DATE, ...appUpdate }} />);
@@ -36,6 +36,10 @@ describe('Versão nova do Bento baixada: o aviso é só o ↺ (R75)', () => {
     const html = render({}, { pending: '0.1.46' });
     expect(html).toContain('amber');
     expect(html).toContain('Bento v0.1.46 pronto. Clique para reiniciar o Bento no mesmo lugar (terminais e Claude seguem rodando).');
+  });
+
+  it('no Portable, que não se troca sozinho, a dica é a da página de download', () => {
+    expect(render({}, { pending: '0.1.46', byHand: true })).toContain('Bento v0.1.46 disponível. Clique para abrir a página de download.');
   });
 
   it('vence o aviso do Claude desatualizado, que volta depois do reinício', () => {

@@ -34,7 +34,7 @@ import { linkWorktreeCompose } from './linkWorktreeCompose';
 import { systemRunningProcesses } from './systemBrowser';
 import { systemGit } from './systemGit';
 import { systemClaudeHooks } from './systemPrograms';
-import { systemSessions } from './systemSessions';
+import { systemOutlivingLaunch, systemSessions } from './systemSessions';
 
 export interface ClaudeTerminalWiringDeps {
   readonly terminalGateway: SessionTerminals;
@@ -177,6 +177,7 @@ function buildIdeTools(
     outsideFiles,
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
     commandHooks: commandHook,
+    outlive: systemOutlivingLaunch,
     launchNotice: deps.launches.notice,
     ...(deps.tabs ? { tabs: deps.tabs } : {}),
     recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, workspaceRepo: deps.workspaceRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })

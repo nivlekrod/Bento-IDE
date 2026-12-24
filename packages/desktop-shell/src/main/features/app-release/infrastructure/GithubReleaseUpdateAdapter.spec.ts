@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GithubReleaseUpdateAdapter, type ReleaseUpdater } from './GithubReleaseUpdateAdapter';
 
-function setup(active: boolean, check: () => Promise<unknown> = async () => null) {
+function setup(active: boolean, check: () => Promise<unknown> = async () => null, installerReopens = false) {
   const updater: ReleaseUpdater = {
     isUpdaterActive: () => active,
     checkForUpdates: vi.fn(check),
@@ -16,7 +16,8 @@ function setup(active: boolean, check: () => Promise<unknown> = async () => null
       downloaded = listener;
     },
     announce,
-    logError
+    logError,
+    installerReopens
   });
   return { adapter, updater, announce, logError, emitDownloaded: (version: string) => downloaded?.(version) };
 }
@@ -50,6 +51,25 @@ describe('GithubReleaseUpdateAdapter', () => {
     adapter.installPending();
     expect(updater.install).toHaveBeenCalledTimes(1);
     expect(updater.install).toHaveBeenCalledWith(true, false);
+  });
+
+  it('no Windows quem reabre é o instalador, e só no "Reiniciar agora": ao fechar, a versão nova espera a próxima abertura', () => {
+    const restarted = setup(true, undefined, true);
+    restarted.adapter.start();
+    expect(restarted.adapter.installPending({ reopen: true })).toBe(false);
+    restarted.emitDownloaded('0.2.0');
+    expect(restarted.adapter.installPending({ reopen: true })).toBe(true);
+    expect(restarted.updater.install).toHaveBeenCalledWith(true, true);
+    const closed = setup(true, undefined, true);
+    closed.adapter.start();
+    closed.emitDownloaded('0.2.0');
+    expect(closed.adapter.installPending()).toBe(false);
+    expect(closed.updater.install).toHaveBeenCalledWith(true, false);
+    const linux = setup(true);
+    linux.adapter.start();
+    linux.emitDownloaded('0.2.0');
+    expect(linux.adapter.installPending({ reopen: true })).toBe(false);
+    expect(linux.updater.install).toHaveBeenCalledWith(true, false);
   });
 
   it('falha de rede vai para o log, sem derrubar o app', async () => {

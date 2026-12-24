@@ -1,5 +1,5 @@
 import { ownerOf, type OwnershipContext } from './ContainerOwnership';
-import { isInsideDirectory, parentOf, relativeLabel } from '../../../shared';
+import { isInsideDirectory, isWindowsPath, normalizeDirectory, parentOf, relativeLabel } from '../../../shared';
 import { type ContainerInfo, type DockerSnapshot, type EnvironmentInfo, type VolumeInfo } from './ResourcePorts';
 
 export interface ContainerSummary {
@@ -52,6 +52,32 @@ export interface ProjectVolume {
 export interface LinkContext extends OwnershipContext {
   /** Pastas de origem (working_dir) que não existem mais no disco. */
   readonly missingDirectories: ReadonlySet<string>;
+}
+
+/** Como o Docker Desktop, o WSL e o compose antigo chamam a unidade `C:` por dentro da máquina virtual. */
+const DRIVE_INSIDE = /^(?:\/run\/desktop\/mnt\/host|\/host_mnt|\/mnt|\/)?\/([a-z])(?=\/|$)/i;
+
+/** Pasta de um container como a pessoa a vê. Só muda em projeto do Windows: no Linux, `/mnt/c` é uma pasta comum. */
+export function hostPathOf(source: string, projectRoot: string): string {
+  if (!isWindowsPath(projectRoot)) {
+    return source;
+  }
+  const drive = DRIVE_INSIDE.exec(source);
+  const path = drive ? `${drive[1]}:/${source.slice(drive[0].length)}` : source;
+  return isWindowsPath(path) ? normalizeDirectory(path) : source;
+}
+
+/** A leitura do Docker com as pastas de cada container como a pessoa as vê. */
+export function withHostPaths(snapshot: DockerSnapshot, projectRoot: string): DockerSnapshot {
+  if (!snapshot.available) {
+    return snapshot;
+  }
+  const containers = snapshot.containers.map((item) => ({
+    ...item,
+    workingDir: item.workingDir && hostPathOf(item.workingDir, projectRoot),
+    ...(item.bindSources ? { bindSources: item.bindSources.map((source) => hostPathOf(source, projectRoot)) } : {})
+  }));
+  return { ...snapshot, containers };
 }
 
 const GROUP_ORDER: Record<ContainerGroupKind, number> = { environment: 0, root: 1, removed: 2, outside: 3 };

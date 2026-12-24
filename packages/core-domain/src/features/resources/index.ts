@@ -32,6 +32,7 @@ export type {
   WorktreeResourceDto
 } from './application/ResourcesDto';
 export { GetProjectResourcesUseCase, type ProjectResourcesReader } from './application/GetProjectResourcesUseCase';
+export { hostPathOf } from './domain/ContainerLinking';
 export type { ReclaimAction, ReclaimTag } from './domain/ReclaimItem';
 export { type ComposeProject, normalizeComposeName, planWorktreeCompose, type WorktreeComposePlan } from './domain/WorktreeCompose';
 export { ReclaimSpaceUseCase } from './application/ReclaimSpaceUseCase';

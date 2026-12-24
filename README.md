@@ -8,9 +8,9 @@
 
 [![Versão](https://img.shields.io/github/v/release/helxysa/Bento-IDE?label=vers%C3%A3o&color=a78bfa&labelColor=181a1f)](https://github.com/helxysa/Bento-IDE/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/helxysa/Bento-IDE/ci.yml?branch=main&label=CI&labelColor=181a1f)](https://github.com/helxysa/Bento-IDE/actions/workflows/ci.yml)
-![Plataforma](https://img.shields.io/badge/plataforma-Linux-a1a1aa?labelColor=181a1f)
+![Plataforma](https://img.shields.io/badge/plataforma-Linux%20%7C%20Windows-a1a1aa?labelColor=181a1f)
 
-[Baixar](https://github.com/helxysa/Bento-IDE/releases/latest/download/Bento-IDE.AppImage) ·
+[Baixar](https://github.com/helxysa/Bento-IDE/releases/latest) ·
 [O que oferece](#o-que-oferece) ·
 [Skills](#skills) ·
 [MCP](#o-que-o-mcp-oferece) ·
@@ -117,6 +117,8 @@ As que executam código livre na página pedem a sua aprovação antes.
 
 ## Instalar
 
+### Linux
+
 O Bento precisa de `tmux`, do Claude Code, do Chromium do Playwright e do `libfuse2`:
 
 ```bash
@@ -136,6 +138,21 @@ chmod +x ~/Applications/Bento-IDE.AppImage
 ```
 
 Na primeira abertura o Bento aparece na busca de apps. Depois ele se atualiza sozinho.
+
+### Windows 10 e 11
+
+Precisa do [Git para Windows](https://git-scm.com/download/win) e do Claude Code, sem WSL:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+Baixe da [última versão](https://github.com/helxysa/Bento-IDE/releases/latest):
+
+- `Bento-IDE-Setup.exe`: instala só para a sua conta e se atualiza sozinho.
+- `Bento-IDE-Portable.exe`: roda sem instalar e só avisa quando há versão nova.
+
+Os dois não têm assinatura digital: no aviso do SmartScreen, escolha "Mais informações" e "Executar assim mesmo".
 
 ## Desenvolver
 

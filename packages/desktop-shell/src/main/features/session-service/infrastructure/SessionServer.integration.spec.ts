@@ -6,7 +6,7 @@ import { Terminal } from '@xterm/headless';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bundleForTest, connectToService, isRunning, openTestSessions, sessionServiceEntry, type SessionViewer, testRunningProcesses, type TestSessions, windowsOnly } from '@bento/test-support';
 import { type SessionAddress, sessionAddressOf } from './sessionAddress';
-import { encodeMessage, type SessionLaunch } from './sessionProtocol';
+import { encodeMessage, messageReader, proofOf, type SessionLaunch } from './sessionProtocol';
 import { SessionServer } from './SessionServer';
 import { SessionServiceClient } from './SessionServiceClient';
 
@@ -161,6 +161,33 @@ describe('serviço de sessões do Windows', { timeout: 60_000 }, () => {
     // Só o da sessão viva.
     await vi.waitFor(async () => expect((await serviceTree(sessions.socketPath)).hosts).toBe(1), { timeout: 20_000, interval: 1000 });
     expect(await sessions.screen('bento_viva')).toContain('VIVA');
+  });
+
+  it('serviço de outra versão do Bento: é encerrado, o app vê que não há sessão e abre o dele no lugar', async () => {
+    const { address, sessions } = await setup();
+    await sessions.powerOff();
+    const heard: unknown[] = [];
+    const old = net.createServer((socket) => {
+      let nonce: string | null = null;
+      socket.on('error', () => undefined);
+      const read = messageReader((message) => {
+        if (nonce === null) {
+          nonce = (message as { nonce: string }).nonce;
+          socket.write(encodeMessage({ version: 0, nonce: 'n', proof: proofOf(fs.readFileSync(address.tokenFile, 'utf8'), 'service', nonce, 'n') }));
+        } else if ('op' in (message as object)) {
+          heard.push(message);
+          old.close();
+          socket.end(encodeMessage({ result: null }));
+        }
+      });
+      socket.on('data', (data) => read(String(data)));
+    });
+    // O serviço de verdade solta o endereço só quando termina de sair.
+    await vi.waitFor(() => new Promise<void>((done, failed) => old.once('error', failed).listen(address.pipe, done)), WAIT);
+    expect(await Promise.all([sessions.terminals.listSessions(), sessions.terminals.listSessions()])).toEqual([[], []]);
+    expect(heard).toEqual([{ op: 'stop' }]);
+    await sessions.terminals.ensureSession({ sessionName: 'bento_a', workingDirectory: sessions.dir, tabIndex: 1, portOffset: 0, keepOutputOnExit: true });
+    expect(await sessions.terminals.listSessions()).toEqual(['bento_a']);
   });
 
   it('as sessões sobrevivem ao Bento que as abriu, e o próximo as encontra', async () => {

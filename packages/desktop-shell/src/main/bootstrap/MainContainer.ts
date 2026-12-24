@@ -133,7 +133,7 @@ export class MainContainer {
     this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
     this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
     this.projectSkillsIpc = buildProjectSkills(taskTabRepo, workspaceRepo);
-    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath, viewPool: this.viewPool });
+    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, viewPool: this.viewPool });
   }
 
   private buildAccounts(claudeRepo: JsonFileClaudeAccountRepository, idGenerator: CryptoIdGenerator, paths: ReturnType<typeof resolveBentoPaths>) {

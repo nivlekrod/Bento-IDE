@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { ensureSessionToken, type SessionAddress } from './sessionAddress';
-import { askService, ServiceNotRunning } from './SessionConnection';
+import { askService, ServiceFromOtherVersion, ServiceNotRunning } from './SessionConnection';
 import { type ServiceRequest, type SessionInfo, type SessionLaunch } from './sessionProtocol';
 
 const START_LIMIT_MS = 15_000;
@@ -11,12 +11,13 @@ const REOPEN_MS = 3000;
 export interface SessionServiceClientDeps {
   readonly address: SessionAddress;
   /** Abre o serviço solto do Bento; ele segue vivo quando o app fecha. */
-  readonly startService: () => void;
+  readonly startService: () => void | Promise<void>;
 }
 
 /** O serviço de sessões visto pelo app. Só criar uma sessão abre o serviço; o resto pergunta ao que já existe. */
 export class SessionServiceClient {
   private starting: Promise<void> | null = null;
+  private replacing: Promise<unknown> | null = null;
 
   public constructor(private readonly deps: SessionServiceClientDeps) {}
 
@@ -53,7 +54,7 @@ export class SessionServiceClient {
 
   private async start(): Promise<void> {
     ensureSessionToken(this.deps.address);
-    const deadline = Date.now() + START_LIMIT_MS;
+    let deadline = Date.now() + START_LIMIT_MS;
     for (let startedAt = 0; ; ) {
       try {
         await this.ask({ op: 'list' });
@@ -64,8 +65,10 @@ export class SessionServiceClient {
         }
       }
       if (Date.now() - startedAt > REOPEN_MS) {
+        // Na primeira vez de uma versão, abrir inclui copiar o programa: a espera conta a partir daí.
+        await this.deps.startService();
         startedAt = Date.now();
-        this.deps.startService();
+        deadline = Math.max(deadline, startedAt + REOPEN_MS);
       }
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
@@ -88,6 +91,18 @@ export class SessionServiceClient {
     if (token === null) {
       throw new ServiceNotRunning('O serviço de sessões nunca foi aberto.');
     }
-    return askService(pipe, token, request);
+    try {
+      return await askService(pipe, token, request);
+    } catch (error: unknown) {
+      if (!(error instanceof ServiceFromOtherVersion)) {
+        throw error;
+      }
+      // Depois de atualizar o Bento: o antigo sai, e as abas voltam das fotos, como ao reiniciar o computador (R65).
+      this.replacing ??= askService(pipe, token, { op: 'stop' }).finally(() => {
+        this.replacing = null;
+      });
+      await this.replacing;
+      throw new ServiceNotRunning('O serviço de sessões era de outra versão do Bento.');
+    }
   }
 }

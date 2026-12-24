@@ -57,7 +57,7 @@ if (runs === null) {
 }
 const release = await github('/releases/latest');
 const assets = release?.assets?.map((asset) => asset.name) ?? [];
-const complete = assets.includes('Bento-IDE.AppImage') && assets.includes('latest-linux.yml');
-report(release?.tag_name === latestTag && complete, `release publicada ${release?.tag_name ?? '?'} (última tag ${latestTag ?? '?'})${complete ? '' : ', sem os dois arquivos'}`);
+const missing = ['Bento-IDE.AppImage', 'latest-linux.yml', 'Bento-IDE-Setup.exe', 'latest.yml', 'Bento-IDE-Portable.exe'].filter((name) => !assets.includes(name));
+report(release?.tag_name === latestTag && missing.length === 0, `release publicada ${release?.tag_name ?? '?'} (última tag ${latestTag ?? '?'})${missing.length ? `, sem ${missing.join(', ')}` : ''}`);
 
 console.log(pending.length ? `\n${pending.length} pendência(s).` : '\nTudo enviado, na main e publicado.');

@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 
-/** Muda quando uma mensagem deixa de ser entendida por um serviço que já estava aberto. */
+/**
+ * Muda quando uma mensagem deixa de ser entendida por um serviço que já estava aberto. O Bento novo
+ * encerra o serviço de outra versão: por isso o cumprimento e o pedido `stop` nunca mudam.
+ */
 export const PROTOCOL_VERSION = 1;
 
 /** Um programa da sessão; cada um abre num console novo, na mesma tela. */

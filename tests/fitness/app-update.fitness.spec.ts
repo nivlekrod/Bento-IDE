@@ -17,9 +17,9 @@ function methodBody(source: string, name: string): string {
 }
 
 describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () => {
-  it('reiniciar instala, encerra sem matar o tmux, reabre pelo AppImage e sai, nessa ordem', () => {
+  it('reiniciar encerra sem matar o tmux, instala, reabre pelo AppImage e sai, nessa ordem', () => {
     const restart = methodBody(read('main/features/app-release/infrastructure/ElectronAppRestartAdapter.ts'), 'restart');
-    const order = ['installPending()', 'shutdown()', 'relaunch(', 'exit(0)'].map((step) => restart.indexOf(step));
+    const order = ['shutdown()', 'installPending()', 'relaunch(', 'exit(0)'].map((step) => restart.indexOf(step));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(read('main/features/app-release/infrastructure/ElectronAppRestartAdapter.ts')).toContain("env['APPIMAGE']");

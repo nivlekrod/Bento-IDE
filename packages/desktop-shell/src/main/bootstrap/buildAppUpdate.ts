@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, shell } from 'electron';
 import {
   type AppReleaseDeps,
   GetAppUpdateStatusUseCase,
@@ -8,7 +8,9 @@ import {
 } from '@bento/core-domain';
 import { AppUpdateIpcController, ElectronAppRestartAdapter, JsonFileRestartPlaceRepository } from '../features/app-release';
 import { resolveEnvOrConfigFile } from './bentoPaths';
-import { type AppRelease } from './buildAppRelease';
+import { type AppRelease, updatesByHand } from './buildAppRelease';
+
+const DOWNLOAD_PAGE = 'https://github.com/helxysa/Bento-IDE/releases/latest';
 
 export interface AppUpdateWiringDeps {
   readonly release: AppRelease;
@@ -23,13 +25,14 @@ export function buildAppUpdate(deps: AppUpdateWiringDeps): AppUpdateIpcControlle
     app: new ElectronAppRestartAdapter({
       runningVersion: () => app.getVersion(),
       pendingVersion: deps.release.pendingVersion,
-      installPending: deps.release.installPending,
+      installPending: () => deps.release.installPending({ reopen: true }),
       shutdown: deps.shutdown,
       relaunch: (options) => app.relaunch({ ...options }),
       exit: (code) => app.exit(code),
       env: process.env,
       argv: process.argv,
-      installedPath: deps.release.installedPath
+      installedPath: deps.release.installedPath,
+      openDownloadPage: updatesByHand ? () => void shell.openExternal(DOWNLOAD_PAGE) : null
     }),
     places: new JsonFileRestartPlaceRepository(resolveEnvOrConfigFile('BENTO_RESTART_PLACE_PATH', 'restart-place.json')),
     tabs: deps.tabs

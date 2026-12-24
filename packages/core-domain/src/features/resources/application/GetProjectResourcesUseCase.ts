@@ -1,5 +1,5 @@
 import { type TaskTab, type TaskTabRepository } from '../../task-tabs';
-import { buildDockerResources, type LinkContext } from '../domain/ContainerLinking';
+import { buildDockerResources, type LinkContext, withHostPaths } from '../domain/ContainerLinking';
 import { isInsideDirectory, relativeLabel, sameDirectory } from '../../../shared';
 import { buildReclaimItems } from '../domain/ReclaimableSpace';
 import {
@@ -74,11 +74,12 @@ export class GetProjectResourcesUseCase {
     const projectTabs = await this.deps.tabs.findByProject(tab.projectId);
     const tabDirectories = projectTabs.flatMap((item) => [item.workspaceDirectory, ...item.checkouts.map((checkout) => checkout.directory)]);
     const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, tabDirectories);
-    const [sizes, memory, snapshot] = await Promise.all([
+    const [sizes, memory, dockerSnapshot] = await Promise.all([
       options.measureDisk ? this.deps.disk.sizesOf(diskRequests(inventory.environments)) : new Map<string, number | null>(),
       this.deps.memory.memoryOfTabs(projectTabs.map((item) => ({ tabId: item.id, tabSessionName: item.tmuxSessionName }))),
       this.deps.docker.snapshot({ stats: options.measureDisk, fresh: options.fresh === true })
     ]);
+    const snapshot = withHostPaths(dockerSnapshot, inventory.projectRoot);
     const worktrees = inventory.environments.map((env) =>
       toWorktree(env, inventory.projectRoot, projectTabs, { disk: sizes.get(env.directory) ?? null, memory })
     );

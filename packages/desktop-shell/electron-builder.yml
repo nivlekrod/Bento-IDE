@@ -1,4 +1,5 @@
-# Executável Linux (AppImage) que se atualiza pelas Releases do GitHub. Ver docs/distribuicao.md.
+# Executáveis do Linux (AppImage) e do Windows (instalador e Portable), que se atualizam pelas
+# Releases do GitHub. Ver docs/distribuicao.md.
 appId: dev.bento.ide
 productName: Bento IDE
 executableName: bento-ide
@@ -32,6 +33,38 @@ linux:
   target: AppImage
   category: Development
   synopsis: IDE com abas por tarefa, Theia e Claude Code
+win:
+  # As listas somam às de cima só no pacote do Windows: o AppImage usa o tmux e não leva o node-pty.
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+    - target: portable
+      arch: x64
+  # O serviço de sessões roda em outro processo, da cópia que o app faz desta pasta (platform/outlivingLaunch.ts).
+  asarUnpack:
+    - out/main/sessionService.js
+    - out/main/chunks/**
+  # Direto na pasta de fora do asar: o asarUnpack não alcança a raiz do repositório.
+  extraResources:
+    - from: ../../node_modules/node-pty
+      to: app.asar.unpacked/node_modules/node-pty
+      filter:
+        - package.json
+        - LICENSE
+        - lib/**
+        - '!lib/**/*.map'
+        - '!lib/**/*.test.js'
+        - prebuilds/win32-x64/*.node
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Bento-IDE-Setup.${ext}
+  include: build/installer.nsh
+portable:
+  artifactName: Bento-IDE-Portable.${ext}
+  # Uma pasta por abertura: com nome fixo, abrir de novo apagaria os arquivos do que já está aberto.
+  unpackDirName: false
 publish:
   provider: github
   owner: helxysa

@@ -67,6 +67,8 @@ function createMainWindow(container: MainContainer): BrowserWindow {
   return mainWindow;
 }
 
+// O mesmo do instalador do Windows: é por ele que a barra de tarefas junta a janela ao atalho.
+app.setAppUserModelId('dev.bento.ide');
 const container = new MainContainer();
 const appRelease = buildAppRelease(container.logger);
 
@@ -106,14 +108,14 @@ void app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
-  appRelease.installPending();
   container.shutdown();
+  appRelease.installPending();
   app.exit(0);
 });
 
 app.on('window-all-closed', () => {
-  appRelease.installPending();
   container.shutdown();
+  appRelease.installPending();
   if (process.platform !== 'darwin') {
     app.exit(0);
   }

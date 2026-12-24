@@ -19,11 +19,14 @@ export interface RestartPlaceRepository {
 }
 
 /**
- * O app em si: versão que roda, versão já baixada e o reinício (instala a baixada, encerra sem matar o
- * tmux e abre de novo pelo arquivo novo).
+ * O app em si: versão que roda, versão já baixada e o reinício (encerra sem matar o tmux, instala a
+ * baixada e abre de novo pelo arquivo novo).
  */
 export interface AppRestartGateway {
   runningVersion(): string;
   pendingVersion(): string | null;
   restart(): void;
+  /** Quem troca a versão é a pessoa (Portable do Windows). */
+  updatesByHand(): boolean;
+  openDownloadPage(): void;
 }

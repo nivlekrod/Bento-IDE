@@ -13,11 +13,13 @@ export interface WindowsProcess {
   readonly ParentProcessId: number;
   readonly CommandLine: string | null;
   readonly ExecutablePath: string | null;
+  /** RAM em uso, em bytes. */
+  readonly WorkingSetSize: number;
   /** Quando abriu (ms desde a época); null nos do sistema. */
   readonly Created: number | null;
 }
 
-const FIELDS = 'ProcessId,ParentProcessId,CommandLine,ExecutablePath';
+const FIELDS = 'ProcessId,ParentProcessId,CommandLine,ExecutablePath,WorkingSetSize';
 const CREATED = "@{ n = 'Created'; e = { if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } } }";
 // UTF-8 na saída: sem isso, pasta de usuário com acento chega trocada e não casa com a do Bento.
 const LIST_SCRIPT =

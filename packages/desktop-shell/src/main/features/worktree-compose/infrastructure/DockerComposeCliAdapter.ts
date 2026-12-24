@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
-import path from 'node:path';
 import { promisify } from 'node:util';
-import { type ComposeProject } from '@bento/core-domain';
+import { type ComposeProject, hostPathOf, isInsideDirectory } from '@bento/core-domain';
 import { z } from 'zod';
 
 const execFileAsync = promisify(execFile);
@@ -31,17 +30,12 @@ const configSchema = z.object({
     .optional()
 });
 
-function inside(child: string, parent: string): boolean {
-  const relative = path.relative(parent, child);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
-}
-
 /** `docker compose config --format json` → nome resolvido e serviços; app = monta com escrita uma pasta de `directory`. */
 export function parseComposeConfig(output: string, directory: string): ComposeProject {
   const config = configSchema.parse(JSON.parse(output));
   const services = Object.entries(config.services ?? {}).map(([name, service]) => ({
     name,
-    codeMount: (service.volumes ?? []).some((mount) => mount.type === 'bind' && mount.source !== undefined && !mount.read_only && inside(mount.source, directory)),
+    codeMount: (service.volumes ?? []).some((mount) => mount.type === 'bind' && mount.source !== undefined && !mount.read_only && isInsideDirectory(hostPathOf(mount.source, directory), directory)),
     dependsOn: Object.entries(service.depends_on ?? {}).map(([dependency, spec]) => ({ service: dependency, condition: spec.condition ?? 'service_started' })),
     ports: (service.ports ?? []).map((port) => ({
       target: port.target,

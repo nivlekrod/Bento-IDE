@@ -17,6 +17,8 @@ import { posixScript } from '../../packages/desktop-shell/src/main/features/task
 import { createClaudeHooks } from '../../packages/desktop-shell/src/main/platform/claudeHooks';
 import { argumentLimit } from '../../packages/desktop-shell/src/main/platform/argumentLimit';
 import { createFileWriters } from '../../packages/desktop-shell/src/main/platform/fileWriters';
+import { createFolderMeasure } from '../../packages/desktop-shell/src/main/platform/folderMeasure';
+import { createProcessMemory } from '../../packages/desktop-shell/src/main/platform/processMemory';
 import { createProgramLookup } from '../../packages/desktop-shell/src/main/platform/programLookup';
 import { createProcessTrees } from '../../packages/desktop-shell/src/main/platform/processTrees';
 import { createRunningProcesses } from '../../packages/desktop-shell/src/main/platform/runningProcesses';
@@ -29,6 +31,7 @@ import { createGitRunner } from '../../packages/desktop-shell/src/main/shared/gi
 
 import { connectToService } from './sessionViewer';
 
+export { fakeProgram } from './fakeProgram';
 export { connectToService, type SessionViewer } from './sessionViewer';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -64,6 +67,8 @@ export const testArgumentLimit = argumentLimit(process.platform);
 export const testProgramLookup = (env: Record<string, string>, home: string): ProgramLookup => createProgramLookup(process.platform, env, home);
 export const testClaudeHooks = createClaudeHooks(process.platform, process.env);
 export const testFileWriters = createFileWriters(process.platform, process.env);
+export const testFolderMeasure = createFolderMeasure(process.platform, process.env);
+export const testProcessMemory = createProcessMemory(process.platform, process.env);
 export const testRunningProcesses = createRunningProcesses(process.platform, process.env);
 /** Navegador de verdade desta máquina, para os testes sem janela; null = o teste é pulado. */
 export const findTestChromium = (): Promise<string | null> => findChromiumBinary(browserPlaces);

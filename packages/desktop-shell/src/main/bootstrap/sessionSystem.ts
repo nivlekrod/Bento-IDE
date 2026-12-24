@@ -6,12 +6,13 @@ import { type AgentSessionProbe, type TabSessionStateGateway } from '@bento/core
 import { TmuxAgentProbe, TmuxTabSessionStateAdapter } from '../features/agents';
 import { powerShellHistoryPaths, shellHistoryPaths, type ShellHistoryPaths } from '../features/command-mirror';
 import { createWindowsSessionLaunch, ServiceAgentProbe, ServiceSessionAdapter, ServiceSessionScreens, ServiceTabSessionStates, sessionAddressOf, SessionServiceClient } from '../features/session-service';
+import { readTmuxPanePids } from '../features/resources';
 import { resolveDefaultTmuxSocketPath, resolvePythonTerminalEnv, type SessionScreens, type SessionTerminals, TmuxCliSessionAdapter, TmuxSessionScreens } from '../features/task-tabs';
 import { dataDirectoriesFor } from '../platform/dataDirectories';
 import { createProgramLookup } from '../platform/programLookup';
 import { createRunningProcesses } from '../platform/runningProcesses';
 import { findWindowsShells } from '../platform/windowsShells';
-import { resolveNodeRuntime, toUnpackedPath } from '../shared/nodeRuntime';
+import { launchInPlace, type OutlivingLaunch, resolveNodeRuntime, toUnpackedPath } from '../shared/nodeRuntime';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -25,6 +26,8 @@ export interface SessionSystem {
   readonly agentProbe: AgentSessionProbe;
   readonly tabStates: TabSessionStateGateway;
   readonly screens: SessionScreens;
+  /** Processo de cada sessão viva: dali saem todos os que ela abriu. */
+  readonly processIds: () => Promise<ReadonlyMap<string, ReadonlyArray<number>>>;
   /** Variáveis com que o Theia acha as sessões (e o shell de quem abre um terminal fora delas). */
   readonly viewerEnvironment: () => Promise<Readonly<Record<string, string>>>;
   /** Hook e fila dos comandos digitados no terminal comum de cada aba (R71). */
@@ -37,6 +40,8 @@ export interface SessionSystemOptions {
   readonly socketPath?: string;
   /** Arquivo do serviço de sessões (Windows). */
   readonly serviceEntry: string;
+  /** Como abrir o serviço para ele não fechar com o Bento; sem isso, de onde está. */
+  readonly outlive?: OutlivingLaunch;
 }
 
 /** O que o serviço precisa do Windows; o ambiente do Bento, que pode ter segredo, não vai junto. */
@@ -52,20 +57,21 @@ function linuxSessions(socketPath: string): SessionSystem {
     terminals: new TmuxCliSessionAdapter(socketPath, undefined, undefined, shellHistory),
     agentProbe: new TmuxAgentProbe(socketPath),
     tabStates: new TmuxTabSessionStateAdapter(socketPath),
-    screens: new TmuxSessionScreens(socketPath)
+    screens: new TmuxSessionScreens(socketPath),
+    processIds: () => readTmuxPanePids(socketPath)
   };
 }
 
-function windowsSessions(socketPath: string, { env, serviceEntry }: SessionSystemOptions): SessionSystem {
+function windowsSessions(socketPath: string, { env, serviceEntry, outlive = launchInPlace() }: SessionSystemOptions): SessionSystem {
   const runtime = resolveNodeRuntime();
   const kept = Object.entries(env).filter(([key]) => SERVICE_ENVIRONMENT.has(key.toUpperCase()));
-  const options = { env: { ...Object.fromEntries(kept), ...runtime.env }, windowsHide: true } as const;
-  const args = [toUnpackedPath(serviceEntry), socketPath];
+  const environment = Object.fromEntries(kept);
   const address = sessionAddressOf(socketPath);
   const client = new SessionServiceClient({
     address,
-    startService: () => {
-      const service = spawn(runtime.command, args, { ...options, cwd: path.dirname(socketPath), detached: true, stdio: 'ignore' });
+    startService: async () => {
+      const { command, env: extra, file } = await outlive(serviceEntry);
+      const service = spawn(command, [file, socketPath], { env: { ...environment, ...extra }, windowsHide: true, cwd: path.dirname(socketPath), detached: true, stdio: 'ignore' });
       // Não abriu: quem pediu a sessão recebe o erro ao desistir de esperar.
       service.on('error', () => undefined);
       service.unref();
@@ -88,8 +94,9 @@ function windowsSessions(socketPath: string, { env, serviceEntry }: SessionSyste
     terminals: new ServiceSessionAdapter({ client, launchOf, baseEnvironment: env, projectEnvironment: resolvePythonTerminalEnv }),
     agentProbe: new ServiceAgentProbe(client, processes),
     tabStates: new ServiceTabSessionStates(client, processes),
+    processIds: async () => new Map((await client.list().catch(() => [])).map(({ name, pid }) => [name, pid === null ? [] : [pid]])),
     screens: new ServiceSessionScreens(client, (request) => {
-      const { status, stdout } = spawnSync(runtime.command, [...args, 'ask'], { ...options, input: JSON.stringify(request), encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024 });
+      const { status, stdout } = spawnSync(runtime.command, [toUnpackedPath(serviceEntry), socketPath, 'ask'], { env: { ...environment, ...runtime.env }, windowsHide: true, input: JSON.stringify(request), encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024 });
       if (status !== 0) {
         throw new Error('O serviço de sessões não respondeu.');
       }

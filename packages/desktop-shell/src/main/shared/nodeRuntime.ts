@@ -6,7 +6,7 @@ export interface NodeRuntime {
   readonly env: Readonly<Record<string, string>>;
 }
 
-type ProcessLike = Pick<NodeJS.Process, 'env' | 'versions' | 'execPath'> & { readonly defaultApp?: boolean };
+export type ProcessLike = Pick<NodeJS.Process, 'env' | 'versions' | 'execPath'> & { readonly defaultApp?: boolean };
 
 /** Rodando do executável empacotado (AppImage), e não de `electron .` nem do Node puro. */
 export function isPackagedApp(proc: ProcessLike = process): boolean {
@@ -33,3 +33,11 @@ export function toUnpackedPath(file: string): string {
   const packed = `${path.sep}app.asar${path.sep}`;
   return file.replace(packed, `${path.sep}app.asar.unpacked${path.sep}`);
 }
+
+/** Como rodar um arquivo do pacote num processo que segue vivo quando o Bento fecha ou se atualiza. */
+export type OutlivingLaunch = (file: string) => Promise<NodeRuntime & { readonly file: string }>;
+
+/** Roda de onde está: em dev, e no AppImage, que segue montado enquanto alguém o usa. */
+export const launchInPlace =
+  (proc: ProcessLike = process): OutlivingLaunch =>
+  async (file) => ({ ...resolveNodeRuntime(proc), file: toUnpackedPath(file) });

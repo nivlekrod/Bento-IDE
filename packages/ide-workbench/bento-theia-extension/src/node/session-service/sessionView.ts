@@ -110,7 +110,7 @@ export class SessionView {
     if (greeting.proof !== proofOf('service')) {
       this.end('Quem atende não é o serviço de sessões do Bento.');
     } else if (greeting.version !== PROTOCOL_VERSION) {
-      this.end('O serviço de sessões aberto é de outra versão do Bento. Reinicie o computador para trocar.');
+      this.end('O serviço de sessões aberto é de outra versão do Bento. Feche e abra o Bento para trocar.');
     } else {
       this.trusted = true;
       this.socket.write(encode({ proof: proofOf('client') }) + this.waiting.join(''));

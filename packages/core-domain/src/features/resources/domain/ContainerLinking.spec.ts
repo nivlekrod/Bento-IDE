@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDockerResources, classifyContainer, type LinkContext, projectContainer } from './ContainerLinking';
+import { buildDockerResources, classifyContainer, hostPathOf, type LinkContext, projectContainer, withHostPaths } from './ContainerLinking';
 import { relativeLabel } from '../../../shared';
 import { type ContainerInfo } from './ResourcePorts';
 
@@ -121,5 +121,40 @@ describe('ações: volume em uso e container do projeto', () => {
     const resources = buildDockerResources(snapshot, context);
     expect(projectContainer(resources, 'velho')?.state).toBe('exited');
     expect(projectContainer(resources, 'alheio')).toBeNull();
+  });
+});
+
+describe('caminhos do Docker no Windows', () => {
+  const root = 'C:\\Users\\João Lima\\repo';
+
+  it('a pasta vista de dentro do Docker Desktop ou do WSL volta a ser a da pessoa', () => {
+    const inside = ['/run/desktop/mnt/host/c/Users/João Lima/repo/api', '/host_mnt/c/Users/João Lima/repo/api', '/mnt/c/Users/João Lima/repo/api', '//c/Users/João Lima/repo/api', '/c/Users/João Lima/repo/api', 'c:/Users/João Lima/repo/api'];
+    expect(new Set(inside.map((source) => hostPathOf(source, root)))).toEqual(new Set([`${root}\\api`]));
+    expect(hostPathOf('/run/desktop/mnt/host/d', root)).toBe('D:\\');
+  });
+
+  it('o que é mesmo do Linux fica como está: volume, socket, WSL e projeto no Linux', () => {
+    for (const source of ['/var/run/docker.sock', '/var/lib/docker/volumes/x/_data', '/home/joao/repo', '/mnt/wsl/x', '/cache/x']) {
+      expect(hostPathOf(source, root)).toBe(source);
+    }
+    expect(hostPathOf('/mnt/c/Users/x', '/home/joao/repo')).toBe('/mnt/c/Users/x');
+  });
+
+  it('o container que monta o código pela máquina virtual é da aba daquela pasta', () => {
+    const wt = `${root}\\worktrees\\fl-1`;
+    const onWindows: LinkContext = {
+      projectRoot: root,
+      environments: [
+        { directory: root, branchName: 'main', dirty: false, isRoot: true },
+        { directory: wt, branchName: 'x', dirty: false, isRoot: false }
+      ],
+      missingDirectories: new Set(),
+      tabTitles: new Map([[wt, ['Login']]])
+    };
+    const app = container('api', wt.toLowerCase(), { bindSources: ['/run/desktop/mnt/host/c/Users/João Lima/repo/worktrees/fl-1/api'], ports: ['3353→3000/tcp'] });
+    const snapshot = withHostPaths({ available: true, containers: [app], volumes: [], images: [] }, root);
+    const [group] = buildDockerResources(snapshot, onWindows).groups;
+    expect(group).toMatchObject({ kind: 'environment', label: 'worktrees/fl-1' });
+    expect(group?.containers[0]?.owner).toBe('código da aba Login, porta 3353');
   });
 });

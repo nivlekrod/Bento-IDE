@@ -7,9 +7,12 @@ export function versionToAnnounce(status: AppUpdateStatusDto | null): string | n
 }
 
 /** Dica do ↺ laranja com versão nova baixada (R75); a falha ao reiniciar vence a dica. */
-export function restartTooltip(update: { readonly pending: string; readonly restarting: boolean; readonly error: string | null }): string {
+export function restartTooltip(update: { readonly pending: string; readonly byHand: boolean; readonly restarting: boolean; readonly error: string | null }): string {
   if (update.error) {
     return `Não reiniciou: ${update.error}`;
+  }
+  if (update.byHand) {
+    return `Bento v${update.pending} disponível. Clique para abrir a página de download.`;
   }
   if (update.restarting) {
     return `Reiniciando o Bento para a v${update.pending}…`;

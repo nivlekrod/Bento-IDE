@@ -1,13 +1,1 @@
-[
-  "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › ações chamam start, stop e volume rm com o nome; nome que vira opção é recusado",
-  "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › docker events: avisa a cada linha e para o processo no stop",
-  "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › erro do Docker vira mensagem curta; volume preso a container desligado explica o motivo",
-  "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › limpeza: container rm e image rm sem -f, builder prune; referência que vira opção é recusada",
-  "M5 docker falso é um script sh: DockerCliResourcesAdapter.spec.ts › lê com um docker falso e só chama subcomandos de leitura",
-  "M5 docker falso é um script sh: WorktreeComposeEnvAdapter.spec.ts › compose.override ou COMPOSE_FILE no .env: isolado, com o motivo",
-  "M5 docker falso é um script sh: WorktreeComposeEnvAdapter.spec.ts › não herda COMPOSE_* do Bento e erro do compose vira mensagem curta",
-  "M5 docker falso é um script sh: WorktreeComposeEnvAdapter.spec.ts › só infra: o nome da original; compose que falha: isolado com o erro (R55)",
-  "M5 ffmpeg falso é um script sh: FfmpegGifAdapter.spec.ts › vídeo inválido vira erro do ffmpeg, sem deixar pasta temporária",
-  "M5 ffmpeg falso é um script sh: FfmpegVideoProbeAdapter.spec.ts › arquivo que não é vídeo: erro claro",
-  "M5 medir pasta sem du: DuDiskUsageAdapter.spec.ts › DuDiskUsageAdapter com du real"
-]
+[]

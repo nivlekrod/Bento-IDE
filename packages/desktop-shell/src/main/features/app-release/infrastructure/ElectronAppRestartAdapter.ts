@@ -9,8 +9,8 @@ export interface RelaunchOptions {
 export interface ElectronAppRestartDeps {
   readonly runningVersion: () => string;
   readonly pendingVersion: () => string | null;
-  /** Troca o AppImage pelo baixado (síncrono). */
-  readonly installPending: () => void;
+  /** Instala a versão baixada; devolve se o instalador vai reabrir o app sozinho. */
+  readonly installPending: () => boolean;
   /** Encerra o que é do Bento (views, Theia, navegadores) sem matar as sessões tmux. */
   readonly shutdown: () => void;
   readonly relaunch: (options: RelaunchOptions) => void;
@@ -19,6 +19,8 @@ export interface ElectronAppRestartDeps {
   readonly argv: ReadonlyArray<string>;
   /** Caminho do AppImage novo quando a instalação mudou o nome do arquivo; null = o mesmo `APPIMAGE`. */
   readonly installedPath: () => string | null;
+  /** Só no Portable, que não se troca sozinho. */
+  readonly openDownloadPage: (() => void) | null;
 }
 
 /**
@@ -31,8 +33,9 @@ export function relaunchOptions(env: NodeJS.ProcessEnv, argv: ReadonlyArray<stri
 }
 
 /**
- * "Reiniciar agora" (R75): instala a versão baixada, encerra sem matar o tmux (Claude e terminais
- * seguem vivos e as abas voltam) e abre de novo pelo arquivo novo.
+ * "Reiniciar agora" (R75): encerra sem matar o tmux (Claude e terminais seguem vivos e as abas voltam),
+ * instala a versão baixada e abre de novo pelo arquivo novo. Encerra antes porque o instalador do
+ * Windows fecha à força o Bento que demora a sair.
  */
 export class ElectronAppRestartAdapter implements AppRestartGateway {
   public constructor(private readonly deps: ElectronAppRestartDeps) {}
@@ -46,9 +49,19 @@ export class ElectronAppRestartAdapter implements AppRestartGateway {
   }
 
   public restart(): void {
-    this.deps.installPending();
     this.deps.shutdown();
-    this.deps.relaunch(relaunchOptions(this.deps.env, this.deps.argv, this.deps.installedPath()));
+    const reopens = this.deps.installPending();
+    if (!reopens) {
+      this.deps.relaunch(relaunchOptions(this.deps.env, this.deps.argv, this.deps.installedPath()));
+    }
     this.deps.exit(0);
+  }
+
+  public updatesByHand(): boolean {
+    return this.deps.openDownloadPage !== null;
+  }
+
+  public openDownloadPage(): void {
+    this.deps.openDownloadPage?.();
   }
 }

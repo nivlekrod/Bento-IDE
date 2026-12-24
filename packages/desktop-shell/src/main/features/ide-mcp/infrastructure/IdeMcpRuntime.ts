@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { resolveNodeRuntime, toUnpackedPath } from '../../../shared/nodeRuntime';
+import { launchInPlace, type OutlivingLaunch } from '../../../shared/nodeRuntime';
 import { type BrowserMcpLaunch, resolveBrowserMcpLaunch } from './browserMcpLaunch';
 import {
   type BrowserGateways,
@@ -29,6 +29,8 @@ export interface IdeMcpRuntimeDeps extends BrowserGateways {
   /** Corpo do hook do Bash de cada aba (espelho de comandos). */
   readonly commandHooks?: (tabId: string, body: unknown) => void;
   readonly browserHooks?: (tabId: string, body: unknown) => void;
+  /** Como abrir o MCP do navegador para ele não fechar com o Bento; sem isso, de onde está. */
+  readonly outlive?: OutlivingLaunch;
   /** Aviso para o Claude da aba aberto com o catálogo antigo de ferramentas (R75). */
   readonly launchNotice?: (tabId: string) => Promise<string | null>;
 }
@@ -65,7 +67,7 @@ export function browserMcpServer(cdpEndpoint: string, launch: BrowserMcpLaunch, 
 }
 
 function playwrightMcpCli(): string {
-  return toUnpackedPath(path.join(path.dirname(require.resolve('@playwright/mcp/package.json')), 'cli.js'));
+  return path.join(path.dirname(require.resolve('@playwright/mcp/package.json')), 'cli.js');
 }
 
 /** Sobe o servidor MCP sob demanda e gera o arquivo `--mcp-config` de cada aba. */
@@ -141,12 +143,8 @@ export class IdeMcpRuntime {
 
   /** Comando do MCP do navegador; no AppImage grava antes o lançador estável que ele chama. */
   private async browserLaunch(): Promise<BrowserMcpLaunch> {
-    const launch = resolveBrowserMcpLaunch({
-      env: process.env,
-      cliPath: playwrightMcpCli(),
-      configDirectory: this.deps.directory,
-      node: resolveNodeRuntime()
-    });
+    const { file, ...node } = await (this.deps.outlive ?? launchInPlace())(playwrightMcpCli());
+    const launch = resolveBrowserMcpLaunch({ env: process.env, cliPath: file, configDirectory: this.deps.directory, node });
     const [launcherPath] = launch.args;
     if (launch.launcher !== null && launcherPath) {
       await fs.writeFile(launcherPath, launch.launcher, { mode: 0o600 });

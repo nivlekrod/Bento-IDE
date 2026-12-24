@@ -32,10 +32,13 @@ const START_TIMEOUT_MS = 10_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Quem ocupa a porta pode aceitar a ligação e nunca responder. */
+const ENDPOINT_TIMEOUT_MS = 1000;
+
 async function readEndpoint(port: number): Promise<BrowserEndpoint | null> {
   const httpUrl = `http://127.0.0.1:${port}`;
   try {
-    const response = await fetch(`${httpUrl}/json/version`);
+    const response = await fetch(`${httpUrl}/json/version`, { signal: AbortSignal.timeout(ENDPOINT_TIMEOUT_MS) });
     if (!response.ok) {
       return null;
     }

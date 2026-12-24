@@ -12,7 +12,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dist": "electron-vite build && electron-builder --linux AppImage --publish never"
+    "dist": "electron-vite build && electron-builder --publish never"
   },
   "dependencies": {
     "@playwright/mcp": "0.0.86",

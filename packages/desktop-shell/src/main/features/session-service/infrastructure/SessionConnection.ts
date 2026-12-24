@@ -4,6 +4,9 @@ import { encodeMessage, messageReader, newNonce, PROTOCOL_VERSION, proofOf, same
 /** Ninguém atende neste endereço: não há serviço, logo não há sessão. */
 export class ServiceNotRunning extends Error {}
 
+/** Serviço que outra versão do Bento deixou aberto: só dá para pedir que ele encerre. */
+export class ServiceFromOtherVersion extends Error {}
+
 const NOT_RUNNING = new Set(['ENOENT', 'ECONNREFUSED']);
 const ANSWER_LIMIT_MS = 30_000;
 
@@ -43,9 +46,8 @@ export async function askService(pipe: string, token: string, request: ServiceRe
           // Pipe com o mesmo nome aberto por outro programa: nada é dito a ele.
           if (!sameProof(proofOf(token, 'service', nonce, String(greeting.nonce)), greeting.proof)) {
             settle(() => reject(new Error('Quem atende não é o serviço de sessões do Bento.')));
-          } else if (greeting.version !== PROTOCOL_VERSION) {
-            // shortcut: versão nova não conversa com o serviço antigo; trocar sozinho quando PROTOCOL_VERSION mudar pela primeira vez.
-            settle(() => reject(new Error('O serviço de sessões aberto é de outra versão do Bento. Reinicie o computador para trocar.')));
+          } else if (greeting.version !== PROTOCOL_VERSION && request.op !== 'stop') {
+            settle(() => reject(new ServiceFromOtherVersion('O serviço de sessões aberto é de outra versão do Bento.')));
           } else {
             socket.write(encodeMessage({ proof: proofOf(token, 'client', nonce, String(greeting.nonce)) }) + encodeMessage(request));
           }

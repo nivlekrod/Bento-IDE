@@ -173,17 +173,18 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     expect(release).toContain('scripts/release/ci-approved.mjs');
     expect(release).toContain("tested: ${{ needs.tag.outputs.tested == 'true' }}");
     expect(pipeline.match(/if: \$\{\{ !inputs\.tested \}\}/g)).toHaveLength(4);
-    const packageJob = pipeline.slice(pipeline.indexOf('\n  package:'), pipeline.indexOf('\n  publish:'));
-    expect(packageJob).not.toMatch(/^ {4}(if|needs):/m);
+    const packageJobs = pipeline.slice(pipeline.indexOf('\n  package:'), pipeline.indexOf('\n  publish:'));
+    expect(packageJobs).toContain('\n  package_windows:');
+    expect(packageJobs).not.toMatch(/^ {4}(if|needs):/m);
     const publishJob = pipeline.slice(pipeline.indexOf('\n  publish:'));
-    for (const guard of ['!cancelled()', 'inputs.publish', "needs.package.result == 'success'", "!contains(needs.*.result, 'failure')", "!contains(needs.*.result, 'cancelled')"]) {
+    for (const guard of ['!cancelled()', 'inputs.publish', "needs.package.result == 'success'", "needs.package_windows.result == 'success'", "!contains(needs.*.result, 'failure')", "!contains(needs.*.result, 'cancelled')"]) {
       expect(publishJob, guard).toContain(guard);
     }
   });
 
   it('pipeline: cada etapa é um script do package.json, e o ci:local roda as mesmas', () => {
     const scripts = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts;
-    const stages = ['ci:workflows', 'typecheck', 'lint', 'test:fitness', 'test:unit', 'build:ide', 'build', 'ci:package', 'ci:verify-package'];
+    const stages = ['ci:workflows', 'typecheck', 'lint', 'test:fitness', 'test:unit', 'build:ide', 'build', 'ci:package', 'ci:verify-package', 'ci:verify-installer'];
     for (const stage of stages) {
       expect(scripts[stage], stage).toBeDefined();
       expect(pipeline).toContain(`run: yarn ${stage}`);
@@ -204,12 +205,57 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
 
   it('publicar depende de todas as etapas e sobe só o pacote conferido', () => {
     expect(pipeline).toContain('!cancelled() && inputs.publish');
-    expect(pipeline).toContain('needs: [workflows, quality, tests, windows, package]');
+    expect(pipeline).toContain('needs: [workflows, quality, tests, windows, package, package_windows]');
     expect(pipeline).toContain('actions/download-artifact');
     expect(pipeline.indexOf('yarn ci:verify-package')).toBeLessThan(pipeline.indexOf('actions/upload-artifact'));
     expect(pipeline).not.toContain('--publish always');
-    // Só a etapa 3b sai do Ubuntu 22.04 (o AppImage precisa da glibc antiga).
-    expect([...pipeline.matchAll(/runs-on: (?!ubuntu-22\.04)(\S+)/g)].map(([, runner]) => runner)).toEqual(['windows-latest']);
-    expect(pipeline).toMatch(/\n {2}windows:\n(?: {4}.*\n)*? {4}runs-on: windows-latest\n/);
+    // Só as etapas do Windows saem do Ubuntu 22.04 (o AppImage precisa da glibc antiga).
+    expect([...pipeline.matchAll(/runs-on: (?!ubuntu-22\.04)(\S+)/g)].map(([, runner]) => runner)).toEqual(['windows-latest', 'windows-latest']);
+    for (const job of ['windows', 'package_windows']) {
+      expect(pipeline).toMatch(new RegExp(`\\n {2}${job}:\\n(?: {4}.*\\n)*? {4}runs-on: windows-latest\\n`));
+    }
+    // Os dois sistemas saem na mesma Release: arquivo que faltar derruba a etapa que o guarda.
+    for (const file of ['Bento-IDE.AppImage', 'latest-linux.yml', 'Bento-IDE-Setup.exe', 'Bento-IDE-Setup.exe.blockmap', 'latest.yml', 'Bento-IDE-Portable.exe']) {
+      expect(pipeline, file).toContain(`packages/desktop-shell/dist/${file}\n`);
+    }
+    expect(pipeline.match(/if-no-files-found: error/g)).toHaveLength(2);
+  });
+});
+
+describe('FF-91: o pacote do Windows instala, atualiza e sai sem encerrar terminal (R83)', () => {
+  const read = (rel: string) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf-8');
+  const config = read('packages/desktop-shell/electron-builder.yml');
+  const common = config.slice(0, config.indexOf('\nwin:'));
+  const windows = config.slice(config.indexOf('\nwin:'));
+
+  it('instalador e Portable x64, cada um com seu nome, sem pedir administrador', () => {
+    expect(windows).toMatch(/target: nsis\n\s+arch: x64[\s\S]*target: portable\n\s+arch: x64/);
+    expect(windows).toContain('artifactName: Bento-IDE-Setup.${ext}');
+    expect(windows).toContain('artifactName: Bento-IDE-Portable.${ext}');
+    expect(windows).toContain('perMachine: false');
+  });
+
+  it('abrir o Portable duas vezes não apaga os arquivos do que já está aberto', () => {
+    expect(windows).toContain('unpackDirName: false');
+  });
+
+  it('o ícone traz do 16 ao 256, que a barra de tarefas e o Explorer pedem', () => {
+    const icon = fs.readFileSync(path.join(REPO_ROOT, 'packages/desktop-shell/build/icon.ico'));
+    const sizes = Array.from({ length: icon.readUInt16LE(4) }, (_, index) => icon[6 + 16 * index] || 256);
+    expect(sizes).toEqual([256, 128, 64, 48, 32, 24, 16]);
+  });
+
+  it('serviço de sessões e node-pty ficam fora do asar, e só no pacote do Windows', () => {
+    expect(windows).toContain('- out/main/sessionService.js');
+    expect(windows).toContain('to: app.asar.unpacked/node_modules/node-pty');
+    expect(common).not.toMatch(/node-pty|sessionService/);
+  });
+
+  it('desinstalar só apaga a cópia dos programas, nunca configuração nem worktree', () => {
+    const script = read('packages/desktop-shell/build/installer.nsh');
+    const removed = [...script.matchAll(/^\s*(?:Delete|RMDir(?: \/r)?) "([^"]+)"/gm)].map(([, target]) => target);
+    expect(removed).toHaveLength(3);
+    expect(removed.every((target) => target?.startsWith('$LOCALAPPDATA\\bento\\runtime'))).toBe(true);
+    expect(config).not.toContain('deleteAppDataOnUninstall');
   });
 });

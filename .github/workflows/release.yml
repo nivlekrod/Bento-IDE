@@ -1,6 +1,6 @@
-# Publica o AppImage numa Release do GitHub quando a main avança (a versão é a próxima, patch a mais)
+# Publica o AppImage, o instalador do Windows e o Portable numa Release do GitHub quando a main avança (a versão é a próxima, patch a mais)
 # ou quando sobe uma tag vX.Y.Z à mão (para pular de versão). O Bento instalado procura essa Release
-# (latest-linux.yml) e se atualiza sozinho. A tag automática só nasce na publicação, com tudo verde;
+# (latest-linux.yml, latest.yml) e se atualiza sozinho. A tag automática só nasce na publicação, com tudo verde;
 # tag criada com o GITHUB_TOKEN não dispara outro workflow. Ver docs/distribuicao.md.
 name: Release
 

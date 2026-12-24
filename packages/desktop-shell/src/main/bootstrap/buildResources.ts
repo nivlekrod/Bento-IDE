@@ -10,20 +10,20 @@ import {
 } from '@bento/core-domain';
 import {
   DockerCliResourcesAdapter,
-  DuDiskUsageAdapter,
+  FolderDiskUsageAdapter,
   GitWorktreeInventoryAdapter,
   GitWorktreeRemovalAdapter,
   JsonFileResourcesReadingRepository,
-  ProcTabMemoryAdapter,
-  ResourcesIpcController
+  ResourcesIpcController,
+  TabMemoryAdapter
 } from '../features/resources';
 import { DockerComposeCliAdapter, WorktreeComposeEnvAdapter } from '../features/worktree-compose';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { systemGit, systemSharedFiles, systemWorktreeRemover } from './systemGit';
+import { systemFolderMeasure, systemProcessMemory, systemSessions } from './systemSessions';
 
 export interface ResourcesWiringDeps {
   readonly taskTabRepo: TaskTabRepository;
-  readonly tmuxSocketPath: string;
   readonly browserProfileRoot: string;
 }
 
@@ -37,8 +37,8 @@ export function buildResources(deps: ResourcesWiringDeps): {
   const useCase = new GetProjectResourcesUseCase({
     tabs: deps.taskTabRepo,
     inventory: new GitWorktreeInventoryAdapter(systemGit),
-    disk: new DuDiskUsageAdapter(),
-    memory: new ProcTabMemoryAdapter(deps.tmuxSocketPath, deps.browserProfileRoot),
+    disk: new FolderDiskUsageAdapter(systemFolderMeasure),
+    memory: new TabMemoryAdapter({ processes: systemProcessMemory, sessionPids: systemSessions.processIds, browserProfileRoot: deps.browserProfileRoot }),
     docker,
     readings: new JsonFileResourcesReadingRepository(resolveEnvOrConfigFile('BENTO_RESOURCES_READINGS_DIR', 'resources-readings')),
     directoryExists: async (directory) => (await fs.stat(directory).catch(() => null))?.isDirectory() ?? false

@@ -1,25 +1,6 @@
-import { execFile } from 'node:child_process';
-import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { claudeSessionName, isCommandSessionOf, type TabMemory, type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
-
-const execFileAsync = promisify(execFile);
-
-export interface ProcessRow {
-  readonly pid: number;
-  readonly ppid: number;
-  readonly rssBytes: number;
-  readonly comm: string;
-}
-
-/** Saída de `ps -eo pid=,ppid=,rss=,comm=` (rss em KiB). */
-export function parseProcessRows(output: string): ProcessRow[] {
-  return output.split('\n').flatMap((line) => {
-    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/.exec(line);
-    return match ? [{ pid: Number(match[1]), ppid: Number(match[2]), rssBytes: Number(match[3]) * 1024, comm: (match[4] ?? '').trim() }] : [];
-  });
-}
+import { type ProcessMemory, type ProcessRow } from '../../../shared/processMemory';
 
 /**
  * Soma a RAM das árvores de processos a partir das raízes (cada processo conta uma vez). Com `seen`
@@ -68,31 +49,25 @@ function processIndex(rows: ReadonlyArray<ProcessRow>): ProcessIndex {
   return index;
 }
 
-/** Saída de `tmux list-panes -a -F '#{session_name}\t#{pane_pid}'`. */
-export function parsePanePids(output: string): Map<string, number[]> {
-  const bySession = new Map<string, number[]>();
-  for (const line of output.split('\n')) {
-    const [session, pid] = line.split('\t');
-    if (session && pid && /^\d+$/.test(pid)) {
-      bySession.set(session, [...(bySession.get(session) ?? []), Number(pid)]);
-    }
-  }
-  return bySession;
+export interface TabMemorySources {
+  readonly processes: ProcessMemory;
+  /** Processos de cada sessão de terminal viva. */
+  readonly sessionPids: () => Promise<ReadonlyMap<string, ReadonlyArray<number>>>;
+  readonly browserProfileRoot: string;
 }
 
+/** Chrome, Chromium, Edge e o Chromium sem janela do Playwright. */
+const BROWSER = /chrom|msedge|headless/i;
+
 /**
- * RAM dos processos de cada aba: as sessões tmux dela (terminal e Claude, com tudo que rodam) e o
+ * RAM dos processos de cada aba: as sessões dela (terminal e Claude, com tudo que rodam) e o
  * navegador headless dela (perfil `<perfis>/<aba>`). O Theia é um só para todas as abas e não entra.
  */
-export class ProcTabMemoryAdapter implements TabMemoryGateway {
-  public constructor(
-    private readonly tmuxSocketPath: string,
-    private readonly browserProfileRoot: string,
-    private readonly tmuxBinary: string = '/usr/bin/tmux'
-  ) {}
+export class TabMemoryAdapter implements TabMemoryGateway {
+  public constructor(private readonly sources: TabMemorySources) {}
 
   public async memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, TabMemory>> {
-    const [rows, panes] = await Promise.all([this.listProcesses(), this.listPanes()]);
+    const [rows, panes] = await Promise.all([this.sources.processes.list(), this.sources.sessionPids()]);
     const browsers = await this.browserRoots(rows);
     return new Map(tabs.map((tab) => [tab.tabId, this.partsOf(tab, rows, { panes, browsers })]));
   }
@@ -101,7 +76,7 @@ export class ProcTabMemoryAdapter implements TabMemoryGateway {
   private partsOf(
     tab: TabProcesses,
     rows: ReadonlyArray<ProcessRow>,
-    found: { readonly panes: ReadonlyMap<string, number[]>; readonly browsers: ReadonlyMap<string, number[]> }
+    found: { readonly panes: ReadonlyMap<string, ReadonlyArray<number>>; readonly browsers: ReadonlyMap<string, number[]> }
   ): TabMemory {
     const seen = new Set<number>();
     const commandSessions = [...found.panes.keys()].filter((name) => isCommandSessionOf(tab.tabSessionName, name));
@@ -113,35 +88,21 @@ export class ProcTabMemoryAdapter implements TabMemoryGateway {
   }
 
   private profileOf(tabId: string): string {
-    return path.join(this.browserProfileRoot, tabId.replace(/[^A-Za-z0-9_-]/g, '_'));
+    return path.join(this.sources.browserProfileRoot, tabId.replace(/[^A-Za-z0-9_-]/g, '_'));
   }
 
   /** Processo principal de cada Chromium headless do Bento, pelo `--user-data-dir`. */
   private async browserRoots(rows: ReadonlyArray<ProcessRow>): Promise<Map<string, number[]>> {
     const found = new Map<string, number[]>();
-    const candidates = rows.filter((row) => /chrom/i.test(row.comm));
+    const candidates = rows.filter((row) => BROWSER.test(row.comm));
     const candidatePids = new Set(candidates.map((row) => row.pid));
     for (const row of candidates.filter((item) => !candidatePids.has(item.ppid))) {
-      const args = (await fs.readFile(`/proc/${row.pid}/cmdline`, 'utf8').catch(() => '')).split('\0');
+      const args = await this.sources.processes.argsOf(row.pid);
       const profile = args.find((arg) => arg.startsWith('--user-data-dir='))?.slice('--user-data-dir='.length);
-      if (profile && path.dirname(profile) === this.browserProfileRoot) {
+      if (profile && path.dirname(profile) === this.sources.browserProfileRoot) {
         found.set(profile, [...(found.get(profile) ?? []), row.pid]);
       }
     }
     return found;
-  }
-
-  private async listProcesses(): Promise<ProcessRow[]> {
-    const { stdout } = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=,rss=,comm='], { maxBuffer: 8 * 1024 * 1024 }).catch(() => ({ stdout: '' }));
-    return parseProcessRows(stdout);
-  }
-
-  private async listPanes(): Promise<Map<string, number[]>> {
-    // Pane morto (saída de comando guardada na tela) não tem processo: o pid dele já pode ser de outro.
-    const format = '#{session_name}\t#{?pane_dead,0,#{pane_pid}}';
-    const { stdout } = await execFileAsync(this.tmuxBinary, ['-S', this.tmuxSocketPath, 'list-panes', '-a', '-F', format]).catch(() => ({
-      stdout: ''
-    }));
-    return parsePanePids(stdout);
   }
 }

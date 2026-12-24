@@ -24,6 +24,7 @@
     "ci:workflows": "node scripts/release/lint-workflows.mjs",
     "ci:package": "node scripts/release/package.mjs",
     "ci:verify-package": "node scripts/release/verify-package.mjs",
+    "ci:verify-installer": "node scripts/release/verify-installer.mjs",
     "ci:verify-tag": "node scripts/release/verify-tag.mjs",
     "ci:local": "yarn ci:workflows && yarn check:all && yarn build:ide && yarn build && yarn ci:package && yarn ci:verify-package",
     "release:status": "node scripts/release/status.mjs"

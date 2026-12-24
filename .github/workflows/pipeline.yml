@@ -6,14 +6,14 @@
 #   qualidade ─┼─────────────► publicar (só Release)
 #   testes ────┤
 #   windows ───┤
-#   pacote ────┘  (build, AppImage e conferência do pacote)
+#   pacotes ───┘  (um por sistema: build, executáveis e conferência)
 name: Pipeline
 
 on:
   workflow_call:
     inputs:
       version:
-        description: Versão gravada no app e no latest-linux.yml.
+        description: Versão gravada no app, no latest-linux.yml e no latest.yml.
         type: string
         required: true
       publish:
@@ -102,7 +102,7 @@ jobs:
 
   # Etapa 4: gera o executável igual ao da Release e confere se ele está completo e abre.
   package:
-    name: 4. Pacote (build, AppImage, conferência)
+    name: 4. Pacote do Linux (build, AppImage, conferência)
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     env:
@@ -134,24 +134,58 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Etapa 5: só na Release, com a etapa 4 verde e nenhuma etapa com falha ou cancelada. O !cancelled()
+  # Etapa 4b: o mesmo no Windows, com o instalador e o Portable.
+  package_windows:
+    name: 4b. Pacote do Windows (build, instalador, Portable, conferência)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      BENTO_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build do Theia
+        run: yarn build:ide
+      - name: Build do app
+        run: yarn build
+      - name: Instalador e Portable (sem publicar)
+        run: yarn ci:package
+      - name: Conferir o pacote
+        run: yarn ci:verify-package
+      # Instala, atualiza, abre pelo Portable e desinstala com terminais abertos: nenhum pode fechar (sem janela).
+      - name: Conferir o instalador
+        run: yarn ci:verify-installer
+      - name: Guardar o pacote conferido
+        uses: actions/upload-artifact@v4
+        with:
+          name: bento-windows
+          path: |
+            packages/desktop-shell/dist/Bento-IDE-Setup.exe
+            packages/desktop-shell/dist/Bento-IDE-Setup.exe.blockmap
+            packages/desktop-shell/dist/latest.yml
+            packages/desktop-shell/dist/Bento-IDE-Portable.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  # Etapa 5: só na Release, com as etapas 4 e 4b verdes e nenhuma etapa com falha ou cancelada. O !cancelled()
   # é o que deixa publicar com as etapas 1 a 3b puladas.
   publish:
     name: 5. Publicar a Release
     if: >-
-      ${{ !cancelled() && inputs.publish && needs.package.result == 'success'
+      ${{ !cancelled() && inputs.publish && needs.package.result == 'success' && needs.package_windows.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    needs: [workflows, quality, tests, windows, package]
+    needs: [workflows, quality, tests, windows, package, package_windows]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      # Publica exatamente os arquivos conferidos na etapa 4, sem gerar de novo.
+      # Publica exatamente os arquivos conferidos nas etapas 4 e 4b, sem gerar de novo.
       - uses: actions/download-artifact@v4
         with:
-          name: bento-appimage
+          pattern: bento-*
+          merge-multiple: true
           path: release
-      # Cria a Release (e, vinda da main, a tag neste commit) com o AppImage e o latest-linux.yml; o app instalado se atualiza por ela.
+      # Cria a Release (e, vinda da main, a tag neste commit) com os arquivos dos dois sistemas; o app instalado se atualiza por ela.
       - name: Publicar
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -159,4 +193,4 @@ jobs:
           CREATE_TAG: ${{ inputs.create_tag }}
         run: |
           if [ "$CREATE_TAG" = true ]; then where=(--target "$GITHUB_SHA"); else where=(--verify-tag); fi
-          gh release create "$TAG" release/Bento-IDE.AppImage release/latest-linux.yml --title "$TAG" --generate-notes "${where[@]}"
+          gh release create "$TAG" release/* --title "$TAG" --generate-notes "${where[@]}"

@@ -36,7 +36,7 @@ async function originalOf(directory: string): Promise<string | null> {
   const pointer = (await fs.readFile(path.join(directory, '.git'), 'utf-8').catch(() => ''))
     .match(/^gitdir:\s*(.+)$/m)?.[1]
     ?.trim();
-  const match = pointer ? /^(.*)\/\.git\/worktrees\/[^/]+$/.exec(path.resolve(directory, pointer)) : null;
+  const match = pointer ? /^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/.exec(path.resolve(directory, pointer)) : null;
   return match?.[1] ?? null;
 }
 
@@ -110,7 +110,7 @@ export class WorktreeComposeEnvAdapter {
     }
     const file = this.overrideOf(request.tabId);
     if (`${baseFile}${file}`.includes(path.delimiter)) {
-      return skipped('o caminho tem ":", que o COMPOSE_FILE usa como separador');
+      return skipped(`o caminho tem "${path.delimiter}", que o COMPOSE_FILE usa como separador`);
     }
     await fs.mkdir(this.overridesDir, { recursive: true, mode: 0o700 });
     await fs.writeFile(file, plan.override, { encoding: 'utf-8', mode: 0o600 });

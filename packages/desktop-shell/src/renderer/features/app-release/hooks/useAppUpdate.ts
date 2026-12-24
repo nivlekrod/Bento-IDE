@@ -6,6 +6,8 @@ export interface AppUpdateState {
   readonly status: AppUpdateStatusDto | null;
   /** Versão nova baixada (null = em dia; o ↺ do Claude segue o aviso dele). */
   readonly pending: string | null;
+  /** Portable: o clique abre a página de download em vez de reiniciar. */
+  readonly byHand: boolean;
   readonly restarting: boolean;
   readonly error: string | null;
   readonly restartNow: () => void;
@@ -42,6 +44,7 @@ export function useAppUpdate(tabId: string | null): AppUpdateState {
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
   const pending = versionToAnnounce(status);
+  const byHand = status?.byHand === true;
 
   const restartNow = useCallback(() => {
     // Segundo clique enquanto reinicia não pede outro reinício.
@@ -56,14 +59,14 @@ export function useAppUpdate(tabId: string | null): AppUpdateState {
       .then((response) => (response.ok ? undefined : response.error.message))
       .catch((failure: unknown) => (failure instanceof Error ? failure.message : 'Falha ao reiniciar o Bento.'))
       .then((message) => {
-        // Deu certo: o app já está fechando. Só a falha volta para a tela.
-        if (message) {
+        // Deu certo: o app já está fechando (o Portable segue aberto). Só a falha volta para a tela.
+        if (message || byHand) {
           busy.current = false;
-          setError(message);
+          setError(message ?? null);
           setRestarting(false);
         }
       });
-  }, [tabId]);
+  }, [tabId, byHand]);
 
-  return { status, pending, restarting, error, restartNow };
+  return { status, pending, byHand, restarting, error, restartNow };
 }

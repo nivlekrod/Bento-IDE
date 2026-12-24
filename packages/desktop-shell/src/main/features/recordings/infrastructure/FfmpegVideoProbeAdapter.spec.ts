@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findTestChromium, findTestFfmpeg, testProcessTrees, windowsPending } from '@bento/test-support';
+import { fakeProgram, findTestChromium, findTestFfmpeg, testProcessTrees } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
 import { judgeVideo } from '../../ide-mcp/application/tools/videoChecks';
 import { FfmpegVideoProbeAdapter, parseFfmpegInfo } from './FfmpegVideoProbeAdapter';
@@ -35,9 +35,8 @@ describe('FfmpegVideoProbeAdapter', () => {
     await expect(new FfmpegVideoProbeAdapter(async () => null).inspect('a.webm')).rejects.toThrow('playwright install ffmpeg');
   });
 
-  windowsPending('M5', 'ffmpeg falso é um script sh').it('arquivo que não é vídeo: erro claro', async () => {
-    const fake = path.join(dir, 'ffmpeg-falso');
-    fs.writeFileSync(fake, '#!/bin/sh\necho "Invalid data found" >&2\nexit 1\n', { mode: 0o755 });
+  it('arquivo que não é vídeo: erro claro', async () => {
+    const fake = fakeProgram(path.join(dir, 'ffmpeg-falso'), "fs.writeSync(2, 'Invalid data found\\n'); process.exit(1);");
     fs.writeFileSync(path.join(dir, 'x.webm'), 'x');
     await expect(new FfmpegVideoProbeAdapter(async () => fake).inspect(path.join(dir, 'x.webm'))).rejects.toThrow('não reconheceu');
   });

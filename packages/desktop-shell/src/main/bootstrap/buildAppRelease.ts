@@ -1,6 +1,6 @@
 import os from 'node:os';
 import { app, BrowserWindow, dialog } from 'electron';
-import { autoUpdater, type BaseUpdater } from 'electron-updater';
+import { autoUpdater, type BaseUpdater, type UpdateInfo } from 'electron-updater';
 import {
   DesktopEntryAdapter,
   describeMissingTools,
@@ -19,17 +19,20 @@ import { systemSessions } from './systemSessions';
 export interface AppRelease {
   /** Começa a procurar atualização e avisa se falta algum programa na máquina. */
   readonly start: () => void;
-  /** Instala a versão já baixada; chamar antes de `app.exit`. */
-  readonly installPending: () => void;
+  /** Instala a versão já baixada; chamar antes de `app.exit`. Devolve se o instalador vai reabrir o app. */
+  readonly installPending: (options?: { readonly reopen: boolean }) => boolean;
   /** Versão já baixada que entra ao reiniciar; null = em dia. */
   readonly pendingVersion: () => string | null;
   /** AppImage novo quando a instalação mudou o nome do arquivo (o app reabre por ele). */
   readonly installedPath: () => string | null;
 }
 
+/** O Portable do Windows não se troca sozinho: só avisa que há versão nova. */
+export const updatesByHand = process.env['PORTABLE_EXECUTABLE_FILE'] !== undefined;
+
 /** Chip "Bento atualizado · Reiniciar" em toda janela aberta. */
 function announceToWindows(version: string): void {
-  const status = { running: app.getVersion(), pending: version };
+  const status = { running: app.getVersion(), pending: version, byHand: updatesByHand };
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(APP_UPDATE_IPC_CHANNELS.READY, status);
   }
@@ -41,11 +44,18 @@ function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapte
   const logError = (message: string): void =>
     logger.error({ scope: 'app-release', event: 'update.failed', message });
   autoUpdater.on('error', (error) => logError(error.message));
+  autoUpdater.autoDownload = !updatesByHand;
+  // Todo updater do Linux (AppImage, deb, rpm) e o do Windows estendem BaseUpdater, que tem o `install`.
+  const installer = autoUpdater as BaseUpdater;
   const settings = new JsonFileToolsSettingsRepository(resolveEnvOrConfigFile('BENTO_TOOLS_SETTINGS_PATH', 'tools-settings.json'));
   return new GithubReleaseUpdateAdapter({
-    // No Linux todo updater (AppImage, deb, rpm) estende BaseUpdater, que tem o `install` síncrono.
-    updater: autoUpdater as BaseUpdater,
-    onDownloaded: (listener) => autoUpdater.on('update-downloaded', (info) => listener(info.version)),
+    updater: {
+      isUpdaterActive: () => installer.isUpdaterActive(),
+      checkForUpdates: () => installer.checkForUpdates(),
+      install: (silent, reopen) => !updatesByHand && installer.install(silent, reopen)
+    },
+    onDownloaded: (listener) => autoUpdater.on(updatesByHand ? 'update-available' : 'update-downloaded', (info: UpdateInfo) => listener(info.version)),
+    installerReopens: process.platform === 'win32',
     announce: announceToWindows,
     logError,
     hotRelease: async () => (await settings.read()).hotRelease
@@ -96,7 +106,7 @@ export function buildAppRelease(logger: BentoDiagnosticsLogger): AppRelease {
         logger.error({ scope: 'app-release', event: 'tools_check.failed', message: String(error) })
       );
     },
-    installPending: () => updater.installPending(),
+    installPending: (options) => updater.installPending(options),
     pendingVersion: () => updater.pendingVersion(),
     installedPath: () => installedPath
   };
