@@ -257,8 +257,7 @@ describe('espelho de comandos: limite por aba e histórico', () => {
     expect(entries.map((entry) => entry.command)).toEqual(['echo saida-3', 'echo saida-2', 'echo saida-1']);
     expect(entries.every((entry) => entry.status === 'ok' && entry.cwd === tabDir)).toBe(true);
     expect(await history.output('tab-1', entries[2]?.id ?? '')).toContain('saida-1');
-    // Três comandos de verdade em sequência: abrir processo no Windows com a máquina cheia demora.
-  }, 20_000);
+  });
 
   it('o comando entra no histórico como rodando já no começo; o fim troca o mesmo registro', async () => {
     const history = new CommandHistory({ root: path.join(root, `historico-${counter}`), scrub: async (_tab, text) => text });
