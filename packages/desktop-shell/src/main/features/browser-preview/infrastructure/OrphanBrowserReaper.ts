@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { isInsideDirectory } from '@bento/core-domain';
+import { removeTree } from '../../../shared/heldFiles';
 import { type ProcessTrees } from '../../../shared/processTrees';
 
 const PROFILE_FLAG = '--user-data-dir=';
@@ -22,6 +23,6 @@ export async function reapOrphanBrowsers(profileRoot: string, processes: Process
   const orphans = await processes.find(usesProfileIn(path.resolve(profileRoot)));
   orphans.forEach((pid) => processes.kill(pid));
   const profiles = await fs.readdir(profileRoot).catch(() => []);
-  await Promise.all(profiles.map((name) => fs.rm(path.join(profileRoot, name), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
+  await Promise.all(profiles.map((name) => removeTree(path.join(profileRoot, name))));
   return orphans.length;
 }

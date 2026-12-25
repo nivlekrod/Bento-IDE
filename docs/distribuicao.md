@@ -24,7 +24,7 @@ Cada etapa é um job com nome e chama um script do `package.json`. Na máquina, 
 3. Testes: `yarn test:unit`, com o tmux, git e node da máquina impressos antes. Cada teste que falha vira anotação no commit, com arquivo e linha (reporter `github-actions`).
 3b. Windows: as mesmas checagens e `yarn build` num `windows-latest`, sem WSL. O que ainda não roda lá está em `tests/fitness/baselines/windows-pending.json`.
 4. Pacote: `yarn build:ide`, `yarn build`, `yarn ci:package` (AppImage com `--publish never`) e `yarn ci:verify-package`. O pacote conferido fica guardado como artefato por 7 dias. A versão vem de `BENTO_VERSION` (padrão `0.0.0-local`).
-4b. Pacote do Windows: o mesmo no `windows-latest`, e depois `yarn ci:verify-installer`, que instala, atualiza, abre pelo Portable e desinstala com terminais abertos, sem janela. Ele mexe na conta de quem roda, então recusa rodar fora do CI.
+4b. Pacote do Windows: o mesmo no `windows-latest`, e depois `yarn ci:verify-installer`, que instala, atualiza pelo próprio electron-updater (`update-rehearsal.mjs`, com o pacote servido em 127.0.0.1), abre pelo Portable e desinstala com terminais abertos, sem janela. Ele mexe na conta de quem roda, então recusa rodar fora do CI.
 5. Publicar, só na Release e só com 1 a 4b verdes: sobe exatamente os artefatos conferidos nas etapas 4 e 4b, sem gerar de novo.
 
 O `verify-package.mjs` confere:

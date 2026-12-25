@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, holdFile, windowsOnly } from '@bento/test-support';
 import { CommandHistory, type CommandRecord } from './CommandHistory';
 
 let root: string;
@@ -117,5 +117,20 @@ describe('CommandHistory', () => {
       await store.record('tab-1', { ...RECORD, command }, '');
     }
     expect((await store.list('tab-1')).map((entry) => entry.command)).toEqual(['e', 'd', 'c']);
+  });
+});
+
+windowsOnly('arquivo aberto por outro programa').describe('histórico com a lista presa por outro programa', { timeout: 30_000 }, () => {
+  it('presa por um instante: comando novo, fim de comando e troca de status entram, e nada do que havia some', async () => {
+    const store = history();
+    const list = path.join(root, 'command-history', 'tab-1', 'comandos.jsonl');
+    const dev = await store.begin('tab-1', { startedAt: 1, command: 'npm run dev', cwd: '/proj' });
+    await holdFile(list, 250);
+    await store.record('tab-1', RECORD, 'passou\n');
+    await holdFile(list, 250, 'everything');
+    await store.record('tab-1', { ...RECORD, command: 'npm run dev', status: 'erro', exitCode: 1 }, 'caiu\n', dev);
+    await holdFile(list, 250, 'everything');
+    await store.settle('tab-1', [dev], 'desligado');
+    expect((await store.list('tab-1')).map((entry) => [entry.command, entry.status])).toEqual([['npm test', 'ok'], ['npm run dev', 'desligado']]);
   });
 });

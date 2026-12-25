@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { GIT_BINARY, testGit } from '@bento/test-support';
+import { GIT_BINARY, runInside, testGit, windowsOnly } from '@bento/test-support';
 import { createWorktreeRemover } from './worktreeRemover';
 
 const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-remover-')));
@@ -88,6 +88,15 @@ describe('apagar worktree com junction (regra do Windows)', () => {
     expect(sharedFiles()).toEqual(SHARED);
   });
 
+  it('caminho com mais de 260 letras e arquivo somente leitura também saem', async () => {
+    const deep = path.join(tree, 'dados-de-verdade', ...Array.from({ length: 10 }, (_, level) => `pasta com nome comprido ${level}`));
+    fs.mkdirSync(deep, { recursive: true });
+    fs.writeFileSync(path.join(deep, 'ação.txt'), 'x', { mode: 0o444 });
+    expect(path.join(deep, 'ação.txt').length).toBeGreaterThan(260);
+    await remover.removeWorktree(repo, tree, { force: true });
+    expect(fs.existsSync(tree)).toBe(false);
+  });
+
   it('pasta aberta por um link: sai a worktree de verdade, com o alvo dos links dela inteiro', async () => {
     link(shared, path.join(tree, 'dados'));
     const linked = path.join(base, `r${round}`, 'por-link');
@@ -95,5 +104,23 @@ describe('apagar worktree com junction (regra do Windows)', () => {
     await remover.removeWorktree(repo, path.join(linked, path.basename(tree)), { force: false });
     expect(fs.existsSync(tree)).toBe(false);
     expect(sharedFiles()).toEqual(SHARED);
+  });
+});
+
+windowsOnly('programa rodando dentro da pasta a segura').describe('apagar worktree com um programa dentro', { timeout: 30_000 }, () => {
+  it('terminal da aba que ainda está saindo: espera, e a pasta não fica para trás sem dono', async () => {
+    link(shared, path.join(tree, 'dados'));
+    fs.mkdirSync(path.join(tree, 'src'));
+    await runInside(path.join(tree, 'src'), 700);
+    await remover.removeWorktree(repo, tree, { force: true });
+    expect(fs.existsSync(tree)).toBe(false);
+    expect(sharedFiles()).toEqual(SHARED);
+    expect(git(repo, 'worktree', 'list').trim().split('\n')).toHaveLength(1);
+  });
+
+  it('programa que não sai: o erro diz qual pasta ele está usando', async () => {
+    const program = await runInside(tree, 60_000);
+    await expect(remover.removeWorktree(repo, tree, { force: true })).rejects.toMatchObject({ stderr: expect.stringContaining(`programa ainda usa ${tree}`) });
+    await program.release();
   });
 });

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, holdFile, windowsOnly } from '@bento/test-support';
 import { type IdeBridge } from '../application/IdeMcpTools';
 import { buildIdeCallScript } from './IdeBridgeScript';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
@@ -58,6 +58,18 @@ describe('McpIdentity', () => {
     expect(await identity.verify('lixo')).toBeNull();
     expectMode(file, 0o600);
   });
+
+  windowsOnly('arquivo aberto por outro programa').it('segredo preso não vira segredo novo: o token das abas abertas continua valendo', async () => {
+    const file = path.join(path.dirname(root), 'secret-preso');
+    const token = await new McpIdentity(file).issueToken('tab-1');
+    await holdFile(file, 250, 'everything');
+    expect(await new McpIdentity(file).verify(token)).toBe('tab-1');
+    const holder = await holdFile(file, 60_000, 'everything');
+    const waiting = new McpIdentity(file);
+    await expect(waiting.issueToken('tab-1')).rejects.toThrow('EBUSY');
+    await holder.release();
+    expect(await waiting.issueToken('tab-1')).toBe(token);
+  }, 30_000);
 });
 
 describe('buildIdeCallScript', () => {

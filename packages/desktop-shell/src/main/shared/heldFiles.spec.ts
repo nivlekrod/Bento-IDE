@@ -1,11 +1,10 @@
-import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { windowsOnly } from '@bento/test-support';
+import { holdFile, runInside, windowsOnly } from '@bento/test-support';
+import { removeTree, renameWithRetry } from './heldFiles';
 import { writeJsonAtomically } from './jsonFile';
-import { renameWithRetry } from './renameWithRetry';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -58,9 +57,33 @@ describe('trocar arquivo com outro programa olhando para ele', () => {
   windowsOnly('arquivo aberto por outro programa trava a troca').it('antivírus ou editor segurando o arquivo: a gravação espera e entra', async () => {
     const file = path.join(await tempDir(), 'config.json');
     await fs.writeFile(file, '{}');
-    const holder = spawn('powershell.exe', ['-NoProfile', '-Command', "$f = [IO.File]::Open($env:HELD, 'Open', 'Read', 'Read'); 'preso'; Start-Sleep -Milliseconds 250; $f.Close()"], { env: { ...process.env, HELD: file }, windowsHide: true });
-    await new Promise((resolve) => holder.stdout.once('data', resolve));
+    await holdFile(file, 250);
     await writeJsonAtomically(file, { novo: true });
     expect(JSON.parse(await fs.readFile(file, 'utf-8'))).toEqual({ novo: true });
   }, 20_000);
+});
+
+windowsOnly('programa rodando dentro da pasta a segura').describe('apagar pasta com um programa dentro', { timeout: 30_000 }, () => {
+  async function deepFolder(): Promise<{ readonly root: string; readonly deep: string }> {
+    const root = path.join(await tempDir(), 'ação');
+    const deep = path.join(root, 'a', 'b', 'c', 'd');
+    await fs.mkdir(deep, { recursive: true });
+    return { root, deep };
+  }
+
+  it('programa que está saindo: espera e apaga tudo', async () => {
+    const { root, deep } = await deepFolder();
+    await runInside(deep, 700);
+    await removeTree(root);
+    await expect(fs.access(root)).rejects.toThrow('ENOENT');
+  });
+
+  it('programa que fica: desiste no mesmo tempo, em qualquer profundidade (a repetição do Node multiplica por nível)', async () => {
+    const { root, deep } = await deepFolder();
+    const program = await runInside(deep, 60_000);
+    const started = Date.now();
+    await expect(removeTree(root)).rejects.toThrow('EBUSY');
+    expect(Date.now() - started).toBeLessThan(10_000);
+    await program.release();
+  });
 });

@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { readIfExists } from '../../../shared/heldFiles';
 import { ensureRecordingsFolder } from '../../recordings';
 import { checkCode, type FlowCheck } from './flowChecks';
 import { readSecrets, scrubSecrets } from './flowSecrets';
@@ -101,7 +102,7 @@ export class SessionStore {
   }
 
   private async updateMeta(dir: string, request: SessionRequest): Promise<SessionMeta> {
-    const raw = await fs.readFile(path.join(dir, `${request.profile}.meta.json`), 'utf8').catch(() => '{}');
+    const raw = (await readIfExists(path.join(dir, `${request.profile}.meta.json`))) ?? '{}';
     const parsed = metaSchema.safeParse(parseJson(raw));
     const meta: SessionMeta = {
       ...(parsed.success ? parsed.data : {}),

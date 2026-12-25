@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { readIfExists } from '../../../shared/heldFiles';
 import { ensureSessionToken, type SessionAddress } from './sessionAddress';
 import { askService, ServiceFromOtherVersion, ServiceNotRunning } from './SessionConnection';
 import { type ServiceRequest, type SessionInfo, type SessionLaunch } from './sessionProtocol';
@@ -87,7 +87,7 @@ export class SessionServiceClient {
 
   private async ask(request: ServiceRequest): Promise<unknown> {
     const { pipe, tokenFile } = this.deps.address;
-    const token = await fs.promises.readFile(tokenFile, 'utf8').catch(() => null);
+    const token = await readIfExists(tokenFile);
     if (token === null) {
       throw new ServiceNotRunning('O serviço de sessões nunca foi aberto.');
     }

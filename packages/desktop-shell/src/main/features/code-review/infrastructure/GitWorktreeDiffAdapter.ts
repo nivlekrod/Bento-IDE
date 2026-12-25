@@ -161,6 +161,7 @@ export class GitWorktreeDiffAdapter implements WorktreeDiffGateway {
   }
 
   private async runGit(cwd: string, args: ReadonlyArray<string>): Promise<string> {
-    return this.git(cwd, args, { maxBuffer: 16 * 1024 * 1024 });
+    // Nome de arquivo é só um nome: sem isto o git lê `[id]` como padrão e mexe em outro arquivo.
+    return this.git(cwd, ['--literal-pathspecs', ...args], { maxBuffer: 16 * 1024 * 1024 });
   }
 }

@@ -1,6 +1,6 @@
-import fs from 'node:fs/promises';
 import { z } from 'zod';
 import { type SkillsPromptRepository } from '@bento/core-domain';
+import { readIfExists } from '../../../shared/heldFiles';
 import { writeJsonAtomically } from '../../../shared/jsonFile';
 
 const fileSchema = z.object({
@@ -16,7 +16,7 @@ export class JsonFileSkillsPromptRepository implements SkillsPromptRepository {
   public constructor(private readonly filePath: string) {}
 
   public async isDeclined(projectId: string): Promise<boolean> {
-    return (await this.read()).includes(projectId);
+    return (await this.read().catch((): ReadonlyArray<string> => [])).includes(projectId);
   }
 
   public async decline(projectId: string): Promise<void> {
@@ -27,8 +27,9 @@ export class JsonFileSkillsPromptRepository implements SkillsPromptRepository {
   }
 
   private async read(): Promise<ReadonlyArray<string>> {
+    const raw = await readIfExists(this.filePath);
     try {
-      return fileSchema.parse(JSON.parse(await fs.readFile(this.filePath, 'utf-8'))).declinedProjects;
+      return fileSchema.parse(JSON.parse(raw ?? '{}')).declinedProjects;
     } catch {
       return [];
     }

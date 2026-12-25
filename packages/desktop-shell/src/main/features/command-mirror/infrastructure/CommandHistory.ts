@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { canAutoRestart, RUNNING_STATUS } from '@bento/core-domain';
 import { type CommandHistoryEntryDto, type CommandHistoryStatus } from '../../../../shared/contracts/command-mirror-ipc';
+import { readIfExists, whileHeld } from '../../../shared/heldFiles';
 
 /** Saída guardada por comando: o fim, que é onde fica o erro. */
 const MAX_OUTPUT_BYTES = 200 * 1024;
@@ -150,17 +151,18 @@ export class CommandHistory {
       // A marca vem do começo (ou da pessoa enquanto rodava); o fim não a apaga.
       autoRestart: (previous?.autoRestart ?? record.autoRestart) === true
     };
-    await fs.writeFile(path.join(dir, `${entry.id}.log`), kept, { mode: 0o600 });
+    await whileHeld(() => fs.writeFile(path.join(dir, `${entry.id}.log`), kept, { mode: 0o600 }));
     if (previous) {
       await this.rewrite(dir, entries.map((item) => (item.id === entry.id ? entry : item)));
     } else {
-      await fs.appendFile(path.join(dir, LIST_FILE), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+      await whileHeld(() => fs.appendFile(path.join(dir, LIST_FILE), `${JSON.stringify(entry)}\n`, { mode: 0o600 }));
     }
     await this.enforceTabLimit(dir);
   }
 
   private async rewrite(dir: string, entries: ReadonlyArray<CommandHistoryEntryDto>): Promise<void> {
-    await fs.writeFile(path.join(dir, LIST_FILE), entries.map((entry) => `${JSON.stringify(entry)}\n`).join(''), { mode: 0o600 });
+    const text = entries.map((entry) => `${JSON.stringify(entry)}\n`).join('');
+    await whileHeld(() => fs.writeFile(path.join(dir, LIST_FILE), text, { mode: 0o600 }));
   }
 
   /** Acima do limite da aba (bytes ou quantidade), tira os comandos mais antigos (lista e saída). */
@@ -184,7 +186,7 @@ export class CommandHistory {
   }
 
   private async readEntries(dir: string): Promise<CommandHistoryEntryDto[]> {
-    const text = await fs.readFile(path.join(dir, LIST_FILE), 'utf8').catch(() => '');
+    const text = (await readIfExists(path.join(dir, LIST_FILE))) ?? '';
     return text.split('\n').flatMap((line) => {
       try {
         const parsed = JSON.parse(line) as CommandHistoryEntryDto;

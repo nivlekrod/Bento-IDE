@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { holdFile, windowsOnly } from '@bento/test-support';
 import { CommandHistory } from './CommandHistory';
 import { ShellCommandSpool } from './ShellCommandSpool';
 
@@ -27,7 +28,7 @@ function setup() {
   const spooler = new ShellCommandSpool({
     directory: spool,
     history,
-    tabOfSession: async (session) => (session === 'bento_api_1_ab12' ? 'tab-1' : null),
+    tabOfSession: async (session) => ({ bento_api_1_ab12: 'tab-1', bento_web_2_cd34: 'tab-2' })[session] ?? null,
     recorded: (tabId) => recorded.push(tabId),
     now: () => 5_000
   });
@@ -61,5 +62,35 @@ describe('ShellCommandSpool', () => {
     expect(await history.list('tab-1')).toEqual([]);
     expect(recorded).toEqual([]);
     expect(fs.readdirSync(spool)).toEqual(['outro-arquivo.txt']);
+  });
+});
+
+windowsOnly('arquivo aberto por outro programa').describe('fila com arquivo preso por outro programa', { timeout: 30_000 }, () => {
+  const claimed = (name: string, order: number): string => path.join(spool, `${name}.lendo-${String(order).padStart(19, '0')}`);
+
+  it('preso por um instante: o comando entra na mesma volta', async () => {
+    const { history, spooler, recorded } = setup();
+    fs.writeFileSync(claimed('bento_api_1_ab12.100', 1), line('S', A, '1000', '/proj', 'yarn dev'));
+    await holdFile(claimed('bento_api_1_ab12.100', 1), 250, 'everything');
+    await spooler.drain();
+    expect(await history.list('tab-1')).toMatchObject([{ id: A, status: 'rodando' }]);
+    expect(recorded).toEqual(['tab-1']);
+    expect(fs.readdirSync(spool)).toEqual([]);
+  });
+
+  it('preso por mais tempo: os outros terminais seguem, e o fim do comando dele espera o começo', async () => {
+    const { history, spooler, recorded } = setup();
+    fs.writeFileSync(claimed('bento_api_1_ab12.100', 1), line('S', A, '1000', '/proj', 'yarn dev'));
+    fs.writeFileSync(claimed('bento_api_1_ab12.100', 2), line('E', A, '0', '9', ''));
+    fs.writeFileSync(claimed('bento_web_2_cd34.200', 3), line('S', B, '2000', '/proj', 'ls'));
+    const holder = await holdFile(claimed('bento_api_1_ab12.100', 1), 60_000, 'everything');
+    await spooler.drain();
+    expect(await history.list('tab-2')).toMatchObject([{ id: B }]);
+    expect(recorded).toEqual(['tab-2']);
+    expect(fs.readdirSync(spool)).toHaveLength(2);
+    await holder.release();
+    await spooler.drain();
+    expect(await history.list('tab-1')).toMatchObject([{ id: A, status: 'ok', durationMs: 9 }]);
+    expect(fs.readdirSync(spool)).toEqual([]);
   });
 });

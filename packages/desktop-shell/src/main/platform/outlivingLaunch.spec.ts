@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { windowsOnly } from '@bento/test-support';
+import { holdFile, windowsOnly } from '@bento/test-support';
 import { createOutlivingLaunch } from './outlivingLaunch';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento cópia-'));
@@ -73,6 +73,15 @@ windowsOnly('o instalador do Windows encerra o que roda da pasta do Bento').desc
     expect(await open(execPath, script)).toContain('peça 1.1.0');
     await vi.waitFor(() => expect(fs.readdirSync(runtimes)).toEqual(['1.0.0', '1.1.0']));
     expect(fs.existsSync(path.join(runtimes, '1.0.0', 'app/node_modules/peca/index.js'))).toBe(true);
+  });
+
+  it('antivírus lendo a cópia recém-feita: espera ele soltar em vez de rodar da pasta que o instalador encerra', async () => {
+    const { execPath, script } = install('1.0.0');
+    const read = path.join(runtimes, `1.0.0.${process.pid}`, 'lido-agora.dll');
+    fs.mkdirSync(path.dirname(read), { recursive: true });
+    fs.writeFileSync(read, 'x');
+    await holdFile(read, 1500);
+    expect((await launchOf(execPath)(script)).command).toBe(path.join(runtimes, '1.0.0', 'bento-node.exe'));
   });
 
   it('dois pedidos juntos fazem uma cópia só; sem conseguir copiar, roda de onde está', async () => {

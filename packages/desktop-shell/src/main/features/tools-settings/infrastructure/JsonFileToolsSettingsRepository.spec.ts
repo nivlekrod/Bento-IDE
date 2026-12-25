@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, holdFile, windowsOnly } from '@bento/test-support';
 import { DEFAULT_TOOLS_SETTINGS } from '@bento/core-domain';
 import { JsonFileToolsSettingsRepository } from './JsonFileToolsSettingsRepository';
 
@@ -46,5 +46,18 @@ describe('JsonFileToolsSettingsRepository', () => {
     fs.writeFileSync(file, '{ quebrado');
     await expect(repo.read()).rejects.toThrow('tools-settings.json');
     expect(await repo.readOrDefault()).toEqual(DEFAULT_TOOLS_SETTINGS);
+    expect(await repo.update({ browserEnabled: false })).toEqual({ ...DEFAULT_TOOLS_SETTINGS, browserEnabled: false });
   });
+
+  windowsOnly('arquivo aberto por outro programa').it('arquivo preso não vale como inválido: mudar um ajuste espera, e nunca zera os outros', async () => {
+    const { repo, file } = makeRepo();
+    await repo.update({ hotRelease: !DEFAULT_TOOLS_SETTINGS.hotRelease });
+    await holdFile(file, 250, 'everything');
+    const saved = await repo.update({ browserEnabled: false });
+    expect(saved).toEqual({ ...DEFAULT_TOOLS_SETTINGS, hotRelease: !DEFAULT_TOOLS_SETTINGS.hotRelease, browserEnabled: false });
+    const holder = await holdFile(file, 60_000, 'everything');
+    await expect(repo.update({ browserEnabled: true })).rejects.toThrow('EBUSY');
+    await holder.release();
+    expect(await repo.read()).toEqual(saved);
+  }, 30_000);
 });

@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { RUNNING_STATUS } from '@bento/core-domain';
 import { type CommandHistoryStatus } from '../../../../shared/contracts/command-mirror-ipc';
-import { renameWithRetry } from '../../../shared/renameWithRetry';
+import { renameWithRetry, whileHeld } from '../../../shared/heldFiles';
 import { type CommandHistory } from './CommandHistory';
 import { parseShellSpool, type ShellCommandEnd, type ShellCommandStart } from './ShellSpoolRecords';
 
@@ -87,14 +87,25 @@ export class ShellCommandSpool {
       .filter((entry): entry is { item: string; match: RegExpExecArray } => entry.match !== null)
       .sort((left, right) => (left.match[2] ?? '').localeCompare(right.match[2] ?? ''));
     const touched = new Set<string>();
+    const stuck = new Set<string>();
     for (const { item, match } of claimedFiles) {
-      const tabId = await this.deps.tabOfSession(match[1] ?? '');
-      if (tabId && (await this.ingest(tabId, path.join(this.deps.directory, item)))) {
-        touched.add(tabId);
+      const session = match[1] ?? '';
+      // Arquivo preso por outro programa fica para a próxima volta, com os seguintes da mesma sessão: o fim precisa do começo.
+      if (!stuck.has(session) && !(await this.take(session, path.join(this.deps.directory, item), touched).catch(() => false))) {
+        stuck.add(session);
       }
-      await fsp.rm(path.join(this.deps.directory, item), { force: true });
     }
     touched.forEach((tabId) => this.deps.recorded(tabId));
+  }
+
+  /** Leva um arquivo para o histórico e o apaga; ler de novo o que não deu para apagar grava os mesmos registros. */
+  private async take(session: string, file: string, touched: Set<string>): Promise<true> {
+    const tabId = await this.deps.tabOfSession(session);
+    if (tabId && (await this.ingest(tabId, file))) {
+      touched.add(tabId);
+    }
+    await whileHeld(() => fsp.rm(file, { force: true }));
+    return true;
   }
 
   private async ingest(tabId: string, file: string): Promise<boolean> {
@@ -103,7 +114,7 @@ export class ShellCommandSpool {
       return false;
     }
     let changed = false;
-    for (const record of parseShellSpool(await fsp.readFile(file, 'utf8'))) {
+    for (const record of parseShellSpool(await whileHeld(() => fsp.readFile(file, 'utf8')))) {
       changed = (await (record.kind === 'start' ? this.begin(tabId, record) : this.finish(tabId, record))) || changed;
     }
     return changed;

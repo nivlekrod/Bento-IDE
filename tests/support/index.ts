@@ -32,6 +32,7 @@ import { createGitRunner } from '../../packages/desktop-shell/src/main/shared/gi
 import { connectToService } from './sessionViewer';
 
 export { fakeProgram } from './fakeProgram';
+export { holdFile, runInside } from './heldFile';
 export { connectToService, type SessionViewer } from './sessionViewer';
 
 const ROOT = path.resolve(__dirname, '../..');

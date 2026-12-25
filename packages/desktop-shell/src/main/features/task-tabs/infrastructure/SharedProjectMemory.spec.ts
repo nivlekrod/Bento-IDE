@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, holdFile, windowsOnly } from '@bento/test-support';
 import { encodeClaudeProjectDir, projectRootOf, SharedProjectMemory } from './SharedProjectMemory';
 
 let tmp: string;
@@ -117,6 +117,18 @@ describe('memória do Claude compartilhada por projeto', () => {
     expect(await fs.readdir(target)).not.toContain('velho.md');
     expect(await fs.readFile(path.join(target, 'MEMORY.md'), 'utf-8')).toBe('');
   });
+
+  windowsOnly('arquivo aberto por outro programa').it('índice preso por um instante: a memória que já estava nele fica', async () => {
+    const { root } = await repoWithWorktree('boss2.0');
+    const msb = path.join(tmp, 'contas', 'msb');
+    await write(path.join(memoryOf(msb, root), 'MEMORY.md'), '- [Nova](nova.md)\n');
+    const memory = new SharedProjectMemory({ baseDir: path.join(tmp, 'bento-memory'), sources: async () => [{ label: 'msb', configDir: msb }] });
+    const index = path.join(tmp, 'bento-memory', encodeClaudeProjectDir(root), 'MEMORY.md');
+    await write(index, '- [Antiga](antiga.md)\n');
+    await holdFile(index, 250, 'everything');
+    await memory.prepare(root);
+    expect(await fs.readFile(index, 'utf-8')).toBe('- [Antiga](antiga.md)\n- [Nova](nova.md)\n');
+  }, 30_000);
 
   it('duas abas abrindo ao mesmo tempo não duplicam nada', async () => {
     const { root, worktree } = await repoWithWorktree('boss2.0');

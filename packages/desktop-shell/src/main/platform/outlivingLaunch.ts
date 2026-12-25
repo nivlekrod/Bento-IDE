@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { FOLDER_LIMIT_MS, removeTree, whileHeld } from '../shared/heldFiles';
 import { launchInPlace, type OutlivingLaunch, type ProcessLike, resolveNodeRuntime } from '../shared/nodeRuntime';
 import { dataDirectoriesFor } from './dataDirectories';
 import { type Env } from './windowsFolders';
@@ -21,9 +22,10 @@ async function copyRuntime(execPath: string, target: string): Promise<void> {
       ...ELECTRON_FILES.map((name) => fs.copyFile(path.join(app, name), path.join(fresh, name))),
       fs.cp(path.join(app, 'resources', 'app.asar.unpacked'), path.join(fresh, 'app'), { recursive: true })
     ]);
-    await fs.rename(fresh, target);
+    // O antivírus lê a cópia assim que ela nasce, e pasta com arquivo aberto dentro não troca de nome.
+    await whileHeld(() => fs.rename(fresh, target), FOLDER_LIMIT_MS);
   } catch (error: unknown) {
-    await fs.rm(fresh, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await removeTree(fresh);
     throw error;
   }
 }
@@ -42,7 +44,7 @@ async function removeUnused(root: string, current: string): Promise<void> {
   for (const name of await fs.readdir(root)) {
     const folder = path.join(root, name);
     if (name !== current && !(await isInUse(folder))) {
-      await fs.rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      await removeTree(folder);
     }
   }
 }

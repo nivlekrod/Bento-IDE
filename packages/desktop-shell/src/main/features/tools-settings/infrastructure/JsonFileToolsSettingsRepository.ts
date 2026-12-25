@@ -1,7 +1,6 @@
-import fs from 'node:fs/promises';
 import { z } from 'zod';
 import { DEFAULT_TOOLS_SETTINGS, type ToolsSettingsDto, type ToolsSettingsRepository } from '@bento/core-domain';
-import { isFileNotFound } from '../../../shared/fsErrors';
+import { readIfExists } from '../../../shared/heldFiles';
 import { writeJsonAtomically } from '../../../shared/jsonFile';
 
 /** Campo ausente (arquivo antigo ou editado à mão) volta ao padrão. */
@@ -17,19 +16,22 @@ const toolsSettingsFileSchema = z.object({
   autoInstallSkills: z.boolean().default(DEFAULT_TOOLS_SETTINGS.autoInstallSkills)
 });
 
+function settingsIn(raw: string | null): ToolsSettingsDto {
+  if (raw === null) {
+    return DEFAULT_TOOLS_SETTINGS;
+  }
+  const { version: _version, ...settings } = toolsSettingsFileSchema.parse(JSON.parse(raw));
+  return settings;
+}
+
 /** `tools-settings.json` lido a cada uso: a próxima abertura do Claude já pega a mudança. */
 export class JsonFileToolsSettingsRepository implements ToolsSettingsRepository {
   public constructor(private readonly filePath: string) {}
 
   public async read(): Promise<ToolsSettingsDto> {
     try {
-      const raw = await fs.readFile(this.filePath, 'utf-8');
-      const { version: _version, ...settings } = toolsSettingsFileSchema.parse(JSON.parse(raw));
-      return settings;
+      return settingsIn(await readIfExists(this.filePath));
     } catch (error: unknown) {
-      if (isFileNotFound(error)) {
-        return DEFAULT_TOOLS_SETTINGS;
-      }
       throw new Error(
         `Falha ao ler tools-settings.json em "${this.filePath}": ${error instanceof Error ? error.message : 'formato inválido'}`
       );
@@ -42,7 +44,14 @@ export class JsonFileToolsSettingsRepository implements ToolsSettingsRepository 
   }
 
   public async update(patch: Partial<ToolsSettingsDto>): Promise<ToolsSettingsDto> {
-    const next = { ...(await this.readOrDefault()), ...patch };
+    const raw = await readIfExists(this.filePath);
+    let current = DEFAULT_TOOLS_SETTINGS;
+    try {
+      current = settingsIn(raw);
+    } catch {
+      // Arquivo inválido vale como padrão; preso por outro programa já saiu com erro acima.
+    }
+    const next = { ...current, ...patch };
     await this.writeAtomically(next);
     return next;
   }

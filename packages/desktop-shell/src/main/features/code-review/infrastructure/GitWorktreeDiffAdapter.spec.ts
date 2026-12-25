@@ -102,6 +102,51 @@ describe('GitWorktreeDiffAdapter + JsDiffLineCalculatorAdapter (Integração Rea
     expect(summary.branchName).toBe('feature/revisao');
   });
 
+  it('colchetes no nome (rota do Next) são o nome, não um padrão: aceitar e rejeitar não tocam no vizinho', async () => {
+    const repoDir = await initTempGitRepo();
+    const [route, neighbour] = ['app/[id]/p.txt', 'app/i/p.txt'];
+    for (const name of [route, neighbour]) {
+      await fs.mkdir(path.dirname(path.join(repoDir, name)), { recursive: true });
+      await fs.writeFile(path.join(repoDir, name), 'antes\n');
+    }
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'add', '.']);
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'commit', '-m', 'rotas']);
+    await fs.writeFile(path.join(repoDir, route), 'depois\n');
+    await fs.writeFile(path.join(repoDir, neighbour), 'depois\n');
+
+    const adapter = new GitWorktreeDiffAdapter(testGit);
+    await adapter.rejectFile(repoDir, route);
+    expect(await fs.readFile(path.join(repoDir, neighbour), 'utf-8')).toBe('depois\n');
+    await fs.writeFile(path.join(repoDir, route), 'de novo\n');
+    await adapter.acceptFile(repoDir, route);
+    expect((await adapter.listChangedFiles(repoDir)).map((file) => file.relativePath)).toEqual([neighbour]);
+  });
+
+  it('caminho comprido, arquivo apagado com acento e nome que só muda na caixa aparecem e voltam', async () => {
+    const repoDir = await initTempGitRepo();
+    const deep = [...Array.from({ length: 9 }, (_, level) => `pasta com nome comprido ${level}`), 'ação.txt'].join('/');
+    expect(path.join(repoDir, deep).length).toBeGreaterThan(260);
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'config', 'core.longpaths', 'true']);
+    await fs.mkdir(path.dirname(path.join(repoDir, deep)), { recursive: true });
+    await fs.writeFile(path.join(repoDir, deep), 'antes\n');
+    await fs.writeFile(path.join(repoDir, 'função.txt'), 'fica\n');
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'add', '.']);
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'commit', '-m', 'comprido']);
+    await fs.writeFile(path.join(repoDir, deep), 'depois\n');
+    await fs.rm(path.join(repoDir, 'função.txt'));
+
+    const adapter = new GitWorktreeDiffAdapter(testGit);
+    const changes = await adapter.listChangedFiles(repoDir);
+    expect(changes.map((file) => [file.relativePath, file.changeType, file.beforeContent, file.afterContent])).toEqual([
+      ['função.txt', 'deleted', 'fica\n', ''],
+      [deep, 'modified', 'antes\n', 'depois\n']
+    ]);
+    await adapter.rejectFile(repoDir, deep);
+    await adapter.rejectFile(repoDir, 'função.txt');
+    expect(await fs.readFile(path.join(repoDir, deep), 'utf-8')).toBe('antes\n');
+    expect(await fs.readFile(path.join(repoDir, 'função.txt'), 'utf-8')).toBe('fica\n');
+  });
+
   it('arquivo com CRLF, acento e espaço no nome: só a linha mudada conta, sem \\r no texto; rejeitar volta o do disco', async () => {
     const repoDir = await initTempGitRepo();
     const name = 'relatório de ação.ts';

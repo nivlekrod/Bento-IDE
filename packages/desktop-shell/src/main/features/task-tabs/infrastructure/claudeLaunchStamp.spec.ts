@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { expectMode } from '@bento/test-support';
+import { expectMode, holdFile, windowsOnly } from '@bento/test-support';
 import { ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
 import { type ClaudeLaunchStamps, trackClaudeLaunch } from './claudeLaunchStamp';
 import { type ClaudeLaunchStamp, JsonFileClaudeLaunchRepository } from './JsonFileClaudeLaunchRepository';
@@ -75,3 +75,13 @@ describe('Com que Bento o Claude da aba abriu (R75)', () => {
     await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });
+
+windowsOnly('arquivo aberto por outro programa').it('marcas presas por um instante: gravar a de uma aba não apaga a das outras', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-launches-'));
+  const file = path.join(dir, 'claude-launches.json');
+  await new JsonFileClaudeLaunchRepository(file).write('tab-1', CURRENT);
+  await holdFile(file, 250, 'everything');
+  await new JsonFileClaudeLaunchRepository(file).write('tab-2', CURRENT);
+  expect(await new JsonFileClaudeLaunchRepository(file).read('tab-1')).toEqual(CURRENT);
+  await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}, 30_000);

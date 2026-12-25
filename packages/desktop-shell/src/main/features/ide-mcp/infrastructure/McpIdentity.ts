@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { readIfExists } from '../../../shared/heldFiles';
 
 /**
  * Token por aba: `<tabId>.<hmac>`. O segredo fica num arquivo 0600 e não muda entre execuções,
@@ -35,13 +36,14 @@ export class McpIdentity {
     if (this.secret) {
       return this.secret;
     }
-    try {
-      this.secret = Buffer.from((await fs.readFile(this.secretPath, 'utf-8')).trim(), 'hex');
-    } catch {
-      this.secret = randomBytes(32);
-      await fs.mkdir(path.dirname(this.secretPath), { recursive: true, mode: 0o700 });
-      await fs.writeFile(this.secretPath, this.secret.toString('hex'), { mode: 0o600 });
+    const saved = await readIfExists(this.secretPath);
+    if (saved !== null) {
+      this.secret = Buffer.from(saved.trim(), 'hex');
+      return this.secret;
     }
+    this.secret = randomBytes(32);
+    await fs.mkdir(path.dirname(this.secretPath), { recursive: true, mode: 0o700 });
+    await fs.writeFile(this.secretPath, this.secret.toString('hex'), { mode: 0o600 });
     return this.secret;
   }
 }

@@ -1,8 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type EnsureTerminalSessionRequest, type ProgramCall } from '@bento/core-domain';
-import { isRunning, openTestSessions, type TestSessions } from '@bento/test-support';
+import { holdFile, isRunning, openTestSessions, type TestSessions, windowsOnly } from '@bento/test-support';
 
 /**
  * O que o resto do Bento espera das sessões de terminal, igual no tmux (Linux) e no serviço de
@@ -99,6 +100,35 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     await sessions.terminals.ensureSession(request('bento_a', { command: { kind: 'program', run: { program: path.join(sessions.dir, 'nao-existe'), args: [] } } }));
     await vi.waitFor(async () => expect((await sessions.tabStates.readAll()).find((state) => state.session === 'bento_a')).toMatchObject({ alive: true, shellInFront: true }), WAIT);
     await vi.waitFor(async () => expect(await sessions.screen('bento_b')).toContain('VIVA'), WAIT);
+  });
+
+  it('pasta que não existe mais: a sessão abre assim mesmo, na pasta da pessoa', async () => {
+    const { sessions, request } = await setup();
+    const report = path.join(sessions.dir, 'onde.txt');
+    const run = node(`require('fs').writeFileSync(${JSON.stringify(report)},process.cwd());${FOREVER}`);
+    await sessions.terminals.ensureSession(request('bento_a', { workingDirectory: path.join(sessions.dir, 'apagada'), command: { kind: 'program', run } }));
+    await vi.waitFor(() => expect(fs.readFileSync(report, 'utf8')).toBe(os.homedir()), WAIT);
+    expect(await sessions.terminals.listSessions()).toEqual(['bento_a']);
+  });
+
+  windowsOnly('nenhum programa do Windows abre em pasta com mais de 258 letras').it('pasta de caminho comprido demais: abre na da pessoa e diz por quê', async () => {
+    const { sessions, request } = await setup();
+    const workingDirectory = path.join(sessions.dir, ...Array.from({ length: 10 }, (_, level) => `pasta com nome comprido ${level}`));
+    fs.mkdirSync(workingDirectory, { recursive: true });
+    await sessions.terminals.ensureSession(request('bento_a', { workingDirectory }));
+    await vi.waitFor(async () => expect(await sessions.tabStates.readAll()).toEqual([{ session: 'bento_a', alive: true, shellInFront: true }]), WAIT);
+    expect(await sessions.screen('bento_a')).toContain('comprido demais para o Windows');
+  });
+
+  windowsOnly('arquivo aberto por outro programa').it('segredo do serviço preso por um instante nunca vira "nenhuma sessão aberta"', async () => {
+    const { sessions, request } = await setup();
+    await sessions.terminals.ensureSession(request('bento_a'));
+    const token = path.join(sessions.dir, 'sock', 'bento.sock.token');
+    await holdFile(token, 250, 'everything');
+    expect(await sessions.terminals.listSessions()).toEqual(['bento_a']);
+    const holder = await holdFile(token, 60_000, 'everything');
+    await expect(sessions.terminals.listSessions()).rejects.toThrow('EBUSY');
+    await holder.release();
   });
 
   it('arquivo acompanhado: mostra o que chega, fecha com o fim, apaga os dois e deixa a saída na tela sem processo', async () => {

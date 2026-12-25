@@ -78,6 +78,16 @@ describe('FF-88: apagar síncrono funciona em pasta com acento', () => {
   });
 });
 
+describe('FF-92: esperar quem segura um arquivo é trabalho de um lugar só', () => {
+  it('nunca `maxRetries`: o Node repete em cada nível da pasta, e uma árvore funda presa leva minutos; use `removeTree`', () => {
+    expect(
+      productionSources()
+        .filter((file) => /\bmaxRetries:/.test(file.content))
+        .map((file) => file.rel)
+    ).toEqual([]);
+  });
+});
+
 describe('FF-87: sessão de terminal é descrita por programa e argumentos', () => {
   it('roteiro de `sh` (`kind: posix`) só em quem ainda não tem o equivalente do Windows, e a lista só diminui', () => {
     const creators = productionSources().filter((file) => /kind: 'posix',/.test(file.content));

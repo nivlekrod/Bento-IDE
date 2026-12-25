@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { linkedFolderOfEnvironment } from '../../../shared/environmentDirectory';
+import { readIfExists, whileHeld } from '../../../shared/heldFiles';
 
 /** Pasta de config do Claude de onde a memória antiga é copiada (só leitura). */
 export interface MemorySource {
@@ -72,9 +73,9 @@ async function copyPrivate(from: string, to: string): Promise<void> {
 
 /** Índice: acrescenta as linhas da origem que ainda não existem no destino (nada é apagado). */
 async function mergeIndex(from: string, to: string, extraLines: ReadonlyArray<string>): Promise<void> {
-  const current = (await fs.readFile(to, 'utf-8').catch(() => '')).trimEnd();
+  const current = ((await readIfExists(to)) ?? '').trimEnd();
   const known = new Set(current.split('\n').map((line) => line.trim()).filter(Boolean));
-  const incoming = [...(await fs.readFile(from, 'utf-8').catch(() => '')).split('\n'), ...extraLines];
+  const incoming = [...((await readIfExists(from)) ?? '').split('\n'), ...extraLines];
   const added = incoming.filter((line) => {
     const key = line.trim();
     const fresh = key.length > 0 && !known.has(key);
@@ -85,7 +86,7 @@ async function mergeIndex(from: string, to: string, extraLines: ReadonlyArray<st
     return;
   }
   const body = current ? `${current}\n${added.join('\n')}` : added.join('\n');
-  await fs.writeFile(to, `${body}\n`, { mode: 0o600 });
+  await whileHeld(() => fs.writeFile(to, `${body}\n`, { mode: 0o600 }));
 }
 
 /** Arquivo que já existe com outro conteúdo: a versão da origem entra ao lado, com o nome da conta. */
@@ -120,7 +121,7 @@ async function copyWithoutOverwrite(from: string, target: string, rel: string, l
  */
 export async function migrateMemorySource(target: string, source: { readonly label: string; readonly dir: string }): Promise<boolean> {
   const ledgerPath = path.join(target, MIGRATIONS_FILE);
-  const ledger = JSON.parse(await fs.readFile(ledgerPath, 'utf-8').catch(() => '{"migrated":[]}')) as { migrated: string[] };
+  const ledger = JSON.parse((await readIfExists(ledgerPath)) ?? '{"migrated":[]}') as { migrated: string[] };
   if (ledger.migrated.includes(source.dir) || !(await exists(source.dir))) {
     return false;
   }

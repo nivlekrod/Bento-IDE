@@ -91,7 +91,17 @@ Como ficou:
 - `yarn ci:verify-installer` prova no CI o "Pronto" acima, sem janela.
 - Teste com janela (25/12/2026, Windows 11): terminal, editor, revisão com CRLF, navegador, Recursos, Quadro, fechar e reabrir funcionam. Corrigido: segundo Portable apagava a pasta do primeiro; terminal nascia mais largo que a área (medido com a fonte reserva); aba nova do "+" perdia o foco para a anterior; o CLI não dizia por que não abriu.
 
-A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada teste nasce no marco dele.
+### Fase 3. Casos de borda e validação da release
+Cada teste nasceu no marco dele; aqui entrou o que faltava, quase tudo sobre arquivo ou pasta presos por outro programa.
+
+Como ficou (cada item com teste que segura o arquivo de verdade, `holdFile` e `runInside` em `tests/support`):
+- Preso por um instante valia como vazio, e a gravação seguinte apagava o que havia: histórico de comandos da aba, ajustes de Ferramentas, recusas de skills, marcas de versão do Claude, índice da memória e `info/exclude`. Agora espera (0,7 s) e, se não der, falha sem apagar (`shared/heldFiles`).
+- Segredo do MCP preso virava segredo novo (os tokens das abas abertas deixavam de valer), e o do serviço de sessões virava "nenhuma sessão aberta".
+- Worktree com programa ainda dentro: o git a esquecia e deixava a pasta para trás. O Bento espera até 5 s e termina; se não der, diz qual pasta ficou.
+- Cópia do runtime lida pelo antivírus logo ao nascer: espera em vez de rodar da pasta que o instalador encerra.
+- Aceitar e rejeitar na Revisão tratavam `[id]` no nome como padrão e mexiam no arquivo vizinho (nos dois sistemas).
+- Terminal em pasta apagada, ou com mais de 258 letras, sumia sem aviso: abre na pasta da pessoa e diz por quê, como o tmux.
+- Release: `yarn ci:verify-installer` atualiza pelo próprio electron-updater (acha a versão no `latest.yml`, baixa, confere o sha512 e chama o instalador), servindo o pacote em 127.0.0.1.
 
 ## 5. Decisões
 
@@ -103,4 +113,4 @@ A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada 
 ## 6. Pontos incertos
 
 - Os três do terminal (saída dos comandos sem `/proc`, `conhost` que sobra, limite da linha de comando) foram resolvidos no M4.
-- Falta ver com janela o Claude Code (não instalado na máquina do teste), o Docker ligado e a atualização real.
+- Falta ver com janela o Claude Code (não instalado na máquina do teste), o Docker ligado e o ↺ da atualização (o caminho por trás dele é provado no CI).

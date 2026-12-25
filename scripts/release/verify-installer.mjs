@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openPortableTwice } from './portable-pair.mjs';
 import { buildSessionProbe } from './session-probe.mjs';
+import { rehearseUpdate } from './update-rehearsal.mjs';
 
 if (process.platform !== 'win32' || !process.env.CI) {
   console.error('Instala e desinstala o Bento nesta conta do Windows: só roda no CI.');
@@ -59,8 +60,9 @@ const opened = sessions('bento_instalado', BENTO);
 check(opened.sessions.bento_instalado?.length === 1, 'o Bento instalado abre um terminal');
 check(opened.service?.startsWith(RUNTIME), `o serviço de sessões roda da cópia (${opened.service})`);
 
-// Como o electron-updater chama.
-run(SETUP, ['--updated', '/S']);
+const update = await rehearseUpdate({ dist: DIST, config: path.join(INSTALLED, 'resources', 'app-update.yml'), work: path.join(work, 'atualização') });
+check(same(update.args, ['--updated', '/S']), `o atualizador acha a versão ${update.version} no latest.yml, baixa e chama o instalador em silêncio`);
+run(update.program, update.args);
 check(fs.existsSync(BENTO), 'atualizar deixa o programa no lugar');
 check(same(sessions(), opened), 'atualizar não encerra o terminal aberto');
 

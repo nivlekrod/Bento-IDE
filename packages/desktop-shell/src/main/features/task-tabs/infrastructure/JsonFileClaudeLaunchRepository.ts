@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises';
 import { z } from 'zod';
+import { readIfExists } from '../../../shared/heldFiles';
 import { writeJsonAtomically } from '../../../shared/jsonFile';
 
 /** Versão do Bento e catálogo de ferramentas do MCP com que o Claude da aba nasceu. */
@@ -49,8 +49,9 @@ export class JsonFileClaudeLaunchRepository {
   /** Sem arquivo ou estragado = nenhuma marca (a aba vale como "aberta antes"). */
   private async readAll(): Promise<Record<string, ClaudeLaunchStamp>> {
     if (!this.cache) {
+      const raw = await readIfExists(this.file);
       try {
-        this.cache = fileSchema.parse(JSON.parse(await fs.readFile(this.file, 'utf-8'))).tabs;
+        this.cache = fileSchema.parse(JSON.parse(raw ?? '')).tabs;
       } catch {
         this.cache = {};
       }

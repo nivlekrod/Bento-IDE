@@ -1,13 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-
-async function readExclude(excludePath: string): Promise<string> {
-  try {
-    return await fs.readFile(excludePath, 'utf-8');
-  } catch {
-    return '';
-  }
-}
+import { readIfExists } from '../../../shared/heldFiles';
 
 /** Acrescenta linhas ao `info/exclude` (compartilhado por todas as worktrees), sem duplicar. */
 export async function addExcludeEntries(
@@ -16,7 +9,7 @@ export async function addExcludeEntries(
 ): Promise<void> {
   const excludePath = path.join(commonGitDir, 'info', 'exclude');
   await fs.mkdir(path.dirname(excludePath), { recursive: true });
-  const existing = await readExclude(excludePath);
+  const existing = (await readIfExists(excludePath)) ?? '';
   const existingLines = new Set(existing.split('\n').map((line) => line.trim()));
   const missing = entries.filter((entry) => !existingLines.has(entry));
   if (missing.length === 0) {
@@ -32,7 +25,7 @@ export async function removeExcludeEntries(
   entries: ReadonlyArray<string>
 ): Promise<void> {
   const excludePath = path.join(commonGitDir, 'info', 'exclude');
-  const existing = await readExclude(excludePath);
+  const existing = (await readIfExists(excludePath)) ?? '';
   if (existing.length === 0) {
     return;
   }

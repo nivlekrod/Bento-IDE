@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { removeTree } from '../../../shared/heldFiles';
 import { type ProcessTrees } from '../../../shared/processTrees';
 import { removeFolderNow } from '../../../shared/removeFolderNow';
 
@@ -59,12 +60,9 @@ async function readActivePort(profileDir: string): Promise<number | null> {
   }
 }
 
-/** No Windows o arquivo segue preso por um instante depois de o processo sair: tenta de novo. */
-const REMOVE_PROFILE = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 } as const;
-
 /**
- * A mesma espera, síncrona (medido: até ~100 ms). Se nem
- * assim sair, a próxima abertura do Bento apaga: o fechamento do app nunca falha por isso.
+ * No Windows o arquivo segue preso por um instante depois de o processo sair (medido: até ~100 ms). Se nem
+ * esperando sair, a próxima abertura do Bento apaga: o fechamento do app nunca falha por isso.
  */
 function removeProfileNow(profileDir: string): void {
   const deadline = Date.now() + 500;
@@ -94,7 +92,7 @@ export class HeadlessBrowserProcess {
     if (this.options.port !== 0 && (await readEndpoint(this.options.port))) {
       throw new Error(`A porta ${this.options.port} já está em uso por outro processo.`);
     }
-    await fs.rm(this.options.profileDir, REMOVE_PROFILE);
+    await removeTree(this.options.profileDir);
     await fs.mkdir(this.options.profileDir, { recursive: true, mode: 0o700 });
     const child = spawn(
       this.options.binary,
@@ -132,7 +130,7 @@ export class HeadlessBrowserProcess {
         this.options.processes.kill(child.pid);
       }
     }
-    await fs.rm(this.options.profileDir, REMOVE_PROFILE);
+    await removeTree(this.options.profileDir);
   }
 
   /** Encerramento síncrono para o fechamento do app (no Linux o Chromium não morre junto com o Electron). */

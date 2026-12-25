@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { sameDirectory } from '@bento/core-domain';
 import { type GitRunner } from '../shared/gitRunner';
+import { removeTree } from '../shared/heldFiles';
 import { realDirectory } from '../shared/realDirectory';
 import { type RemoveWorktreeOptions, type WorktreeRemover } from '../shared/worktreeRemover';
 
@@ -49,13 +50,18 @@ async function detachLinks(directory: string): Promise<void> {
   throw new RemovalRefusedError('algum programa continua criando links dentro da pasta');
 }
 
-/** As recusas do git, conferidas antes: com os links desfeitos seria tarde para desistir. */
-async function assertRemovable(git: GitRunner, mainRepository: string, directory: string, force: boolean): Promise<void> {
+/** O que o git sabe da worktree; undefined = não é uma dele. */
+async function registeredWorktree(git: GitRunner, mainRepository: string, directory: string): Promise<{ readonly block: string } | undefined> {
   const [, ...linked] = (await git(mainRepository, ['worktree', 'list', '--porcelain'])).split(/\r?\n\r?\n/);
   const entries = await Promise.all(
     linked.map(async (block) => ({ block, directory: await realDirectory(/^worktree (.+)$/m.exec(block)?.[1] ?? mainRepository) }))
   );
-  const entry = entries.find((item) => sameDirectory(item.directory, directory));
+  return entries.find((item) => sameDirectory(item.directory, directory));
+}
+
+/** As recusas do git, conferidas antes: com os links desfeitos seria tarde para desistir. */
+async function assertRemovable(git: GitRunner, mainRepository: string, directory: string, force: boolean): Promise<void> {
+  const entry = await registeredWorktree(git, mainRepository, directory);
   if (!entry || sameDirectory(directory, await realDirectory(mainRepository))) {
     throw new RemovalRefusedError(`${directory} não é uma worktree deste repositório`);
   }
@@ -65,6 +71,19 @@ async function assertRemovable(git: GitRunner, mainRepository: string, directory
   if (!force && (await git(directory, ['status', '--porcelain', '--ignore-submodules=none'])).trim() !== '') {
     throw new RemovalRefusedError('a worktree tem alteração não commitada');
   }
+}
+
+/**
+ * Com um programa ainda dentro da pasta, o git para no meio: já esqueceu a worktree e deixa a pasta para trás,
+ * sem dono. Só nesse caso o resto sai por aqui; se ele ainda a conhece, a recusa é dele.
+ */
+async function finishRemoval(git: GitRunner, mainRepository: string, directory: string, refusal: unknown): Promise<void> {
+  if (await registeredWorktree(git, mainRepository, directory)) {
+    throw refusal;
+  }
+  await removeTree(directory).catch(() => {
+    throw new RemovalRefusedError(`um programa ainda usa ${directory}: feche o programa e apague a pasta`);
+  });
 }
 
 /** O git e o `rm` do Linux apagam o link e param nele. */
@@ -85,14 +104,14 @@ function windowsRemover(git: GitRunner): WorktreeRemover {
       const real = await realDirectory(directory);
       await assertRemovable(git, mainRepository, real, options.force);
       await detachLinks(real);
-      await gitRemove(git, mainRepository, real, options);
+      await gitRemove(git, mainRepository, real, options).catch((error: unknown) => finishRemoval(git, mainRepository, real, error));
     },
     removeFolder: async (directory) => {
       const info = await fs.lstat(directory).catch(() => null);
       if (info?.isDirectory()) {
         await detachLinks(directory);
       }
-      await fs.rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      await removeTree(directory);
     }
   };
 }

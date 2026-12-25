@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { type Stats } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { renameWithRetry } from './renameWithRetry';
+import { renameWithRetry } from './heldFiles';
 
 /** Grava JSON sem deixar arquivo pela metade: temporário 0600 na mesma pasta (0700) e rename. */
 export async function writeJsonAtomically(filePath: string, payload: unknown): Promise<void> {
