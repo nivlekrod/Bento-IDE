@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { openPortableTwice } from './portable-pair.mjs';
 import { buildSessionProbe } from './session-probe.mjs';
 
 if (process.platform !== 'win32' || !process.env.CI) {
@@ -63,7 +64,13 @@ run(SETUP, ['--updated', '/S']);
 check(fs.existsSync(BENTO), 'atualizar deixa o programa no lugar');
 check(same(sessions(), opened), 'atualizar não encerra o terminal aberto');
 
-const portable = sessions('bento_portable', path.join(DIST, 'Bento-IDE-Portable.exe'));
+const PORTABLE = path.join(DIST, 'Bento-IDE-Portable.exe');
+let portable;
+const first = await openPortableTwice(PORTABLE, work, () => {
+  portable = sessions('bento_portable', PORTABLE);
+});
+check(first.after === first.before, `abrir outro Portable não apaga os arquivos do primeiro (${first.before} antes, ${first.after} depois)`);
+check(!fs.existsSync(first.folder), 'fechado, o Portable apaga a pasta temporária dele');
 check(portable.sessions.bento_portable?.length === 1, 'o Portable abre um terminal no mesmo serviço');
 check(same(sessions(), portable), 'fechado o Portable, os terminais seguem abertos');
 

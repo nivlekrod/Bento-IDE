@@ -7,6 +7,7 @@ import {
   rememberedTerminalMode,
   terminalModeScope
 } from '../model/claudePanelMemory';
+import { claudePanelErrorAfter } from '../model/claudePanelError';
 
 const MIN_PANEL_WIDTH_PX = 280;
 
@@ -134,6 +135,9 @@ export function useClaudeTerminalMode(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tab = useMemo(() => (activeTab ? toTabRef(activeTab) : null), [tabId]);
 
+  // O motivo é da aba em que o Claude não abriu.
+  useEffect(() => setError(null), [tabId]);
+
   useEffect(() => {
     if (!tab) {
       return;
@@ -142,7 +146,7 @@ export function useClaudeTerminalMode(
     let cancelled = false;
     const fail = (message: string) => {
       if (!cancelled) {
-        setError(message);
+        setError((previous) => claudePanelErrorAfter(previous, { visible: terminalMode, failure: message }));
         setTerminalMode(false);
       }
     };
@@ -164,7 +168,7 @@ export function useClaudeTerminalMode(
         setBrowserOutdated(response.data.browserOutdated);
         setClaudeOutdated(response.data.claudeOutdated);
         setToolsOutdated(response.data.toolsOutdated);
-        setError(null);
+        setError((previous) => claudePanelErrorAfter(previous, { visible: terminalMode, failure: null }));
       })
       .catch((failure: unknown) =>
         fail(failure instanceof Error ? failure.message : 'Falha ao abrir o terminal do Claude.')

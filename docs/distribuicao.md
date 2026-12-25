@@ -87,6 +87,6 @@ Não use o AppImage de `packages/desktop-shell/dist/`: o `yarn dist` apaga essa 
 1. Baixe o `Bento-IDE-Setup.exe` da última Release e abra. Ele não tem assinatura digital, então o SmartScreen avisa: "Mais informações" e "Executar assim mesmo".
 2. Ele instala só para a sua conta, em `%LOCALAPPDATA%\Programs\bento-ide`, sem pedir administrador, e cria os atalhos.
 
-O `Bento-IDE-Portable.exe` roda sem instalar. Ele se extrai para uma pasta temporária a cada abertura, então demora mais para abrir, e não se atualiza sozinho. Os dois usam a mesma configuração e os mesmos terminais.
+O `Bento-IDE-Portable.exe` roda sem instalar. Ele se extrai para uma pasta temporária própria a cada abertura, então demora mais para abrir (na primeira vez, com o antivírus, cerca de um minuto), e não se atualiza sozinho. A pasta sai ao fechar; se o Windows for desligado com ele aberto, ela fica no `%TEMP%` (cerca de 500 MB). Os dois usam a mesma configuração e os mesmos terminais.
 
 Os terminais e o Claude seguem abertos com o Bento fechado, como no Linux com o tmux. Para isso o serviço de sessões roda de uma cópia do executável em `%LOCALAPPDATA%\bento\runtime\<versão>` (cerca de 200 MB). Atualizar ou desinstalar não encerra nenhum terminal. A cópia que ninguém usa sai na versão seguinte e ao desinstalar. Desinstalar não apaga configuração, cofre nem worktrees.

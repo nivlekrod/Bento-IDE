@@ -1,6 +1,7 @@
 import { type FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { PreferenceSchemaService } from '@theia/core/lib/common/preferences/preference-schema';
 import { inject, injectable } from '@theia/core/shared/inversify';
+import { loadCodeFont } from './loadCodeFont.js';
 import { BENTO_PREFERENCE_DEFAULTS, PRETTIER_FORMATTER, PRETTIER_LANGUAGES } from './preferenceDefaults.js';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/400-italic.css';
@@ -19,5 +20,10 @@ export class BentoPreferenceDefaults implements FrontendApplicationContribution 
     for (const language of PRETTIER_LANGUAGES) {
       this.schema.registerOverride('editor.defaultFormatter', language, PRETTIER_FORMATTER);
     }
+  }
+
+  /** O Theia espera os `onStart` antes de montar o layout e abrir terminal. */
+  public onStart(): Promise<void> {
+    return loadCodeFont(document.fonts);
   }
 }

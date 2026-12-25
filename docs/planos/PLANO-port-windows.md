@@ -89,6 +89,7 @@ Como ficou:
 - Caminho de volume do Docker é traduzido uma vez, na leitura (`hostPathOf`), e só em projeto do Windows. `DOCKER_HOST` e o pipe ficam por conta do `docker` do sistema.
 - Memória por `Win32_Process` e disco por `robocopy` em modo de lista, que não segue junction.
 - `yarn ci:verify-installer` prova no CI o "Pronto" acima, sem janela.
+- Teste com janela (25/12/2026, Windows 11): terminal, editor, revisão com CRLF, navegador, Recursos, Quadro, fechar e reabrir funcionam. Corrigido: segundo Portable apagava a pasta do primeiro; terminal nascia mais largo que a área (medido com a fonte reserva); aba nova do "+" perdia o foco para a anterior; o CLI não dizia por que não abriu.
 
 A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada teste nasce no marco dele.
 
@@ -102,4 +103,4 @@ A Fase 3 (caminhos, junctions, diff, spawn, protocolo, spool) roda ao fim; cada 
 ## 6. Pontos incertos
 
 - Os três do terminal (saída dos comandos sem `/proc`, `conhost` que sobra, limite da linha de comando) foram resolvidos no M4.
-- Falta ver o terminal com o app aberto no Windows: até aqui só testes automáticos, sem janela.
+- Falta ver com janela o Claude Code (não instalado na máquina do teste), o Docker ligado e a atualização real.

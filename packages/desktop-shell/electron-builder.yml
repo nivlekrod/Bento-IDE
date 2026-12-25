@@ -63,8 +63,9 @@ nsis:
   include: build/installer.nsh
 portable:
   artifactName: Bento-IDE-Portable.${ext}
-  # Uma pasta por abertura: com nome fixo, abrir de novo apagaria os arquivos do que já está aberto.
-  unpackDirName: false
+  # `true` = uma pasta por abertura (a documentação do electron-builder diz `false`, mas com ele a pasta é
+  # sempre a mesma). Numa pasta só, abrir de novo apaga os arquivos do que já está aberto.
+  unpackDirName: true
 publish:
   provider: github
   owner: helxysa

@@ -236,7 +236,8 @@ describe('FF-91: o pacote do Windows instala, atualiza e sai sem encerrar termin
   });
 
   it('abrir o Portable duas vezes não apaga os arquivos do que já está aberto', () => {
-    expect(windows).toContain('unpackDirName: false');
+    // `true` é a pasta por abertura; `false` ou um nome dá uma pasta só, que o segundo Portable apaga ao abrir e ao sair.
+    expect(windows).toMatch(/^\s+unpackDirName: true$/m);
   });
 
   it('o ícone traz do 16 ao 256, que a barra de tarefas e o Explorer pedem', () => {
