@@ -92,7 +92,15 @@ windowsOnly('o instalador do Windows encerra o que roda da pasta do Bento').desc
     expect(fs.readdirSync(runtimes)).toEqual(['1.0.0']);
     const broken = install('2.0.0', 'quebrada');
     fs.unlinkSync(path.join(path.dirname(broken.execPath), 'icudtl.dat'));
+    // A falha chega com o resto ainda por copiar: apagar antes de tudo parar faria a pasta nascer de novo.
+    const copyTree = fs.promises.cp;
+    const late = vi.spyOn(fs.promises, 'cp').mockImplementationOnce(async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await copyTree(...args);
+    });
     expect((await launchOf(broken.execPath)(broken.script)).command).toBe(broken.execPath);
+    await late.mock.results[0]?.value;
+    late.mockRestore();
     expect(fs.readdirSync(runtimes)).toEqual(['1.0.0']);
   });
 });

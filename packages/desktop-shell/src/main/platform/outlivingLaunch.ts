@@ -17,11 +17,16 @@ async function copyRuntime(execPath: string, target: string): Promise<void> {
   const fresh = `${target}.${process.pid}`;
   try {
     await fs.mkdir(fresh, { recursive: true });
-    await Promise.all([
+    // Espera todas, mesmo com falha: a que ainda corresse recriaria a pasta depois de apagada.
+    const copies = await Promise.allSettled([
       fs.copyFile(execPath, path.join(fresh, NODE_FILE)),
       ...ELECTRON_FILES.map((name) => fs.copyFile(path.join(app, name), path.join(fresh, name))),
       fs.cp(path.join(app, 'resources', 'app.asar.unpacked'), path.join(fresh, 'app'), { recursive: true })
     ]);
+    const failed = copies.find((copy) => copy.status === 'rejected');
+    if (failed) {
+      throw failed.reason;
+    }
     // O antivírus lê a cópia assim que ela nasce, e pasta com arquivo aberto dentro não troca de nome.
     await whileHeld(() => fs.rename(fresh, target), FOLDER_LIMIT_MS);
   } catch (error: unknown) {
