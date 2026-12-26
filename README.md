@@ -152,7 +152,7 @@ Baixe da [última versão](https://github.com/nivlekrod/Bento-IDE/releases/lates
 - `Bento-IDE-Setup.exe`: instala só para a sua conta e se atualiza sozinho.
 - `Bento-IDE-Portable.exe`: roda sem instalar e só avisa quando há versão nova.
 
-Os dois não têm assinatura digital: no aviso do SmartScreen, escolha "Mais informações" e "Executar assim mesmo".
+Os dois não têm assinatura digital: no aviso do SmartScreen, escolha "Mais informações" e "Executar assim mesmo". Com o Controle Inteligente de Aplicativos do Windows 11 ligado, ou com alguns antivírus (visto com o Norton 360), o Bento pode ser bloqueado sem essa opção.
 
 ## Desenvolver
 
