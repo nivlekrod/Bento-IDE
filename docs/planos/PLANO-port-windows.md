@@ -110,10 +110,10 @@ Como ficou (cada item com teste que segura o arquivo de verdade, `holdFile` e `r
 - A `main` avança a cada marco com CI verde (R24); quem usa Linux recebe os refactors aos poucos.
 - As versões saem do fork `nivlekrod/Bento-IDE`, e o app instalado procura lá (R75, FF-93).
 - Portable só avisa que há versão nova: o electron-updater cobre apenas NSIS.
-- Sem assinatura digital: o SmartScreen avisa na instalação. O Controle Inteligente de Aplicativos do Windows 11 e o Norton 360 podem bloquear de vez (visto com a v0.2.0); falta decidir a assinatura.
+- Sem assinatura digital: o SmartScreen avisa na instalação. O Controle Inteligente de Aplicativos do Windows 11 e o Norton 360 podem bloquear de vez (visto com uma versão de teste e com a v0.2.0); falta decidir a assinatura.
 - 0600/0700 não têm efeito no Windows: vale a proteção da pasta do usuário (R15).
 
 ## 6. Pontos incertos
 
 - Os três do terminal (saída dos comandos sem `/proc`, `conhost` que sobra, limite da linha de comando) foram resolvidos no M4.
-- Docker ligado e Claude Code vistos com janela em 26/12/2026. O ↺ também: o Norton barrou um instalador vindo da rede, então a versão recusada segue o caminho do Portable (o ↺ abre a página de download) e fechar o Bento não a instala.
+- Docker ligado e Claude Code vistos com janela em 26/12/2026. O ↺ também: o Norton barrou um instalador vindo da rede, então a versão recusada segue o caminho do Portable (o ↺ abre a página de download) e fechar o Bento não a instala. Falta ver na janela o ↺ instalar e reabrir: só o CI provou.
