@@ -9,6 +9,7 @@ export interface RelaunchOptions {
 export interface ElectronAppRestartDeps {
   readonly runningVersion: () => string;
   readonly pendingVersion: () => string | null;
+  readonly ensureInstallable: () => Promise<void>;
   /** Instala a versão baixada; devolve se o instalador vai reabrir o app sozinho. */
   readonly installPending: () => boolean;
   /** Encerra o que é do Bento (views, Theia, navegadores) sem matar as sessões tmux. */
@@ -46,6 +47,10 @@ export class ElectronAppRestartAdapter implements AppRestartGateway {
 
   public pendingVersion(): string | null {
     return this.deps.pendingVersion();
+  }
+
+  public ensureInstallable(): Promise<void> {
+    return this.deps.ensureInstallable();
   }
 
   public restart(): void {

@@ -26,8 +26,8 @@ export class GetAppUpdateStatusUseCase {
 
 /**
  * "Reiniciar agora" (R75): guarda onde a pessoa está (a aba diz o workspace e o projeto, conferidos no
- * registro) e só então reinicia. Sem conseguir guardar, não reinicia: a falha volta para a tela. O Portable
- * não se troca sozinho: abre a página de download.
+ * registro) e só então reinicia. Sem conseguir guardar, ou com a versão nova barrada, não reinicia: a falha
+ * volta para a tela. O Portable não se troca sozinho: abre a página de download.
  */
 export class RestartForUpdateUseCase {
   public constructor(private readonly deps: AppReleaseDeps) {}
@@ -37,6 +37,7 @@ export class RestartForUpdateUseCase {
       this.deps.app.openDownloadPage();
       return;
     }
+    await this.deps.app.ensureInstallable();
     const tab = tabId ? await this.deps.tabs.findById(tabId) : null;
     const place: RestartPlace | null = tab ? { workspaceId: tab.workspaceId, projectId: tab.projectId, tabId: tab.id } : null;
     try {

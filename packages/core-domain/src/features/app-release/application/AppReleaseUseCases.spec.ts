@@ -2,11 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { type AppRestartGateway, type RestartPlaceRepository, type SavedRestartPlace } from '../domain/AppReleasePorts';
 import { GetAppUpdateStatusUseCase, RestartForUpdateUseCase, TakeRestartPlaceUseCase } from './AppReleaseUseCases';
 
-function setup(options: { readonly saveFails?: boolean; readonly stored?: SavedRestartPlace | null; readonly now?: number; readonly byHand?: boolean } = {}) {
+function setup(options: { readonly saveFails?: boolean; readonly stored?: SavedRestartPlace | null; readonly now?: number; readonly byHand?: boolean; readonly blocked?: boolean } = {}) {
   const calls: string[] = [];
   const app: AppRestartGateway = {
     runningVersion: () => '0.1.44',
     pendingVersion: () => '0.1.45',
+    ensureInstallable: async () => {
+      calls.push('conferir');
+      if (options.blocked) {
+        throw new Error('o Windows não deixou abrir o instalador');
+      }
+    },
     restart: vi.fn(() => calls.push('restart')),
     updatesByHand: () => options.byHand === true,
     openDownloadPage: vi.fn(() => calls.push('página'))
@@ -41,7 +47,7 @@ describe('Atualização do Bento: aviso e reiniciar sem perder o lugar (R75)', (
   it('reiniciar guarda workspace, projeto e aba (do registro) antes de reiniciar', async () => {
     const { deps, calls, stored } = setup();
     await new RestartForUpdateUseCase(deps).execute('t1');
-    expect(calls).toEqual(['save', 'restart']);
+    expect(calls).toEqual(['conferir', 'save', 'restart']);
     expect(stored()).toEqual({ place: { workspaceId: 'w1', projectId: 'p1', tabId: 't1' }, savedAt: 1000 });
   });
 
@@ -57,6 +63,12 @@ describe('Atualização do Bento: aviso e reiniciar sem perder o lugar (R75)', (
     await new RestartForUpdateUseCase(deps).execute('sumiu');
     expect(stored()).toBeNull();
     expect(app.restart).toHaveBeenCalledTimes(1);
+  });
+
+  it('versão que não dá para instalar agora: não guarda o lugar nem reinicia, e o motivo volta para a tela', async () => {
+    const { deps, calls } = setup({ blocked: true });
+    await expect(new RestartForUpdateUseCase(deps).execute('t1')).rejects.toThrow('não deixou abrir o instalador');
+    expect(calls).toEqual(['conferir']);
   });
 
   it('sem conseguir guardar o lugar, não reinicia e avisa', async () => {

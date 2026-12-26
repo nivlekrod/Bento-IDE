@@ -11,6 +11,8 @@ import { ClaudeBinaryResolver } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { JsonFileToolsSettingsRepository } from '../features/tools-settings';
 import { APP_UPDATE_IPC_CHANNELS } from '../../shared/contracts/app-update-ipc';
+import { installerCheck, tryOnce } from '../platform/windowsInstaller';
+import { resolveNodeRuntime } from '../shared/nodeRuntime';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { findSystemChromium } from './systemBrowser';
 import { systemPrograms } from './systemPrograms';
@@ -23,6 +25,7 @@ export interface AppRelease {
   readonly installPending: (options?: { readonly reopen: boolean }) => boolean;
   /** Versão já baixada que entra ao reiniciar; null = em dia. */
   readonly pendingVersion: () => string | null;
+  readonly ensureInstallable: () => Promise<void>;
   /** AppImage novo quando a instalação mudou o nome do arquivo (o app reabre por ele). */
   readonly installedPath: () => string | null;
 }
@@ -54,8 +57,9 @@ function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapte
       checkForUpdates: () => installer.checkForUpdates(),
       install: (silent, reopen) => !updatesByHand && installer.install(silent, reopen)
     },
-    onDownloaded: (listener) => autoUpdater.on(updatesByHand ? 'update-available' : 'update-downloaded', (info: UpdateInfo) => listener(info.version)),
+    onDownloaded: (listener) => autoUpdater.on(updatesByHand ? 'update-available' : 'update-downloaded', (info: UpdateInfo & { readonly downloadedFile?: string }) => listener(info.version, info.downloadedFile ?? '')),
     installerReopens: process.platform === 'win32',
+    installerOpens: process.platform === 'win32' && !updatesByHand ? installerCheck(tryOnce(resolveNodeRuntime())) : undefined,
     announce: announceToWindows,
     logError,
     hotRelease: async () => (await settings.read()).hotRelease
@@ -108,6 +112,7 @@ export function buildAppRelease(logger: BentoDiagnosticsLogger): AppRelease {
     },
     installPending: (options) => updater.installPending(options),
     pendingVersion: () => updater.pendingVersion(),
+    ensureInstallable: () => updater.ensureInstallable(),
     installedPath: () => installedPath
   };
 }

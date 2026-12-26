@@ -25,6 +25,7 @@ export function buildAppUpdate(deps: AppUpdateWiringDeps): AppUpdateIpcControlle
     app: new ElectronAppRestartAdapter({
       runningVersion: () => app.getVersion(),
       pendingVersion: deps.release.pendingVersion,
+      ensureInstallable: deps.release.ensureInstallable,
       installPending: () => deps.release.installPending({ reopen: true }),
       shutdown: deps.shutdown,
       relaunch: (options) => app.relaunch({ ...options }),

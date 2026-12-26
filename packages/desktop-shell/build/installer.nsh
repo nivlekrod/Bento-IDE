@@ -1,3 +1,14 @@
+; O Bento abre o instalador assim que baixa, só para o antivírus examinar (platform/windowsInstaller.ts).
+!macro preInit
+  !ifndef BUILD_UNINSTALLER
+    ${StdUtils.TestParameter} $R9 "only-open"
+    ${if} $R9 == "true"
+      SetErrorLevel 0
+      Quit
+    ${endIf}
+  !endif
+!macroend
+
 ; Quem sobrevive ao Bento roda de uma cópia (platform/outlivingLaunch.ts). Atualizar não mexe nela. Ao
 ; desinstalar, sai a que ninguém usa: com terminal aberto, o Windows não deixa apagar o executável.
 !macro customUnInstall

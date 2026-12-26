@@ -7,6 +7,7 @@ function setup(env: NodeJS.ProcessEnv, installedPath: string | null = null, opti
   const adapter = new ElectronAppRestartAdapter({
     runningVersion: () => '0.1.44',
     pendingVersion: () => '0.1.45',
+    ensureInstallable: async () => undefined,
     installPending: () => {
       calls.push('install');
       return options.installerReopens === true;

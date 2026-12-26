@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GithubReleaseUpdateAdapter, type ReleaseUpdater } from './GithubReleaseUpdateAdapter';
 
-function setup(active: boolean, check: () => Promise<unknown> = async () => null, installerReopens = false) {
+function setup(active: boolean, check: () => Promise<unknown> = async () => null, installerReopens = false, installerOpens?: (file: string) => Promise<void>) {
   const updater: ReleaseUpdater = {
     isUpdaterActive: () => active,
     checkForUpdates: vi.fn(check),
     install: vi.fn(() => true)
   };
-  let downloaded: ((version: string) => void) | null = null;
+  let downloaded: ((version: string, file: string) => void) | null = null;
   const announce = vi.fn();
   const logError = vi.fn();
   const adapter = new GithubReleaseUpdateAdapter({
@@ -17,9 +17,10 @@ function setup(active: boolean, check: () => Promise<unknown> = async () => null
     },
     announce,
     logError,
-    installerReopens
+    installerReopens,
+    installerOpens
   });
-  return { adapter, updater, announce, logError, emitDownloaded: (version: string) => downloaded?.(version) };
+  return { adapter, updater, announce, logError, emitDownloaded: (version: string) => downloaded?.(version, `C:\\baixados\\${version}.exe`) };
 }
 
 describe('GithubReleaseUpdateAdapter', () => {
@@ -70,6 +71,49 @@ describe('GithubReleaseUpdateAdapter', () => {
     linux.emitDownloaded('0.2.0');
     expect(linux.adapter.installPending({ reopen: true })).toBe(false);
     expect(linux.updater.install).toHaveBeenCalledWith(true, false);
+  });
+
+  it('com instalador (Windows), a versão só é oferecida depois de ele abrir; fechar antes disso não instala', async () => {
+    let opened = (): void => undefined;
+    const installerOpens = vi.fn(() => new Promise<void>((resolve) => (opened = resolve)));
+    const { adapter, updater, announce, emitDownloaded } = setup(true, undefined, true, installerOpens);
+    adapter.start();
+    emitDownloaded('0.2.0');
+    expect(installerOpens).toHaveBeenCalledWith('C:\\baixados\\0.2.0.exe');
+    expect(adapter.pendingVersion()).toBeNull();
+    adapter.installPending();
+    expect(updater.install).not.toHaveBeenCalled();
+    opened();
+    await vi.waitFor(() => expect(announce).toHaveBeenCalledWith('0.2.0'));
+    expect(adapter.pendingVersion()).toBe('0.2.0');
+    adapter.installPending();
+    expect(updater.install).toHaveBeenCalledTimes(1);
+  });
+
+  it('instalador barrado vai para o log e a versão não é oferecida; na busca seguinte, tenta de novo', async () => {
+    const installerOpens = vi.fn(async () => undefined as void).mockRejectedValueOnce(new Error('barrado'));
+    const { adapter, announce, logError, emitDownloaded } = setup(true, undefined, true, installerOpens);
+    adapter.start();
+    emitDownloaded('0.2.0');
+    await vi.waitFor(() => expect(logError).toHaveBeenCalledWith('barrado'));
+    expect(adapter.pendingVersion()).toBeNull();
+    expect(announce).not.toHaveBeenCalled();
+    emitDownloaded('0.2.0');
+    await vi.waitFor(() => expect(adapter.pendingVersion()).toBe('0.2.0'));
+    adapter.installPending();
+  });
+
+  it('antes de reiniciar, confere de novo o mesmo arquivo: o veredito do antivírus pode ter vencido', async () => {
+    const installerOpens = vi.fn(async () => undefined as void);
+    const { adapter, emitDownloaded } = setup(true, undefined, true, installerOpens);
+    adapter.start();
+    emitDownloaded('0.2.0');
+    await vi.waitFor(() => expect(adapter.pendingVersion()).toBe('0.2.0'));
+    installerOpens.mockRejectedValueOnce(new Error('barrado'));
+    await expect(adapter.ensureInstallable()).rejects.toThrow('barrado');
+    expect(installerOpens).toHaveBeenLastCalledWith('C:\\baixados\\0.2.0.exe');
+    await expect(setup(true).adapter.ensureInstallable()).resolves.toBeUndefined();
+    adapter.installPending();
   });
 
   it('falha de rede vai para o log, sem derrubar o app', async () => {

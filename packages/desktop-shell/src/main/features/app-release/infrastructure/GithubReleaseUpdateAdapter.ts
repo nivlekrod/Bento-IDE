@@ -8,12 +8,14 @@ export interface ReleaseUpdater {
 export interface GithubReleaseUpdateDeps {
   readonly updater: ReleaseUpdater;
   /** Liga o aviso de "versão baixada" do updater. */
-  readonly onDownloaded: (listener: (version: string) => void) => void;
+  readonly onDownloaded: (listener: (version: string, file: string) => void) => void;
   /** Avisa a janela (chip "Bento atualizado · Reiniciar" da barra) que a versão nova está pronta. */
   readonly announce: (version: string) => void;
   readonly logError: (message: string) => void;
   /** O instalador do Windows reabre o app ao terminar; no Linux, quem reabre é o próprio Bento. */
   readonly installerReopens?: boolean;
+  /** Só no Windows: confere que o instalador baixado abre; rejeita com o motivo. */
+  readonly installerOpens?: ((file: string) => Promise<void>) | undefined;
   /** Release rápida ligada em Ferramentas (lida a cada volta, sem reiniciar). */
   readonly hotRelease?: () => Promise<boolean>;
   /** De quanto em quanto tempo olha se é hora de procurar. */
@@ -31,6 +33,7 @@ const HOT_MS = 3 * 60 * 1000;
  */
 export class GithubReleaseUpdateAdapter {
   private downloaded: string | null = null;
+  private file = '';
   private lastCheck = 0;
   private timer: NodeJS.Timeout | null = null;
 
@@ -40,9 +43,17 @@ export class GithubReleaseUpdateAdapter {
     if (!this.deps.updater.isUpdaterActive()) {
       return;
     }
-    this.deps.onDownloaded((version) => {
-      this.downloaded = version;
-      this.deps.announce(version);
+    this.deps.onDownloaded((version, file) => {
+      this.file = file;
+      const offer = (): void => {
+        this.downloaded = version;
+        this.deps.announce(version);
+      };
+      if (!this.deps.installerOpens) {
+        offer();
+        return;
+      }
+      this.deps.installerOpens(file).then(offer, (error: unknown) => this.logFailure(error));
     });
     this.check();
     this.timer = setInterval(() => void this.tick(), this.deps.intervalMs ?? HOT_MS);
@@ -52,6 +63,11 @@ export class GithubReleaseUpdateAdapter {
   /** Versão já baixada que entra ao reiniciar; null = nada pendente. */
   public pendingVersion(): string | null {
     return this.downloaded;
+  }
+
+  /** De novo antes de reiniciar: o veredito do antivírus pode ter vencido desde o download. */
+  public async ensureInstallable(): Promise<void> {
+    await this.deps.installerOpens?.(this.file);
   }
 
   /**
@@ -86,8 +102,10 @@ export class GithubReleaseUpdateAdapter {
 
   private check(): void {
     this.lastCheck = this.time();
-    this.deps.updater.checkForUpdates().catch((error: unknown) => {
-      this.deps.logError(error instanceof Error ? error.message : String(error));
-    });
+    this.deps.updater.checkForUpdates().catch((error: unknown) => this.logFailure(error));
+  }
+
+  private logFailure(error: unknown): void {
+    this.deps.logError(error instanceof Error ? error.message : String(error));
   }
 }

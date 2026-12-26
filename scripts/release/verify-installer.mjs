@@ -60,6 +60,11 @@ const opened = sessions('bento_instalado', BENTO);
 check(opened.sessions.bento_instalado?.length === 1, 'o Bento instalado abre um terminal');
 check(opened.service?.startsWith(RUNTIME), `o serviço de sessões roda da cópia (${opened.service})`);
 
+const mark = path.join(INSTALLED, 'marca-do-ensaio');
+fs.writeFileSync(mark, '');
+run(SETUP, ['--only-open']);
+check(fs.existsSync(mark) && same(sessions(), opened), 'o modo que só abre o instalador não instala nada');
+
 const update = await rehearseUpdate({ dist: DIST, config: path.join(INSTALLED, 'resources', 'app-update.yml'), work: path.join(work, 'atualização') });
 check(same(update.args, ['--updated', '/S']), `o atualizador acha a versão ${update.version} no latest.yml, baixa e chama o instalador em silêncio`);
 run(update.program, update.args);

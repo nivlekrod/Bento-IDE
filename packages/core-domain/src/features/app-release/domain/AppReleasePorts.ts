@@ -25,6 +25,8 @@ export interface RestartPlaceRepository {
 export interface AppRestartGateway {
   runningVersion(): string;
   pendingVersion(): string | null;
+  /** Rejeita, com o motivo para a tela, se a versão baixada não pode ser instalada agora. */
+  ensureInstallable(): Promise<void>;
   restart(): void;
   /** Quem troca a versão é a pessoa (Portable do Windows). */
   updatesByHand(): boolean;

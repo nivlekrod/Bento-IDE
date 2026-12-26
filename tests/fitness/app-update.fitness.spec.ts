@@ -27,6 +27,14 @@ describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () =>
     expect(shutdown).not.toMatch(/kill-server|killServer|killSession|killAll(?!Now)/);
   });
 
+  it('o modo que só abre o instalador tem o mesmo nome no app, no instalador e no ensaio do CI', () => {
+    const option = /ONLY_OPEN = '--([\w-]+)'/.exec(read('main/platform/windowsInstaller.ts'))?.[1] ?? 'falta';
+    const script = fs.readFileSync(path.join(REPO_ROOT, 'packages/desktop-shell/build/installer.nsh'), 'utf-8');
+    // `preInit` roda antes de tudo o que o instalador faz.
+    expect(script.slice(script.indexOf('!macro preInit'), script.indexOf('!macroend'))).toContain(`"${option}"`);
+    expect(fs.readFileSync(path.join(REPO_ROOT, 'scripts/release/verify-installer.mjs'), 'utf-8')).toContain(`'--${option}'`);
+  });
+
   it('só o "Reiniciar agora" reabre o app (guardando o lugar antes); nada de quitAndInstall', () => {
     const sources = productionSources().filter((file) => file.rel.startsWith(SHELL));
     const relaunchers = sources.filter((file) => /\bapp\.relaunch\(/.test(file.content)).map((file) => file.rel);
