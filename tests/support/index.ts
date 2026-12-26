@@ -71,9 +71,16 @@ export const testFileWriters = createFileWriters(process.platform, process.env);
 export const testFolderMeasure = createFolderMeasure(process.platform, process.env);
 export const testProcessMemory = createProcessMemory(process.platform, process.env);
 export const testRunningProcesses = createRunningProcesses(process.platform, process.env);
-/** Navegador de verdade desta máquina, para os testes sem janela; null = o teste é pulado. */
-export const findTestChromium = (): Promise<string | null> => findChromiumBinary(browserPlaces);
-export const findTestFfmpeg = (): Promise<string | null> => findPlaywrightFfmpeg(browserPlaces);
+/** Programa de verdade desta máquina; null = o teste é pulado. No CI, faltar é falha: os testes sumiriam sem ninguém ver. */
+async function requiredInCi(name: string, search: Promise<string | null>): Promise<string | null> {
+  const binary = await search;
+  if (!binary && process.env['CI']) {
+    throw new Error(`o CI está sem ${name}: os testes reais dele não rodariam`);
+  }
+  return binary;
+}
+export const findTestChromium = (): Promise<string | null> => requiredInCi('navegador', findChromiumBinary(browserPlaces));
+export const findTestFfmpeg = (): Promise<string | null> => requiredInCi('ffmpeg', findPlaywrightFfmpeg(browserPlaces));
 
 /** O processo ainda roda? Zumbi do Linux (já saiu, falta alguém recolher) não conta. */
 export function isRunning(pid: number): boolean {

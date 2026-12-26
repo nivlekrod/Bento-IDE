@@ -21,7 +21,7 @@ Cada etapa é um job com nome e chama um script do `package.json`. Na máquina, 
 
 1. Workflows: `yarn ci:workflows` (actionlint em Docker, versão fixa). Erro de workflow apareceria só quando a tag subisse.
 2. Qualidade: `yarn typecheck`, `yarn lint` e `yarn test:fitness`, cada um num passo.
-3. Testes: `yarn test:unit`, com o tmux, git e node da máquina impressos antes. Cada teste que falha vira anotação no commit, com arquivo e linha (reporter `github-actions`).
+3. Testes: `yarn test:unit`, com o tmux, git e node da máquina impressos antes. O Chromium e o ffmpeg do Playwright e a imagem `alpine:3` são baixados antes, para o navegador embutido, as gravações e o compose rodarem de verdade (no Windows, o Chrome da máquina e o ffmpeg). Sem navegador ou ffmpeg no CI, os testes falham em vez de serem pulados. Cada teste que falha vira anotação no commit, com arquivo e linha (reporter `github-actions`).
 3b. Windows: as mesmas checagens e `yarn build` num `windows-latest`, sem WSL. O que ainda não roda lá está em `tests/fitness/baselines/windows-pending.json`.
 4. Pacote: `yarn build:ide`, `yarn build`, `yarn ci:package` (AppImage com `--publish never`) e `yarn ci:verify-package`. O pacote conferido fica guardado como artefato por 7 dias. A versão vem de `BENTO_VERSION` (padrão `0.0.0-local`).
 4b. Pacote do Windows: o mesmo no `windows-latest`, e depois `yarn ci:verify-installer`, que instala, atualiza pelo próprio electron-updater (`update-rehearsal.mjs`, com o pacote servido em 127.0.0.1), abre pelo Portable e desinstala com terminais abertos, sem janela. Ele mexe na conta de quem roda, então recusa rodar fora do CI.

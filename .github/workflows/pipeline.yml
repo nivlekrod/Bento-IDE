@@ -76,7 +76,12 @@ jobs:
       # Mostra as versões no log: ajuda a achar erro que só acontece numa versão (ex.: tmux 3.2).
       - name: Versões usadas pelos testes reais
         run: tmux -V && git --version && node --version
+      # Os mesmos que o app usa no Linux, e a imagem do teste do compose: sem eles, esses testes seriam pulados.
+      - name: Navegador, ffmpeg e imagem dos testes reais
+        run: yarn playwright install --no-shell chromium ffmpeg && docker pull alpine:3
       - name: Testes
+        env:
+          BENTO_MCP_FLOW: '1'
         # github-actions: cada teste que falha vira anotação no commit, com arquivo e linha.
         run: yarn test:unit --reporter=default --reporter=github-actions
 
@@ -95,7 +100,12 @@ jobs:
         run: yarn lint
       - name: Regras de arquitetura (fitness)
         run: yarn test:fitness --reporter=default --reporter=github-actions
+      # O navegador é o Chrome que já vem na máquina, como na de quem usa o Bento.
+      - name: ffmpeg dos testes reais
+        run: yarn playwright install ffmpeg
       - name: Testes
+        env:
+          BENTO_MCP_FLOW: '1'
         run: yarn test:unit --reporter=default --reporter=github-actions
       - name: Build do app
         run: yarn build
