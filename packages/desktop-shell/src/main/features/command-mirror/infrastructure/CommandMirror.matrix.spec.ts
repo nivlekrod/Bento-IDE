@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { findTestBash, testFileWriters } from '@bento/test-support';
 import { DEFAULT_TOOLS_SETTINGS, type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
 import { ClaudeTaskOutputs } from './ClaudeTaskOutputs';
@@ -156,7 +156,8 @@ describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo
     ).map((entry) => ({ ...entry, command: `${entry.out(entry.marker)}; ${entry.form(entry.marker)}`, cwd: path.join(root, entry.folder) }));
 
     const results = await Promise.all(cases.map((entry) => simulate(mirror, entry.command, entry.cwd)));
-    await until(() => sessions.length === cases.length && sessions.every((_, i) => mirrored(sessions, i).done !== ''));
+    // São 100 terminais de uma vez: com a máquina cheia, passa dos 8 s dos outros casos. Se estourar, diz quais faltam.
+    await vi.waitFor(() => expect([sessions.length, ...sessions.filter((_, i) => mirrored(sessions, i).done === '')]).toEqual([cases.length]), { timeout: 30_000 });
 
     for (const [i, entry] of cases.entries()) {
       const index = sessions.findIndex((session) => mirrored(sessions, sessions.indexOf(session)).text.includes(`❯\x1b[0m ${entry.command}\n`));
