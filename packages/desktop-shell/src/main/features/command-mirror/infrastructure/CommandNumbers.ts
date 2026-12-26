@@ -5,18 +5,25 @@ import { commandSessionName, isCommandSessionOf, type TerminalSessionGateway } f
  * "Rodar de novo": dois contadores dariam o mesmo nome, e o segundo cairia na sessão do primeiro.
  */
 export class CommandNumbers {
-  private readonly counters = new Map<string, number>();
+  /** Promessa, e não número: dois comandos juntos na primeira vez esperam a mesma leitura. */
+  private readonly counters = new Map<string, Promise<number>>();
 
   public constructor(private readonly terminals: Pick<TerminalSessionGateway, 'listSessions'>) {}
 
   /** Nome da próxima sessão; na primeira vez, continua do maior número que já existe no tmux. */
   public async nextSession(tabSessionName: string): Promise<string> {
-    let last = this.counters.get(tabSessionName);
-    if (last === undefined) {
-      const listed = (await this.terminals.listSessions()).filter((name) => isCommandSessionOf(tabSessionName, name));
-      last = Math.max(0, ...listed.map((name) => Number(/_cmd(\d+)$/.exec(name)?.[1] ?? 0)));
+    const next = (this.counters.get(tabSessionName) ?? this.lastListed(tabSessionName)).then((last) => last + 1);
+    this.counters.set(tabSessionName, next);
+    try {
+      return commandSessionName(tabSessionName, await next);
+    } catch (error: unknown) {
+      this.counters.delete(tabSessionName);
+      throw error;
     }
-    this.counters.set(tabSessionName, last + 1);
-    return commandSessionName(tabSessionName, last + 1);
+  }
+
+  private async lastListed(tabSessionName: string): Promise<number> {
+    const listed = (await this.terminals.listSessions()).filter((name) => isCommandSessionOf(tabSessionName, name));
+    return Math.max(0, ...listed.map((name) => Number(/_cmd(\d+)$/.exec(name)?.[1] ?? 0)));
   }
 }
