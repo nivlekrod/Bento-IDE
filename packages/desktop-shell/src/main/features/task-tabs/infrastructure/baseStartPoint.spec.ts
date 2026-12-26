@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GIT_BINARY, testGit, testSharedFiles, testWorktreeRemover } from '@bento/test-support';
+import { type GitRunner } from '../../../shared/gitRunner';
 import { resolveBaseStartPoint } from './baseStartPoint';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
 
@@ -14,6 +15,9 @@ const tempDirs: string[] = [];
 afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
 });
+
+/** Servidor que responde, sem o prazo do `fetch`: em máquina cheia o git local passa dos 8 s, e o aviso de servidor fora viria junto. */
+const patientGit: GitRunner = (cwd, args, options) => testGit(cwd, args, { ...options, timeout: 0 });
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
   const { stdout } = await run(GIT_BINARY, ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
@@ -50,14 +54,14 @@ describe('resolveBaseStartPoint (base local ou do servidor, git real)', () => {
 
   it('origin/<branch>: atualiza do servidor antes (a branch ainda nem tinha chegado ao clone)', async () => {
     const { project, server } = await fixture();
-    const start = await resolveBaseStartPoint(testGit, project, 'origin/desenvolvimento');
+    const start = await resolveBaseStartPoint(patientGit, project, 'origin/desenvolvimento');
     expect(start).toEqual({ ref: 'origin/desenvolvimento' });
     expect(await git(project, 'rev-parse', 'origin/desenvolvimento')).toBe(await git(server, 'rev-parse', 'desenvolvimento'));
   });
 
   it('nome sem remoto que só existe no servidor: acha em origin', async () => {
     const { project } = await fixture();
-    await expect(resolveBaseStartPoint(testGit, project, 'desenvolvimento')).resolves.toEqual({ ref: 'origin/desenvolvimento' });
+    await expect(resolveBaseStartPoint(patientGit, project, 'desenvolvimento')).resolves.toEqual({ ref: 'origin/desenvolvimento' });
   });
 
   it('servidor fora do ar: segue com a cópia que já existe e avisa com o commit', async () => {
