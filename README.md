@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/helxysa/Bento-IDE/main/packages/desktop-shell/build/icon.svg" alt="Ícone do Bento IDE: painéis de editor e terminal" width="128">
+<img src="https://raw.githubusercontent.com/nivlekrod/Bento-IDE/main/packages/desktop-shell/build/icon.svg" alt="Ícone do Bento IDE: painéis de editor e terminal" width="128">
 
 # Bento IDE
 
-**IDE para Linux que organiza o trabalho com o Claude Code em abas, cada uma com seu terminal, editor e navegador.**
+**IDE para Linux e Windows que organiza o trabalho com o Claude Code em abas, cada uma com seu terminal, editor e navegador.**
 
-[![Versão](https://img.shields.io/github/v/release/helxysa/Bento-IDE?label=vers%C3%A3o&color=a78bfa&labelColor=181a1f)](https://github.com/helxysa/Bento-IDE/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/helxysa/Bento-IDE/ci.yml?branch=main&label=CI&labelColor=181a1f)](https://github.com/helxysa/Bento-IDE/actions/workflows/ci.yml)
+[![Versão](https://img.shields.io/github/v/release/nivlekrod/Bento-IDE?label=vers%C3%A3o&color=a78bfa&labelColor=181a1f)](https://github.com/nivlekrod/Bento-IDE/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/nivlekrod/Bento-IDE/ci.yml?branch=main&label=CI&labelColor=181a1f)](https://github.com/nivlekrod/Bento-IDE/actions/workflows/ci.yml)
 ![Plataforma](https://img.shields.io/badge/plataforma-Linux%20%7C%20Windows-a1a1aa?labelColor=181a1f)
 
-[Baixar](https://github.com/helxysa/Bento-IDE/releases/latest) ·
+[Baixar](https://github.com/nivlekrod/Bento-IDE/releases/latest) ·
 [O que oferece](#o-que-oferece) ·
 [Skills](#skills) ·
 [MCP](#o-que-o-mcp-oferece) ·
@@ -132,7 +132,7 @@ Depois baixe e abra o AppImage:
 ```bash
 mkdir -p ~/Applications
 curl -L -o ~/Applications/Bento-IDE.AppImage \
-  https://github.com/helxysa/Bento-IDE/releases/latest/download/Bento-IDE.AppImage
+  https://github.com/nivlekrod/Bento-IDE/releases/latest/download/Bento-IDE.AppImage
 chmod +x ~/Applications/Bento-IDE.AppImage
 ~/Applications/Bento-IDE.AppImage
 ```
@@ -147,7 +147,7 @@ Precisa do [Git para Windows](https://git-scm.com/download/win) e do Claude Code
 irm https://claude.ai/install.ps1 | iex
 ```
 
-Baixe da [última versão](https://github.com/helxysa/Bento-IDE/releases/latest):
+Baixe da [última versão](https://github.com/nivlekrod/Bento-IDE/releases/latest):
 
 - `Bento-IDE-Setup.exe`: instala só para a sua conta e se atualiza sozinho.
 - `Bento-IDE-Portable.exe`: roda sem instalar e só avisa quando há versão nova.

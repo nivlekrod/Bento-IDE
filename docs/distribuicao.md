@@ -1,6 +1,6 @@
 # Distribuição: AppImage e Windows com atualização pelo GitHub
 
-O Bento é distribuído como um AppImage no Linux e, no Windows 10/11 x64, como instalador (`Bento-IDE-Setup.exe`) ou Portable (`Bento-IDE-Portable.exe`). Cada versão é uma Release do repositório público `helxysa/Bento-IDE`, e o Bento instalado se atualiza sozinho.
+O Bento é distribuído como um AppImage no Linux e, no Windows 10/11 x64, como instalador (`Bento-IDE-Setup.exe`) ou Portable (`Bento-IDE-Portable.exe`). Cada versão é uma Release do repositório público `nivlekrod/Bento-IDE`, e o Bento instalado se atualiza sozinho.
 
 ## Lançar uma versão
 

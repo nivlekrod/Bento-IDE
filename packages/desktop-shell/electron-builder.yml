@@ -68,6 +68,6 @@ portable:
   unpackDirName: true
 publish:
   provider: github
-  owner: helxysa
+  owner: nivlekrod
   repo: Bento-IDE
   releaseType: release

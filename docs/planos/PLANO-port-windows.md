@@ -62,7 +62,7 @@ Como ficou:
 - Hook do espelho: `curl.exe` do Windows na forma sem shell (`args`, Claude Code 2.1.139+), com uma segunda leitura de arquivo que garante saída 0 com o Bento fechado (cerca de 35 ms). O tipo `http` ficou de fora: mostra erro na conversa quando o Bento está fechado e levaria o token na configuração.
 - Hook dos arquivos tocados: PowerShell em segundo plano (`async`), embutido no comando, sem arquivo `.ps1` que uma política de execução barraria.
 - Pedido do chat maior que a linha de comando do Windows (32 mil caracteres) vai pela entrada padrão.
-- Falta provar com o Claude Code de verdade: não estava instalado na máquina do port.
+- Provado com o Claude Code 2.1.358 de verdade, dentro do Bento e com respostas simuladas (sem conta nem custo), em 26/12/2026: espelho de comandos, edição com CRLF, Modificados, MCP do IDE e do navegador, `open_tab` com worktree, e trabalho que continua com o Bento fechado.
 
 ### M4. Terminal e espelho de comandos
 `bento-mux`, adaptadores, Theia, hooks de PowerShell, `@xterm/headless`.
@@ -101,11 +101,14 @@ Como ficou (cada item com teste que segura o arquivo de verdade, `holdFile` e `r
 - Cópia do runtime lida pelo antivírus logo ao nascer: espera em vez de rodar da pasta que o instalador encerra.
 - Aceitar e rejeitar na Revisão tratavam `[id]` no nome como padrão e mexiam no arquivo vizinho (nos dois sistemas).
 - Terminal em pasta apagada, ou com mais de 258 letras, sumia sem aviso: abre na pasta da pessoa e diz por quê, como o tmux.
+- Navegador parando enquanto o Windows ainda segura o perfil: o estado ficava "ligado", e um pedido no meio abria outro Chromium na pasta que a parada ainda apagava. Agora o pedido espera, e perfil preso não impede de parar (nos dois sistemas).
+- Recursos: container que sumia no meio da leitura esvaziava a lista inteira (nos dois sistemas).
 - Release: `yarn ci:verify-installer` atualiza pelo próprio electron-updater (acha a versão no `latest.yml`, baixa, confere o sha512 e chama o instalador), servindo o pacote em 127.0.0.1.
 
 ## 5. Decisões
 
 - A `main` avança a cada marco com CI verde (R24); quem usa Linux recebe os refactors aos poucos.
+- As versões saem do fork `nivlekrod/Bento-IDE`, e o app instalado procura lá (R75, FF-93).
 - Portable só avisa que há versão nova: o electron-updater cobre apenas NSIS.
 - Sem assinatura digital: o SmartScreen avisa na instalação.
 - 0600/0700 não têm efeito no Windows: vale a proteção da pasta do usuário (R15).
@@ -113,4 +116,4 @@ Como ficou (cada item com teste que segura o arquivo de verdade, `holdFile` e `r
 ## 6. Pontos incertos
 
 - Os três do terminal (saída dos comandos sem `/proc`, `conhost` que sobra, limite da linha de comando) foram resolvidos no M4.
-- Falta ver com janela o Claude Code (não instalado na máquina do teste), o Docker ligado e o ↺ da atualização (o caminho por trás dele é provado no CI).
+- Docker ligado e Claude Code vistos com janela em 26/12/2026. O ↺ da atualização é o último: precisa de duas versões empacotadas (o caminho por trás dele é provado no CI).

@@ -3,7 +3,7 @@
 // virou release, e se o CI e a Release do GitHub estão verdes. Uso: yarn release:status
 import { execFileSync } from 'node:child_process';
 
-const REPO = 'helxysa/Bento-IDE';
+const REPO = 'nivlekrod/Bento-IDE';
 /** Fica de fora de propósito (local, nunca vai para o repositório). */
 const LOCAL_ONLY = [/^docs\/planos\//];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf-8' }).trim();

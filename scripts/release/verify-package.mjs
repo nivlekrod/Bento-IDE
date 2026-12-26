@@ -56,7 +56,8 @@ if (WINDOWS) {
 
 // 2. O que o main procura dentro do pacote (docs/distribuicao.md).
 const source = exists('app-update.yml') ? fs.readFileSync(path.join(RESOURCES, 'app-update.yml'), 'utf-8') : '';
-check(/owner: helxysa/.test(source) && /repo: Bento-IDE/.test(source), 'app-update.yml aponta para helxysa/Bento-IDE');
+const [, owner] = /owner: (\S+)/.exec(fs.readFileSync(path.join(ROOT, 'packages/desktop-shell/electron-builder.yml'), 'utf-8')) ?? [];
+check(source.includes(`owner: ${owner}\n`) && /repo: Bento-IDE/.test(source), `app-update.yml aponta para ${owner}/Bento-IDE`);
 check(exists('theia/lib/backend/main.js'), 'Theia empacotado em resources/theia/lib');
 check(exists('theia/extensions/node_modules/typescript/package.json'), 'TypeScript do Volar em theia/extensions');
 check(exists('app.asar.unpacked/node_modules/@playwright/mcp/cli.js'), 'MCP do Playwright fora do asar');

@@ -10,7 +10,7 @@ import { AppUpdateIpcController, ElectronAppRestartAdapter, JsonFileRestartPlace
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type AppRelease, updatesByHand } from './buildAppRelease';
 
-const DOWNLOAD_PAGE = 'https://github.com/helxysa/Bento-IDE/releases/latest';
+const DOWNLOAD_PAGE = 'https://github.com/nivlekrod/Bento-IDE/releases/latest';
 
 export interface AppUpdateWiringDeps {
   readonly release: AppRelease;

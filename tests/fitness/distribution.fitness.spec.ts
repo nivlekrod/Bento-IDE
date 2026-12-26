@@ -222,6 +222,17 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
   });
 });
 
+describe('FF-93: o Bento instalado procura versão no repositório que publica', () => {
+  it('quem confere, quem avisa e quem baixa usam o repositório do electron-builder.yml', () => {
+    const [, owner, repo] = /owner: (\S+)\n {2}repo: (\S+)/.exec(fs.readFileSync(path.join(REPO_ROOT, 'packages/desktop-shell/electron-builder.yml'), 'utf-8')) ?? [];
+    const places = ['README.md', 'docs/distribuicao.md', 'packages/desktop-shell/package.json', 'packages/desktop-shell/src/main/bootstrap/buildAppUpdate.ts', 'scripts/release/status.mjs'];
+    for (const file of places) {
+      const cited = [...fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8').matchAll(/([\w-]+)\/Bento-IDE(?![.\w-])/g)].map(([match]) => match);
+      expect(new Set(cited), file).toEqual(new Set([`${owner}/${repo}`]));
+    }
+  });
+});
+
 describe('FF-91: o pacote do Windows instala, atualiza e sai sem encerrar terminal (R83)', () => {
   const read = (rel: string) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf-8');
   const config = read('packages/desktop-shell/electron-builder.yml');

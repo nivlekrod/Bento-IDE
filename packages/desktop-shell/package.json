@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Bento IDE: IDE com abas por tarefa, Theia e Claude Code",
   "author": "Heloysa",
-  "homepage": "https://github.com/helxysa/Bento-IDE",
+  "homepage": "https://github.com/nivlekrod/Bento-IDE",
   "desktopName": "bento-ide.desktop",
   "private": true,
   "main": "./out/main/index.js",
