@@ -29,7 +29,8 @@ const BASE_ARGS = [
   '--window-size=1280,800',
   '--remote-debugging-address=127.0.0.1'
 ];
-const START_TIMEOUT_MS = 10_000;
+/** A primeira abertura depois de ligar o computador passa de 10 s em máquina lenta; se ele fecha antes, sai na hora. */
+const START_TIMEOUT_MS = 25_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
