@@ -191,6 +191,14 @@ describe('DockerCliResourcesAdapter', () => {
     expect(await new DockerCliResourcesAdapter(path.join(dir, 'nao-existe')).snapshot()).toEqual({ available: false });
   });
 
+  it('container que sumiu entre o ps e o inspect não esconde os outros', async () => {
+    // O Docker de verdade: escreve os que achou, avisa do que falta e sai com 1.
+    const inspect = `print(${JSON.stringify(INSPECT)}); fs.writeSync(2, 'error: no such object: 0123456789ab\\n'); process.exit(1);`;
+    const fake = fakeProgram(path.join(dir, 'docker-sumiu'), `if (args[0] === 'ps') print('0123456789ab'); if (args[0] === 'inspect') { ${inspect} }`);
+    const snapshot = await new DockerCliResourcesAdapter(fake).snapshot();
+    expect(snapshot.available && snapshot.containers.map((item) => item.name)).toEqual(['tech-labs-devtools-saml-idp-1', 'solto']);
+  });
+
   it('lê com um docker falso e só chama subcomandos de leitura', async () => {
     const log = path.join(dir, 'calls.log');
     fs.writeFileSync(path.join(dir, 'inspect.json'), INSPECT);

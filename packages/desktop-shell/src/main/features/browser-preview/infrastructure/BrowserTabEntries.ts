@@ -6,18 +6,19 @@ import { type CdpConnection } from './CdpConnection';
 import { type BrowserEndpoint, HeadlessBrowserProcess } from './HeadlessBrowserProcess';
 import { type LazyCdpProxy } from './LazyCdpProxy';
 import { type ScreencastSession } from './ScreencastSession';
+import { SharedStep } from './SharedStep';
 
 export interface BrowserTabEntry {
   readonly process: HeadlessBrowserProcess;
   /** Porta fixa da aba (só muda ao abrir, se o sistema a negar); o Chromium escuta numa interna e o proxy liga as duas. */
   port: number;
   proxy: LazyCdpProxy | null;
-  /** Abertura da porta em andamento: quem chega junto espera a mesma. */
-  opening: Promise<void> | null;
+  readonly opening: SharedStep<void>;
   /** Portas antigas que um Claude vivo ainda chama (de antes de a porta da aba mudar): mesmo navegador. */
   readonly aliases: LazyCdpProxy[];
-  /** Subida em andamento: chamadas simultâneas (proxy, ▶) esperam a mesma, sem 2º Chromium. */
-  starting: Promise<string> | null;
+  /** Chamadas simultâneas (proxy, ▶) sobem um Chromium só. */
+  readonly starting: SharedStep<string>;
+  readonly stopping: SharedStep<void>;
   endpoint: BrowserEndpoint | null;
   state: BrowserPreviewStateDto;
   watch: { readonly cdp: CdpConnection; readonly session: ScreencastSession } | null;
@@ -86,9 +87,10 @@ export class BrowserTabEntries extends Map<string, BrowserTabEntry> {
       process,
       port,
       proxy: null,
-      opening: null,
+      opening: new SharedStep(),
       aliases: [],
-      starting: null,
+      starting: new SharedStep(),
+      stopping: new SharedStep(),
       endpoint: null,
       state: stoppedState(tabId),
       watch: null,

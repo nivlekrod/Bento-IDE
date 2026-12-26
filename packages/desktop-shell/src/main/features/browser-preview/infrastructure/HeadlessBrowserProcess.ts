@@ -130,7 +130,8 @@ export class HeadlessBrowserProcess {
         this.options.processes.kill(child.pid);
       }
     }
-    await removeTree(this.options.profileDir);
+    // Arquivo ainda preso não deixa o navegador "ligado": a próxima abertura apaga o perfil.
+    await removeTree(this.options.profileDir).catch(() => undefined);
   }
 
   /** Encerramento síncrono para o fechamento do app (no Linux o Chromium não morre junto com o Electron). */

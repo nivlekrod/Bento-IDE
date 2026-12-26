@@ -3,7 +3,7 @@ import net, { type AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { testProcessTrees } from '@bento/test-support';
+import { holdFile, testProcessTrees, windowsOnly } from '@bento/test-support';
 import { HeadlessBrowserProcess } from './HeadlessBrowserProcess';
 
 describe('HeadlessBrowserProcess sem o executável', () => {
@@ -29,4 +29,20 @@ describe('HeadlessBrowserProcess sem o executável', () => {
     silent.close();
     await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }, 8000);
+});
+
+windowsOnly('arquivo aberto por outro programa não pode ser apagado').describe('parar com o perfil preso por outro programa', { timeout: 30_000 }, () => {
+  it('o navegador conta como parado; o perfil sai na próxima abertura', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-held-profile-'));
+    const profileDir = path.join(root, 'perfil');
+    fs.mkdirSync(profileDir);
+    fs.writeFileSync(path.join(profileDir, 'lockfile'), '');
+    const held = await holdFile(path.join(profileDir, 'lockfile'), 20_000);
+    const browser = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: path.join(root, 'chrome'), port: 0, profileDir });
+    await expect(browser.stop()).resolves.toBeUndefined();
+    await held.release();
+    await expect(browser.start(() => undefined)).rejects.toThrow(/ENOENT/);
+    expect(fs.readdirSync(profileDir)).toEqual([]);
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
 });

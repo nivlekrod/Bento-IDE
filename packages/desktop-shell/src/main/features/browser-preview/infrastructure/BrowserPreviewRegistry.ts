@@ -40,11 +40,8 @@ export class BrowserPreviewRegistry {
   public async reserve(tabId: string): Promise<string> {
     await this.assertEnabled();
     const entry = await this.entries.getOrCreate(tabId);
-    if (!entry.proxy || entry.opening) {
-      entry.opening ??= this.openPort(tabId, entry).finally(() => {
-        entry.opening = null;
-      });
-      await entry.opening;
+    if (!entry.proxy || entry.opening.running) {
+      await entry.opening.run(() => this.openPort(tabId, entry));
     }
     return `http://127.0.0.1:${entry.port}`;
   }
@@ -101,13 +98,12 @@ export class BrowserPreviewRegistry {
   public async ensure(tabId: string): Promise<string> {
     await this.assertEnabled();
     const entry = await this.entries.getOrCreate(tabId);
+    // O perfil é um só por aba: abrir no meio da parada daria a pasta a quem ainda a apaga.
+    await entry.stopping.running;
     if (entry.endpoint && entry.process.isRunning()) {
       return entry.endpoint.httpUrl;
     }
-    entry.starting ??= this.start(tabId, entry).finally(() => {
-      entry.starting = null;
-    });
-    return entry.starting;
+    return entry.starting.run(() => this.start(tabId, entry));
   }
 
   private async start(tabId: string, entry: Entry): Promise<string> {
@@ -126,9 +122,10 @@ export class BrowserPreviewRegistry {
 
   public async stop(tabId: string): Promise<void> {
     const entry = this.entries.get(tabId);
-    if (!entry) {
-      return;
-    }
+    await entry?.stopping.run(() => this.halt(tabId, entry));
+  }
+
+  private async halt(tabId: string, entry: Entry): Promise<void> {
     await this.unwatch(tabId);
     this.closeObserver(entry);
     await entry.process.stop();
@@ -221,7 +218,7 @@ export class BrowserPreviewRegistry {
   private async stopIfIdle(tabId: string): Promise<void> {
     const entry = this.entries.get(tabId);
     // Abrindo ainda não passa tráfego: parar aqui derrubaria quem o pediu.
-    if (!entry || entry.starting || entry.watch || !entry.process.isRunning()) {
+    if (!entry || entry.starting.running || entry.watch || !entry.process.isRunning()) {
       return;
     }
     const idleMs = this.deps.idle?.idleMs ?? DEFAULT_IDLE_MS;

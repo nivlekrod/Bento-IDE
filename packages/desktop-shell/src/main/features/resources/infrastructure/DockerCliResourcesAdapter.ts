@@ -58,6 +58,11 @@ function checkedName(name: string, pattern: RegExp = DOCKER_NAME): string {
   return name;
 }
 
+/** Container que saiu entre o `ps` e o `inspect`: o Docker sai com 1, mas já escreveu os que achou. */
+function foundAnyway(error: { readonly code?: unknown; readonly stdout?: string }): string {
+  return (error.code === 1 && error.stdout) || '[]';
+}
+
 /** Erro do CLI em português curto: a última linha do stderr ("Error response from daemon: ..."). */
 export function dockerErrorMessage(error: unknown): string {
   const stderr = (error as { stderr?: unknown }).stderr;
@@ -96,8 +101,7 @@ export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGa
     const list = ids.split('\n').map((id) => id.trim()).filter((id) => /^[0-9a-f]{12,64}$/.test(id));
     const [stats, inspect, usage, images] = await Promise.all([
       options.stats ? this.docker(['stats', '--no-stream', '--format', '{{json .}}']).catch(() => '') : Promise.resolve(''),
-      // Container que saiu entre o `ps` e o `inspect` faz o inspect falhar: a próxima leitura o pega.
-      list.length > 0 ? this.docker(['inspect', ...list]).catch(() => '[]') : Promise.resolve('[]'),
+      list.length > 0 ? this.docker(['inspect', ...list]).catch(foundAnyway) : Promise.resolve('[]'),
       this.cachedUsage(),
       this.docker(['image', 'ls', '--format', '{{json .}}']).catch(() => '')
     ]);

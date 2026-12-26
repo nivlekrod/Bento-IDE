@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { findTestChromium, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
@@ -58,10 +58,8 @@ describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
     expect(created.targetId).toBeTruthy();
     cdp.close();
 
-    for (let i = 0; i < 40 && registry.state('tab1').status === 'running'; i++) {
-      await sleep(100);
-    }
-    expect(registry.state('tab1').status).toBe('stopped');
+    // Encerrar (até 3 s) e esperar o Windows soltar o perfil (até 5 s) contam como parte da parada.
+    await vi.waitFor(() => expect(registry.state('tab1').status).toBe('stopped'), { timeout: 15_000, interval: 100 });
     await sleep(300);
     expect(await chromiumCount()).toBe(0);
 

@@ -43,9 +43,15 @@ async function connect(address: SessionAddress, token?: string): Promise<Session
   return viewer;
 }
 
+type Processes = Awaited<ReturnType<typeof testRunningProcesses.list>>;
+
+async function servicesAt(socketPath: string, processes?: Processes): Promise<Processes> {
+  return (processes ?? (await testRunningProcesses.list())).filter((item) => item.args.at(-1) === socketPath && item.args.some((arg) => arg.includes('sessionService')));
+}
+
 async function serviceTree(socketPath: string): Promise<{ service: number; hosts: number }> {
   const processes = await testRunningProcesses.list();
-  const service = processes.find((item) => item.args.at(-1) === socketPath && item.args.some((arg) => arg.includes('sessionService')));
+  const [service] = await servicesAt(socketPath, processes);
   const parents = await Promise.all(processes.filter((item) => /conhost\.exe$/i.test(item.args[0] ?? '')).map((item) => item.parent()));
   return { service: service?.pid ?? 0, hosts: parents.filter((parent) => parent?.pid === service?.pid).length };
 }
@@ -125,6 +131,8 @@ describe('serviço de sessões do Windows', { timeout: 60_000 }, () => {
     const request = { workingDirectory: first.dir, tabIndex: 1, portOffset: 0, keepOutputOnExit: true };
     await Promise.all([first.terminals.ensureSession({ ...request, sessionName: 'bento_a' }), second.terminals.ensureSession({ ...request, sessionName: 'bento_b' })]);
     expect([[...(await first.terminals.listSessions())].sort(), [...(await second.terminals.listSessions())].sort()]).toEqual([['bento_a', 'bento_b'], ['bento_a', 'bento_b']]);
+    // O que perdeu a vez pode ainda estar nascendo: sai sozinho ao ver o outro.
+    await vi.waitFor(async () => expect(await servicesAt(first.socketPath)).toHaveLength(1), WAIT);
   });
 
   it('encerrado o serviço, quem pergunta logo em seguida vê que não há sessão, e abrir outra sobe um novo', async () => {

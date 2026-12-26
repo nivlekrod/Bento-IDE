@@ -62,4 +62,22 @@ describe('BrowserPreviewRegistry: porta da aba e aviso de uso pela IA', () => {
     await expect(connect(OLD)).rejects.toThrow(/ECONNREFUSED/);
     await expect(connect(STORED)).rejects.toThrow(/ECONNREFUSED/);
   });
+
+  it('pedido no meio da parada espera ela acabar: o perfil é um só, e quem para ainda o está apagando', async () => {
+    const states: string[] = [];
+    const slow = new BrowserPreviewRegistry({
+      processes: testProcessTrees,
+      findBinary: async () => path.join(root, 'sem-navegador'),
+      profileRoot: root,
+      resolvePortOffset: async () => 2020,
+      emitState: (state) => states.push(state.status),
+      emitFrame: () => undefined
+    });
+    await expect(slow.ensure('parando')).rejects.toThrow(/ENOENT/);
+    states.length = 0;
+    const stopping = slow.stop('parando');
+    await expect(slow.ensure('parando')).rejects.toThrow(/ENOENT/);
+    await stopping;
+    expect(states.slice(0, 2)).toEqual(['stopped', 'starting']);
+  });
 });
