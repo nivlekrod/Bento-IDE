@@ -18,6 +18,9 @@ const hasCompose = (() => {
   }
 })();
 
+/** Fixa: com a máquina cheia o compose cai numa API antiga, dá outro número à mesma imagem e recria o container. */
+const API = hasCompose ? execFileSync('docker', ['version', '--format', '{{.Client.APIVersion}}'], { encoding: 'utf8', timeout: 10_000 }).trim() : '';
+
 const OFFSET = 20;
 const id = `${process.pid}`;
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-compose-'));
@@ -41,7 +44,7 @@ async function freePort(): Promise<number> {
 }
 
 const run = (cwd: string, args: string[], env: Record<string, string> = {}) =>
-  execFileSync('docker', args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync('docker', args, { cwd, env: { ...process.env, DOCKER_API_VERSION: API, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 
 async function fetchText(port: number): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -102,16 +105,17 @@ describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integraçã
   }, 120_000);
 
   it('a aba usa o banco da original sem recriar e roda o próprio app na porta da aba', async () => {
-    const dbBefore = run(original, ['inspect', '-f', '{{.Id}}', `${project}-db-1`]).trim();
+    const ids = () => run(original, ['inspect', '-f', '{{.Id}}', `${project}-db-1`, `${project}-backend-1`]);
+    const before = ids();
     const result = await adapter.envFor({ tabId: 'aba-2', directory: worktree, tabIndex: 2, portOffset: OFFSET });
     expect(result.environment.COMPOSE_PROJECT_NAME).toBe(project);
     expect(result.notice).toContain(`backend-bento-aba2 na porta ${port + OFFSET}`);
-    const output = run(worktree, ['compose', 'up', '-d'], { ...result.environment });
-    expect(run(original, ['inspect', '-f', '{{.Id}}', `${project}-db-1`]).trim()).toBe(dbBefore);
-    expect(output).not.toMatch(/Recreat/);
+    run(worktree, ['compose', 'up', '-d'], { ...result.environment });
+    expect(ids()).toBe(before);
     expect(await fetchText(port)).toBe('ORIGINAL');
     expect(await fetchText(port + OFFSET)).toBe('WORKTREE');
-    expect(run(original, ['compose', 'up', '-d'])).not.toMatch(/Recreat/);
+    run(original, ['compose', 'up', '-d']);
+    expect(ids()).toBe(before);
   }, 180_000);
 
   it('chamar o app original pelo nome na worktree falha alto e não pega o código dela', async () => {
