@@ -34,6 +34,8 @@ const HOT_MS = 3 * 60 * 1000;
 export class GithubReleaseUpdateAdapter {
   private downloaded: string | null = null;
   private file = '';
+  /** Versão cujo instalador não abriu (antivírus). */
+  private refused: string | null = null;
   private lastCheck = 0;
   private timer: NodeJS.Timeout | null = null;
 
@@ -45,15 +47,15 @@ export class GithubReleaseUpdateAdapter {
     }
     this.deps.onDownloaded((version, file) => {
       this.file = file;
-      const offer = (): void => {
-        this.downloaded = version;
-        this.deps.announce(version);
-      };
       if (!this.deps.installerOpens) {
-        offer();
-        return;
+        this.offer(version);
+      } else if (version !== this.refused) {
+        // Recusada, só a próxima abertura do Bento tenta de novo: insistir não muda a resposta do antivírus.
+        this.deps.installerOpens(file).then(
+          () => this.offer(version),
+          (error: unknown) => this.refuse(version, error)
+        );
       }
-      this.deps.installerOpens(file).then(offer, (error: unknown) => this.logFailure(error));
     });
     this.check();
     this.timer = setInterval(() => void this.tick(), this.deps.intervalMs ?? HOT_MS);
@@ -65,27 +67,49 @@ export class GithubReleaseUpdateAdapter {
     return this.downloaded;
   }
 
-  /** De novo antes de reiniciar: o veredito do antivírus pode ter vencido desde o download. */
+  /** O instalador da versão baixada não abriu: quem a instala é a pessoa. */
+  public needsHand(): boolean {
+    return this.refused !== null && this.refused === this.downloaded;
+  }
+
+  /** De novo antes de reiniciar: o antivírus pode ter mudado de ideia desde o download. */
   public async ensureInstallable(): Promise<void> {
-    await this.deps.installerOpens?.(this.file);
+    try {
+      await this.deps.installerOpens?.(this.file);
+    } catch (error: unknown) {
+      if (this.downloaded) {
+        this.refuse(this.downloaded, error);
+      }
+      throw error;
+    }
   }
 
   /**
-   * O Bento sai com `app.exit`, que pula o evento `quit` em que o electron-updater instalaria
-   * sozinho: por isso a instalação é chamada aqui, antes de sair. Síncrona no Linux; no Windows o instalador
-   * segue sozinho. Devolve se é ele quem vai reabrir o app.
+   * Chamar antes de sair: o electron-updater não instala sozinho (`autoInstallOnAppQuit` desligado). Síncrona
+   * no Linux; no Windows o instalador segue sozinho. Devolve se é ele quem vai reabrir o app.
    */
   public installPending({ reopen }: { readonly reopen: boolean } = { reopen: false }): boolean {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
     }
-    if (this.downloaded === null) {
+    if (this.downloaded === null || this.needsHand()) {
       return false;
     }
     this.downloaded = null;
     const reopens = reopen && this.deps.installerReopens === true;
     return this.deps.updater.install(true, reopens) && reopens;
+  }
+
+  private offer(version: string): void {
+    this.downloaded = version;
+    this.deps.announce(version);
+  }
+
+  private refuse(version: string, error: unknown): void {
+    this.refused = version;
+    this.logFailure(error);
+    this.offer(version);
   }
 
   /** Com a release rápida, procura a cada volta; sem ela, só depois de 6 h da última vez. */

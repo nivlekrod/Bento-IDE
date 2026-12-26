@@ -1,4 +1,4 @@
-; O Bento abre o instalador assim que baixa, só para o antivírus examinar (platform/windowsInstaller.ts).
+; O Bento abre o instalador assim que baixa, só para saber se o antivírus deixa (platform/windowsInstaller.ts).
 !macro preInit
   !ifndef BUILD_UNINSTALLER
     ${StdUtils.TestParameter} $R9 "only-open"

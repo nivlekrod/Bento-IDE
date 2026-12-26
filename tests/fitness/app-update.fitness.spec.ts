@@ -40,6 +40,8 @@ describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () =>
     const relaunchers = sources.filter((file) => /\bapp\.relaunch\(/.test(file.content)).map((file) => file.rel);
     expect(relaunchers).toEqual([`${SHELL}/main/bootstrap/buildAppUpdate.ts`]);
     expect(sources.filter((file) => /quitAndInstall\(/.test(file.content)).map((file) => file.rel)).toEqual([]);
+    // Ligado (o padrão), o electron-updater instala sozinho ao sair, até a versão que o antivírus barrou.
+    expect(read('main/bootstrap/buildAppRelease.ts')).toContain('autoUpdater.autoInstallOnAppQuit = false;');
   });
 
   it('a tela manda só o id da aba; workspace e projeto vêm do registro', () => {

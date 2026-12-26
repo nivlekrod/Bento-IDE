@@ -90,28 +90,38 @@ describe('GithubReleaseUpdateAdapter', () => {
     expect(updater.install).toHaveBeenCalledTimes(1);
   });
 
-  it('instalador barrado vai para o log e a versão não é oferecida; na busca seguinte, tenta de novo', async () => {
+  it('instalador barrado: avisa que a troca é da pessoa, não insiste e fechar não instala; a versão seguinte volta ao normal', async () => {
     const installerOpens = vi.fn(async () => undefined as void).mockRejectedValueOnce(new Error('barrado'));
-    const { adapter, announce, logError, emitDownloaded } = setup(true, undefined, true, installerOpens);
+    const { adapter, updater, announce, logError, emitDownloaded } = setup(true, undefined, true, installerOpens);
     adapter.start();
     emitDownloaded('0.2.0');
-    await vi.waitFor(() => expect(logError).toHaveBeenCalledWith('barrado'));
-    expect(adapter.pendingVersion()).toBeNull();
-    expect(announce).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(announce).toHaveBeenCalledWith('0.2.0'));
+    expect(logError).toHaveBeenCalledWith('barrado');
+    expect([adapter.pendingVersion(), adapter.needsHand()]).toEqual(['0.2.0', true]);
     emitDownloaded('0.2.0');
-    await vi.waitFor(() => expect(adapter.pendingVersion()).toBe('0.2.0'));
+    expect(installerOpens).toHaveBeenCalledTimes(1);
+    expect(adapter.installPending({ reopen: true })).toBe(false);
+    expect(updater.install).not.toHaveBeenCalled();
+    emitDownloaded('0.2.1');
+    await vi.waitFor(() => expect(adapter.pendingVersion()).toBe('0.2.1'));
+    expect(adapter.needsHand()).toBe(false);
     adapter.installPending();
+    expect(updater.install).toHaveBeenCalledTimes(1);
   });
 
-  it('antes de reiniciar, confere de novo o mesmo arquivo: o veredito do antivírus pode ter vencido', async () => {
+  it('antes de reiniciar, confere de novo o mesmo arquivo; barrado agora, o próximo clique já é a página de download', async () => {
     const installerOpens = vi.fn(async () => undefined as void);
-    const { adapter, emitDownloaded } = setup(true, undefined, true, installerOpens);
+    const { adapter, announce, emitDownloaded } = setup(true, undefined, true, installerOpens);
     adapter.start();
     emitDownloaded('0.2.0');
     await vi.waitFor(() => expect(adapter.pendingVersion()).toBe('0.2.0'));
+    await expect(adapter.ensureInstallable()).resolves.toBeUndefined();
+    expect(adapter.needsHand()).toBe(false);
     installerOpens.mockRejectedValueOnce(new Error('barrado'));
     await expect(adapter.ensureInstallable()).rejects.toThrow('barrado');
     expect(installerOpens).toHaveBeenLastCalledWith('C:\\baixados\\0.2.0.exe');
+    expect(adapter.needsHand()).toBe(true);
+    expect(announce).toHaveBeenCalledTimes(2);
     await expect(setup(true).adapter.ensureInstallable()).resolves.toBeUndefined();
     adapter.installPending();
   });

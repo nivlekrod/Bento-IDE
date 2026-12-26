@@ -18,7 +18,8 @@ function setup(env: NodeJS.ProcessEnv, installedPath: string | null = null, opti
     env,
     argv: ['/tmp/.mount_bento/bento', '--no-sandbox'],
     installedPath: () => installedPath,
-    openDownloadPage: options.byHand ? () => void calls.push('página') : null
+    updatesByHand: () => options.byHand === true,
+    openDownloadPage: () => void calls.push('página')
   });
   return { adapter, calls, relaunch };
 }
@@ -47,7 +48,7 @@ describe('Reiniciar agora (sem abrir janela nem reiniciar de verdade)', () => {
     expect(calls).toEqual(['shutdown', 'install', 'exit 0']);
   });
 
-  it('no Portable a troca é da pessoa: abre a página de download', () => {
+  it('no Portable, ou com o instalador barrado, a troca é da pessoa: abre a página de download', () => {
     expect(setup({}).adapter.updatesByHand()).toBe(false);
     const { adapter, calls } = setup({}, null, { byHand: true });
     expect(adapter.updatesByHand()).toBe(true);

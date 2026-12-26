@@ -20,8 +20,9 @@ export interface ElectronAppRestartDeps {
   readonly argv: ReadonlyArray<string>;
   /** Caminho do AppImage novo quando a instalação mudou o nome do arquivo; null = o mesmo `APPIMAGE`. */
   readonly installedPath: () => string | null;
-  /** Só no Portable, que não se troca sozinho. */
-  readonly openDownloadPage: (() => void) | null;
+  /** O Portable não se troca sozinho, e o antivírus pode barrar o instalador. */
+  readonly updatesByHand: () => boolean;
+  readonly openDownloadPage: () => void;
 }
 
 /**
@@ -63,10 +64,10 @@ export class ElectronAppRestartAdapter implements AppRestartGateway {
   }
 
   public updatesByHand(): boolean {
-    return this.deps.openDownloadPage !== null;
+    return this.deps.updatesByHand();
   }
 
   public openDownloadPage(): void {
-    this.deps.openDownloadPage?.();
+    this.deps.openDownloadPage();
   }
 }

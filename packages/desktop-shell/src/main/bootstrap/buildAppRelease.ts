@@ -11,7 +11,7 @@ import { ClaudeBinaryResolver } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { JsonFileToolsSettingsRepository } from '../features/tools-settings';
 import { APP_UPDATE_IPC_CHANNELS } from '../../shared/contracts/app-update-ipc';
-import { installerCheck, tryOnce } from '../platform/windowsInstaller';
+import { installerCheck } from '../platform/windowsInstaller';
 import { resolveNodeRuntime } from '../shared/nodeRuntime';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { findSystemChromium } from './systemBrowser';
@@ -26,16 +26,18 @@ export interface AppRelease {
   /** Versão já baixada que entra ao reiniciar; null = em dia. */
   readonly pendingVersion: () => string | null;
   readonly ensureInstallable: () => Promise<void>;
+  /** A versão nova é a pessoa quem instala, pela página de download. */
+  readonly updatesByHand: () => boolean;
   /** AppImage novo quando a instalação mudou o nome do arquivo (o app reabre por ele). */
   readonly installedPath: () => string | null;
 }
 
 /** O Portable do Windows não se troca sozinho: só avisa que há versão nova. */
-export const updatesByHand = process.env['PORTABLE_EXECUTABLE_FILE'] !== undefined;
+const isPortable = process.env['PORTABLE_EXECUTABLE_FILE'] !== undefined;
 
 /** Chip "Bento atualizado · Reiniciar" em toda janela aberta. */
-function announceToWindows(version: string): void {
-  const status = { running: app.getVersion(), pending: version, byHand: updatesByHand };
+function announceToWindows(version: string, byHand: boolean): void {
+  const status = { running: app.getVersion(), pending: version, byHand };
   for (const window of BrowserWindow.getAllWindows()) {
     window.webContents.send(APP_UPDATE_IPC_CHANNELS.READY, status);
   }
@@ -47,23 +49,26 @@ function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapte
   const logError = (message: string): void =>
     logger.error({ scope: 'app-release', event: 'update.failed', message });
   autoUpdater.on('error', (error) => logError(error.message));
-  autoUpdater.autoDownload = !updatesByHand;
+  autoUpdater.autoDownload = !isPortable;
+  // Só o Bento instala, e só o que ele ofereceu (`installPending`).
+  autoUpdater.autoInstallOnAppQuit = false;
   // Todo updater do Linux (AppImage, deb, rpm) e o do Windows estendem BaseUpdater, que tem o `install`.
   const installer = autoUpdater as BaseUpdater;
   const settings = new JsonFileToolsSettingsRepository(resolveEnvOrConfigFile('BENTO_TOOLS_SETTINGS_PATH', 'tools-settings.json'));
-  return new GithubReleaseUpdateAdapter({
+  const adapter: GithubReleaseUpdateAdapter = new GithubReleaseUpdateAdapter({
     updater: {
       isUpdaterActive: () => installer.isUpdaterActive(),
       checkForUpdates: () => installer.checkForUpdates(),
-      install: (silent, reopen) => !updatesByHand && installer.install(silent, reopen)
+      install: (silent, reopen) => !isPortable && installer.install(silent, reopen)
     },
-    onDownloaded: (listener) => autoUpdater.on(updatesByHand ? 'update-available' : 'update-downloaded', (info: UpdateInfo & { readonly downloadedFile?: string }) => listener(info.version, info.downloadedFile ?? '')),
+    onDownloaded: (listener) => autoUpdater.on(isPortable ? 'update-available' : 'update-downloaded', (info: UpdateInfo & { readonly downloadedFile?: string }) => listener(info.version, info.downloadedFile ?? '')),
     installerReopens: process.platform === 'win32',
-    installerOpens: process.platform === 'win32' && !updatesByHand ? installerCheck(tryOnce(resolveNodeRuntime())) : undefined,
-    announce: announceToWindows,
+    installerOpens: process.platform === 'win32' && !isPortable ? installerCheck(resolveNodeRuntime()) : undefined,
+    announce: (version) => announceToWindows(version, isPortable || adapter.needsHand()),
     logError,
     hotRelease: async () => (await settings.read()).hotRelease
   });
+  return adapter;
 }
 
 async function warnMissingTools(): Promise<void> {
@@ -113,6 +118,7 @@ export function buildAppRelease(logger: BentoDiagnosticsLogger): AppRelease {
     installPending: (options) => updater.installPending(options),
     pendingVersion: () => updater.pendingVersion(),
     ensureInstallable: () => updater.ensureInstallable(),
+    updatesByHand: () => isPortable || updater.needsHand(),
     installedPath: () => installedPath
   };
 }

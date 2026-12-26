@@ -46,7 +46,7 @@ O push da branch roda o CI e o fast-forward da `main` roda a Release, com o mesm
 2. Se tiver versão nova, ele baixa em segundo plano e deixa laranja o ↺ do Claude da aba (R75).
 3. Clicar no ↺ reinicia o Bento já na versão nova, no mesmo lugar. Se você só fechar o Bento, a troca acontece ao fechar, e a próxima abertura já é a nova.
 
-O AppImage e o Bento instalado no Windows se atualizam. O Portable só avisa: o mesmo ↺ abre a página de download. Em dev (`yarn dev:desktop`) o updater fica desligado.
+O AppImage e o Bento instalado no Windows se atualizam. O Portable só avisa: o mesmo ↺ abre a página de download. O mesmo vale se o antivírus do Windows barrar o instalador novo, que não tem assinatura digital (visto com o Norton): o Bento segue aberto e o ↺ leva à página de download. Em dev (`yarn dev:desktop`) o updater fica desligado.
 
 O Bento sai com `app.exit`, que pula o evento `quit` em que o electron-updater instalaria sozinho. Por isso o `before-quit` chama `appRelease.installPending()`, já com o app encerrado: no Windows o instalador fecha à força o Bento que ainda estiver aberto.
 

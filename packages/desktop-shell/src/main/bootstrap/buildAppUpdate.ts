@@ -8,7 +8,7 @@ import {
 } from '@bento/core-domain';
 import { AppUpdateIpcController, ElectronAppRestartAdapter, JsonFileRestartPlaceRepository } from '../features/app-release';
 import { resolveEnvOrConfigFile } from './bentoPaths';
-import { type AppRelease, updatesByHand } from './buildAppRelease';
+import { type AppRelease } from './buildAppRelease';
 
 const DOWNLOAD_PAGE = 'https://github.com/nivlekrod/Bento-IDE/releases/latest';
 
@@ -33,7 +33,8 @@ export function buildAppUpdate(deps: AppUpdateWiringDeps): AppUpdateIpcControlle
       env: process.env,
       argv: process.argv,
       installedPath: deps.release.installedPath,
-      openDownloadPage: updatesByHand ? () => void shell.openExternal(DOWNLOAD_PAGE) : null
+      updatesByHand: deps.release.updatesByHand,
+      openDownloadPage: () => void shell.openExternal(DOWNLOAD_PAGE)
     }),
     places: new JsonFileRestartPlaceRepository(resolveEnvOrConfigFile('BENTO_RESTART_PLACE_PATH', 'restart-place.json')),
     tabs: deps.tabs
